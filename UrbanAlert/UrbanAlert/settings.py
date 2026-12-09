@@ -12,20 +12,28 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 
 from pathlib import Path
 
+import environ
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
+# ==========================================
+# VARIABLES D'ENVIRONNEMENT (.env)
+# ==========================================
+# Les secrets (clé Django, mot de passe PostgreSQL) ne sont JAMAIS
+# écrits dans ce fichier : ils sont lus depuis UrbanAlert/.env,
+# qui est ignoré par Git. Modèle à copier : UrbanAlert/.env.example
+env = environ.Env()
+environ.Env.read_env(BASE_DIR / '.env')
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-k5w#rs8aig))b7eij6#!28eqtbi*+q+ouz)^am@ua(ti%=$dsq'
+# Obligatoire : Django refuse de démarrer si elle est absente
+SECRET_KEY = env('SECRET_KEY')
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# Désactivé par défaut : ne s'active que si DEBUG=True dans le .env
+DEBUG = env.bool('DEBUG', default=False)
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['localhost', '127.0.0.1'])
 
 
 # Application definition
@@ -83,15 +91,15 @@ WSGI_APPLICATION = 'UrbanAlert.wsgi.application'
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
 
 DATABASES = {
-     'default': {
-          'ENGINE': 'django.db.backends.postgresql',
-          'NAME': 'alert',
-          'USER': 'postgres',
-          'PASSWORD': '12345',
-          'HOST': 'localhost',
-          'PORT': '5432',
-     }
- }
+    'default': {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': env('DB_NAME', default='alert'),
+        'USER': env('DB_USER', default='postgres'),
+        'PASSWORD': env('DB_PASSWORD'),
+        'HOST': env('DB_HOST', default='localhost'),
+        'PORT': env('DB_PORT', default='5432'),
+    }
+}
 
 
 # Password validation
@@ -158,3 +166,8 @@ MEDIA_URL = '/media/'
 # Exemple :
 # UrbanAlert/media/
 MEDIA_ROOT = BASE_DIR / 'media'
+
+# Dossier des fichiers PRIVÉS (rapports PDF réservés aux admins).
+# Il est hors de MEDIA_ROOT : aucune URL /media/ ne peut y accéder,
+# les fichiers ne sont servis que par une vue qui vérifie les droits.
+PRIVATE_MEDIA_ROOT = BASE_DIR / 'prive'
