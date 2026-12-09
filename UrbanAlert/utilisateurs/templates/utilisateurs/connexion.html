@@ -30,20 +30,36 @@
         <p class="text-center text-muted mb-4">Connectez-vous à votre espace</p>
 
         {% if form.non_field_errors %}
-        <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+        <div class="alert alert-danger">
+            {% for erreur in form.non_field_errors %}{{ erreur }}{% endfor %}
+            {% if proposer_renvoi %}
+            <div class="mt-2">
+                <a href="{% url 'renvoyer_activation' %}" class="alert-link">
+                    Renvoyer le lien de confirmation
+                </a>
+            </div>
+            {% endif %}
+        </div>
         {% endif %}
 
         <form method="POST">
             {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.GET.next }}">
 
             <div class="mb-3">
                 <label class="form-label fw-semibold">{{ form.username.label }}</label>
                 {{ form.username }}
             </div>
 
-            <div class="mb-4">
+            <div class="mb-2">
                 <label class="form-label fw-semibold">{{ form.password.label }}</label>
                 {{ form.password }}
+            </div>
+
+            <div class="text-end mb-4">
+                <a href="{% url 'mot_de_passe_oublie' %}" class="small text-muted">
+                    Mot de passe oublié ?
+                </a>
             </div>
 
             <button type="submit" class="btn btn-ua-primary w-100 btn-lg">

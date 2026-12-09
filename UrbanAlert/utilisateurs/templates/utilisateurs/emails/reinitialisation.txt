@@ -1,0 +1,11 @@
+{% autoescape off %}Bonjour {{ user.get_username }},
+
+Vous avez demandé à réinitialiser votre mot de passe UrbanAlert.
+
+Pour choisir un nouveau mot de passe, ouvrez ce lien :
+{{ protocol }}://{{ domain }}{% url 'password_reset_confirm' uidb64=uid token=token %}
+
+Ce lien ne fonctionne qu'une fois. Si vous n'avez rien demandé, ignorez ce message : votre mot de passe reste inchangé.
+
+L'équipe UrbanAlert
+{% endautoescape %}

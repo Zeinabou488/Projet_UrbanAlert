@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+
+{% block title %}Email envoyé — UrbanAlert{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header fw-bold">
+                    <i class="fas fa-paper-plane me-2 text-success"></i>Email envoyé
+                </div>
+                <div class="card-body">
+                    <p>Si un compte correspond à cette adresse, un email contenant un lien de réinitialisation vient d'être envoyé.</p>
+                    <p class="text-muted small mb-0">Pensez à vérifier vos courriers indésirables.</p>
+                    <div class="text-center mt-3"><a href="{% url 'connexion' %}">← Retour à la connexion</a></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
