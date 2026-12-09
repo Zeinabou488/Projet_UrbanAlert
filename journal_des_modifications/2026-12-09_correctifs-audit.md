@@ -166,16 +166,10 @@ Fichiers utilitaires ajoutés : `UrbanAlert/limitation.py` (limites de débit),
   falsifiable). Derrière un proxy (nginx), configurer le proxy pour qu'il
   transmette la vraie IP dans `REMOTE_ADDR` (voir `UrbanAlert/limitation.py`).
 - La photo de profil existante (≈ 5 Mo) n'a pas été recompressée ; seules
-  les nouvelles photos le sont.
+  les nouvelles photos le sont (voir la fiche suivante : commande
+  `nettoyer_donnees`).
 
-## Reste à faire (non traité dans cette session)
+## Reste à faire
 
-- Interdire de voter pour son propre signalement (7 votes sur 12 en base sont
-  des auto-votes).
-- Refuser les coordonnées GPS hors de Conakry (le signalement n°8 est en mer).
-- Encadrer les changements de statut (ex. : impossible de repasser de
-  « résolu » à « en attente » sans motif).
-- En base : 1 email utilisé par 2 comptes (à fusionner ou corriger à la main) ;
-  l'application se connecte avec le superutilisateur `postgres` (créer un
-  utilisateur PostgreSQL dédié avec des droits limités) ; index en double sur
-  le champ `quartier`.
+Traité dans la fiche suivante :
+[Règles de la base de données](2026-12-09_regles-base-de-donnees.md).

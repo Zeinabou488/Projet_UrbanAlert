@@ -16,3 +16,4 @@ doit faire de son côté après un `git pull`.
 | Date | Fiche | Branche | Résumé |
 |---|---|---|---|
 | 2026-12-09 | [Correctifs de l'audit : sécurité, bugs, design](2026-12-09_correctifs-audit.md) | `correctifs-critiques` | XSS, secrets, PDF privés, rôles, CSRF, brute-force, anti-spam, journal de modération, pagination, CSP, librairies locales, design mobile, 36 tests |
+| 2026-12-09 | [Règles de la base de données (section 1 de l'audit)](2026-12-09_regles-base-de-donnees.md) | `correctifs-critiques` | Workflow des statuts, GPS limité à Conakry, pas d'auto-vote, priorités, corbeille, date de modification, index en double, nettoyage des données, utilisateur PostgreSQL dédié, 52 tests |
