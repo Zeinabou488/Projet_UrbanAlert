@@ -47,18 +47,27 @@ def valider_et_optimiser_image(fichier, taille_max_mo, dimension_max):
     if format_origine not in FORMATS_ACCEPTES:
         raise ValidationError("Formats acceptés : JPG et PNG uniquement.")
 
+    garder_png = format_origine == 'PNG' and image.mode in ('RGBA', 'LA', 'P')
+    contenu = reduire_image(image, 'PNG' if garder_png else 'JPEG', dimension_max)
+    extension, type_mime = ('png', 'image/png') if garder_png else ('jpg', 'image/jpeg')
+
+    return SimpleUploadedFile(
+        f'{uuid.uuid4().hex}.{extension}', contenu, content_type=type_mime
+    )
+
+
+def reduire_image(image, format_sortie, dimension_max):
+    """
+    Redresse l'image (orientation EXIF), la réduit à `dimension_max` pixels
+    de côté et la réenregistre SANS métadonnées. Renvoie les octets.
+    Utilisé à l'envoi d'une photo et par la commande `nettoyer_donnees`.
+    """
     image = ImageOps.exif_transpose(image)
     image.thumbnail((dimension_max, dimension_max))
 
     sortie = io.BytesIO()
-    garder_png = format_origine == 'PNG' and image.mode in ('RGBA', 'LA', 'P')
-    if garder_png:
+    if format_sortie == 'PNG':
         image.save(sortie, format='PNG', optimize=True)
-        extension, type_mime = 'png', 'image/png'
     else:
         image.convert('RGB').save(sortie, format='JPEG', quality=82, optimize=True)
-        extension, type_mime = 'jpg', 'image/jpeg'
-
-    return SimpleUploadedFile(
-        f'{uuid.uuid4().hex}.{extension}', sortie.getvalue(), content_type=type_mime
-    )
+    return sortie.getvalue()
