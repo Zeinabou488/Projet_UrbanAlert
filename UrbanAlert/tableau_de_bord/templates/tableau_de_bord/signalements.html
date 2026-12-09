@@ -66,7 +66,7 @@
                                class="text-decoration-none fw-semibold text-dark">
                                 {{ s.titre|truncatechars:40 }}
                             </a>
-                            {% if s.est_urgence %}
+                            {% if s.urgence_active %}
                             <span class="badge bg-danger ms-1 badge-urgence">URGENCE</span>
                             {% endif %}
                         </td>
@@ -101,7 +101,7 @@
                                 {% csrf_token %}
                                 <input type="hidden" name="next"
                                        value="{% url 'dashboard_signalements' %}{{ request.GET.urlencode }}">
-                                <select name="statut" onchange="this.form.submit()"
+                                <select name="statut" data-envoi-auto aria-label="Changer le statut"
                                         class="form-select form-select-sm d-inline-block"
                                         style="width: 120px;">
                                     {% for st in statuts %}
@@ -134,5 +134,7 @@
             </table>
         </div>
     </div>
+
+    {% include 'partials/pagination.html' %}
 </div>
 {% endblock %}

@@ -17,7 +17,7 @@
                         {{ signalement.sous_categorie.categorie.nom }}
                     </span>
                     &nbsp;{{ signalement.titre }}
-                    {% if signalement.est_urgence %}
+                    {% if signalement.urgence_active %}
                     <span class="badge bg-danger ms-2">URGENCE</span>
                     {% endif %}
                 </span>
@@ -104,7 +104,9 @@
                     {% if not c.est_modere %}
                     <form method="post" action="{% url 'moderer_commentaire' c.pk %}">
                         {% csrf_token %}
-                        <button class="btn btn-warning btn-sm">
+                        <input type="hidden" name="next" value="{{ request.path }}">
+                        <button class="btn btn-warning btn-sm"
+                                title="Masquer ce commentaire" aria-label="Masquer ce commentaire">
                             <i class="fas fa-ban"></i>
                         </button>
                     </form>

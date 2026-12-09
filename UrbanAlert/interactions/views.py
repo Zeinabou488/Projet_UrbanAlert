@@ -10,7 +10,13 @@ from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 
 from signalements.models import Signalement
+from UrbanAlert.limitation import compter, limite_atteinte
 from .models import Vote, Commentaire
+
+
+# Anti-spam des commentaires
+LONGUEUR_MAX_COMMENTAIRE = 1000
+COMMENTAIRES_MAX_PAR_10_MIN = 10
 
 
 # ==========================================
@@ -79,7 +85,15 @@ def ajouter_commentaire(request, signalement_id):
     signalement = get_object_or_404(Signalement, pk=signalement_id)
     contenu = request.POST.get('contenu', '').strip()
 
-    if contenu:
+    if limite_atteinte('commentaires', request.user.pk, COMMENTAIRES_MAX_PAR_10_MIN):
+        messages.error(request, "Vous commentez trop vite. Réessayez dans quelques minutes.")
+    elif len(contenu) > LONGUEUR_MAX_COMMENTAIRE:
+        messages.error(
+            request,
+            f"Le commentaire est trop long ({LONGUEUR_MAX_COMMENTAIRE} caractères maximum)."
+        )
+    elif contenu:
+        compter('commentaires', request.user.pk, 10 * 60)
         Commentaire.objects.create(
             utilisateur=request.user,
             signalement=signalement,
@@ -98,8 +112,12 @@ def ajouter_commentaire(request, signalement_id):
 # ==========================================
 
 @login_required(login_url='connexion')
+@require_POST
 def supprimer_commentaire(request, commentaire_id):
-    """Supprime un commentaire appartenant à l'utilisateur connecté."""
+    """
+    Supprime un commentaire appartenant à l'utilisateur connecté.
+    POST uniquement : un simple lien ne peut plus déclencher la suppression.
+    """
 
     commentaire = get_object_or_404(
         Commentaire,
