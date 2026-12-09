@@ -278,14 +278,23 @@ def api_signalements_json(request):
         'statut'
     ).annotate(nb_votes=Count('votes'))
 
-    # Appliquer les filtres optionnels
+    # Appliquer les filtres optionnels.
+    # Les identifiants doivent être des entiers : une valeur comme
+    # ?commune=abc provoquait une erreur 500 (et la page de debug Django).
     commune_id = request.GET.get('commune')
-    if commune_id:
-        signalements = signalements.filter(quartier__commune_id=commune_id)
-
     categorie_id = request.GET.get('categorie')
+    for nom, valeur in (('commune', commune_id), ('categorie', categorie_id)):
+        if valeur and not valeur.isdecimal():
+            return JsonResponse(
+                {'erreur': f"Le paramètre '{nom}' doit être un identifiant numérique."},
+                status=400
+            )
+
+    if commune_id:
+        signalements = signalements.filter(quartier__commune_id=int(commune_id))
+
     if categorie_id:
-        signalements = signalements.filter(sous_categorie__categorie_id=categorie_id)
+        signalements = signalements.filter(sous_categorie__categorie_id=int(categorie_id))
 
     statut_code = request.GET.get('statut')
     if statut_code:
