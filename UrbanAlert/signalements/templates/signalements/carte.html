@@ -106,6 +106,42 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
 
 let layerGroup = L.layerGroup().addTo(map);
 
+// Échappe le HTML d'un texte saisi par un utilisateur avant de
+// l'insérer dans une infobulle Leaflet (protection contre le XSS :
+// un titre comme <img onerror=...> s'affiche en texte, sans s'exécuter)
+function echapperHtml(valeur) {
+    return String(valeur ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+// N'accepte qu'une couleur hexadécimale (#rgb ou #rrggbb)
+function couleurSure(valeur) {
+    return /^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/.test(valeur) ? valeur : '#7f8c8d';
+}
+
+// Construit le contenu HTML de l'infobulle d'un signalement
+function construirePopup(s) {
+    return `
+        <div style="min-width: 200px;">
+            <strong>${echapperHtml(s.titre)}</strong><br>
+            <span class="badge" style="background: ${couleurSure(s.categorie_couleur)};">
+                ${echapperHtml(s.categorie)}
+            </span>
+            <br><small>📍 ${echapperHtml(s.quartier)}, ${echapperHtml(s.commune)}</small>
+            <br><small>📅 ${echapperHtml(s.date_creation)}</small>
+            <br><small>👍 ${Number(s.nb_votes) || 0} vote(s)</small>
+            <br>
+            <a href="/signalements/${Number(s.id)}/" class="btn btn-sm btn-success mt-2 d-block text-white">
+                Voir le détail
+            </a>
+        </div>
+    `;
+}
+
 // Charger et afficher les signalements géolocalisés
 function chargerSignalements(params = '') {
     fetch(`/api/signalements/?${params}`)
@@ -117,7 +153,7 @@ function chargerSignalements(params = '') {
                 // Icône colorée selon la catégorie
                 const icon = L.divIcon({
                     html: `<div style="
-                        background: ${s.categorie_couleur};
+                        background: ${couleurSure(s.categorie_couleur)};
                         width: 16px; height: 16px;
                         border-radius: 50%; border: 2px solid #fff;
                         box-shadow: 0 2px 6px rgba(0,0,0,0.3);
@@ -128,21 +164,7 @@ function chargerSignalements(params = '') {
                 });
 
                 const marker = L.marker([s.lat, s.lng], { icon })
-                    .bindPopup(`
-                        <div style="min-width: 200px;">
-                            <strong>${s.titre}</strong><br>
-                            <span class="badge" style="background: ${s.categorie_couleur};">
-                                ${s.categorie}
-                            </span>
-                            <br><small>📍 ${s.quartier}, ${s.commune}</small>
-                            <br><small>📅 ${s.date_creation}</small>
-                            <br><small>👍 ${s.nb_votes} vote(s)</small>
-                            <br>
-                            <a href="${s.url}" class="btn btn-sm btn-success mt-2 d-block text-white">
-                                Voir le détail
-                            </a>
-                        </div>
-                    `, { maxWidth: 250 });
+                    .bindPopup(construirePopup(s), { maxWidth: 250 });
 
                 layerGroup.addLayer(marker);
             });

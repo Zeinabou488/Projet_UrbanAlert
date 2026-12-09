@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load l10n %}
 
 {% block title %}{{ signalement.titre }} — UrbanAlert{% endblock %}
 
@@ -404,12 +405,14 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const map = L.map('detailMap').setView(
-    [{{ signalement.latitude }}, {{ signalement.longitude }}], 15
+    [{{ signalement.latitude|unlocalize }}, {{ signalement.longitude|unlocalize }}], 15
 );
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
-L.marker([{{ signalement.latitude }}, {{ signalement.longitude }}])
+L.marker([{{ signalement.latitude|unlocalize }}, {{ signalement.longitude|unlocalize }}])
     .addTo(map)
-    .bindPopup("{{ signalement.titre|escapejs }}")
+    // force_escape puis escapejs : Leaflet interprète le texte comme du HTML,
+    // il faut donc l'échapper AVANT de le mettre dans la chaîne JavaScript
+    .bindPopup("{{ signalement.titre|force_escape|escapejs }}")
     .openPopup();
 </script>
 {% endif %}

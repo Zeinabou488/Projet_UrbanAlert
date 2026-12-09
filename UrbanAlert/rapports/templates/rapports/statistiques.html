@@ -171,14 +171,24 @@
 {% endblock %}
 
 {% block extra_js %}
+{# Données des graphiques transmises en JSON sûr (json_script échappe </script> et le HTML) #}
+{{ labels_cat|json_script:"labels-cat" }}
+{{ data_cat|json_script:"data-cat" }}
+{{ labels_com|json_script:"labels-com" }}
+{{ data_com|json_script:"data-com" }}
+{{ labels_mois|json_script:"labels-mois" }}
+{{ data_mois|json_script:"data-mois" }}
 <script>
+// Lecture des données JSON injectées par Django
+const lireJson = id => JSON.parse(document.getElementById(id).textContent);
+
 // --- GRAPHIQUE CATÉGORIES ---
 new Chart(document.getElementById('chartCategorie'), {
     type: 'doughnut',
     data: {
-        labels: {{ labels_cat|safe }},
+        labels: lireJson('labels-cat'),
         datasets: [{
-            data: {{ data_cat|safe }},
+            data: lireJson('data-cat'),
             backgroundColor: [
                 '#e74c3c','#3498db','#f39c12','#27ae60',
                 '#8e44ad','#16a085','#e91e63','#c0392b','#2980b9'
@@ -197,10 +207,10 @@ new Chart(document.getElementById('chartCategorie'), {
 new Chart(document.getElementById('chartCommune'), {
     type: 'bar',
     data: {
-        labels: {{ labels_com|safe }},
+        labels: lireJson('labels-com'),
         datasets: [{
             label: 'Signalements',
-            data: {{ data_com|safe }},
+            data: lireJson('data-com'),
             backgroundColor: '#2ecc71',
             borderRadius: 6
         }]
@@ -216,10 +226,10 @@ new Chart(document.getElementById('chartCommune'), {
 new Chart(document.getElementById('chartEvolution'), {
     type: 'line',
     data: {
-        labels: {{ labels_mois|safe }},
+        labels: lireJson('labels-mois'),
         datasets: [{
             label: 'Signalements',
-            data: {{ data_mois|safe }},
+            data: lireJson('data-mois'),
             borderColor: '#2ecc71',
             backgroundColor: 'rgba(46,204,113,0.1)',
             tension: 0.4,
