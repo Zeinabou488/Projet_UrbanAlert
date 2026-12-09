@@ -208,10 +208,6 @@ class StatutSignalement(models.Model):
 
 class SignalementQuerySet(models.QuerySet):
 
-    def dans_la_corbeille(self):
-        """Signalements supprimés par la modération (récupérables)."""
-        return self.filter(date_suppression__isnull=False)
-
     def publics(self):
         """Signalements visibles par le public : tous sauf les rejetés."""
         return self.exclude(statut__code=STATUT_REJETE)
@@ -390,10 +386,6 @@ class Signalement(models.Model):
         """True si le signalement est résolu ou rejeté."""
         return self.statut.code in STATUTS_CLOS
 
-    @property
-    def est_supprime(self):
-        return self.date_suppression is not None
-
     def statuts_suivants(self):
         """Codes des statuts vers lesquels on peut passer (workflow)."""
         return TRANSITIONS_STATUT.get(self.statut.code, ())
@@ -430,20 +422,12 @@ class Signalement(models.Model):
         """
         return self.est_urgence and self.statut.code not in STATUTS_CLOS
 
-    def nombre_votes(self):
-        """Retourne le nombre de votes confirmant ce signalement."""
-        return self.votes.count()
-
     def delai_traitement_jours(self):
         """Calcule le délai de traitement en jours si résolu."""
         if self.date_resolution:
             delta = self.date_resolution - self.date_creation
             return delta.days
         return None
-
-    def get_commune(self):
-        """Retourne la commune du signalement."""
-        return self.quartier.commune
 
 
 # ==========================================
