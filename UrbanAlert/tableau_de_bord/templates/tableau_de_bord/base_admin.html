@@ -6,17 +6,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Dashboard Admin — UrbanAlert{% endblock %}</title>
 
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="{% static 'vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet">
+    <link href="{% static 'vendor/fontawesome/css/all.min.css' %}" rel="stylesheet">
 
     <style>
+        @font-face {
+            font-family: 'Inter';
+            font-style: normal;
+            font-weight: 100 900;
+            font-display: swap;
+            src: url("{% static 'vendor/inter/inter-latin-wght-normal.woff2' %}") format('woff2');
+        }
+
         :root {
             --ua-green:  #2ecc71;
             --ua-dark:   #2c3e50;
             --ua-sidebar:#1a252f;
         }
-        body { font-family: 'Inter', sans-serif; background: #f0f2f5; }
+        body { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; background: #f0f2f5; }
 
         /* SIDEBAR */
         .sidebar {
@@ -145,10 +152,12 @@
            class="nav-link {% if 'signalement' in request.resolver_match.url_name %}active{% endif %}">
             <i class="fas fa-exclamation-triangle me-2"></i>Signalements
         </a>
+        {% if request.user.est_administrateur %}
         <a href="{% url 'liste_utilisateurs' %}"
            class="nav-link {% if 'utilisateur' in request.resolver_match.url_name %}active{% endif %}">
             <i class="fas fa-users me-2"></i>Utilisateurs
         </a>
+        {% endif %}
         <a href="{% url 'statistiques' %}"
            class="nav-link {% if request.resolver_match.url_name == 'statistiques' %}active{% endif %}">
             <i class="fas fa-chart-bar me-2"></i>Statistiques
@@ -164,14 +173,19 @@
         <a href="{% url 'carte_signalements' %}" class="nav-link">
             <i class="fas fa-map me-2"></i>Carte
         </a>
-        <a href="{% url 'deconnexion' %}" class="nav-link text-danger">
-            <i class="fas fa-sign-out-alt me-2"></i>Déconnexion
-        </a>
+        {# Déconnexion en POST : protégée par le jeton CSRF #}
+        <form method="post" action="{% url 'deconnexion' %}">
+            {% csrf_token %}
+            <button type="submit" class="nav-link text-danger border-0 bg-transparent w-100 text-start">
+                <i class="fas fa-sign-out-alt me-2"></i>Déconnexion
+            </button>
+        </form>
     </nav>
 
     <div class="sidebar-footer">
         <i class="fas fa-user-shield me-1"></i>
-        {{ request.user.username }} — Admin
+        {{ request.user.username }} —
+        {% if request.user.est_administrateur %}Administrateur{% else %}Modérateur{% endif %}
     </div>
 </aside>
 
@@ -192,14 +206,8 @@
     </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}" nonce="{{ csp_nonce }}"></script>
+<script src="{% static 'js/urbanalert.js' %}" nonce="{{ csp_nonce }}"></script>
 {% block extra_js %}{% endblock %}
-<script>
-    setTimeout(() => {
-        document.querySelectorAll('.messages-container .alert').forEach(el => {
-            new bootstrap.Alert(el).close();
-        });
-    }, 4000);
-</script>
 </body>
 </html>

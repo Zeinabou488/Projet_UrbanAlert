@@ -224,3 +224,5 @@ __marimo__/
 media/
 # Fichiers privés (rapports PDF admin), jamais servis par /media/
 prive/
+# Fichiers statiques rassemblés par collectstatic
+staticfiles/

@@ -1,0 +1,6 @@
+{% load static %}<script src="{% static 'vendor/leaflet/leaflet.js' %}" nonce="{{ csp_nonce }}"></script>
+<script nonce="{{ csp_nonce }}">
+    // Chemin des icônes de marqueur (Leaflet ne le devine pas toujours
+    // quand les fichiers statiques ont des noms versionnés en production)
+    L.Icon.Default.imagePath = '{% get_static_prefix %}vendor/leaflet/images/';
+</script>
