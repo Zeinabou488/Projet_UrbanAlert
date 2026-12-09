@@ -177,7 +177,7 @@ def generer_rapport(request):
             genere_par=request.user
         )
 
-        # Sauvegarder le fichier PDF dans media/rapports/
+        # Sauvegarder le fichier PDF dans prive/rapports/ (non public)
         from django.core.files.base import ContentFile
         nom_fichier = f"rapport_{type_rapport}_{debut}_{fin}.pdf"
         rapport.fichier_pdf.save(nom_fichier, ContentFile(pdf_content))
