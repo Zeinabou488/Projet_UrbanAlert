@@ -1,10 +1,11 @@
 {% extends 'tableau_de_bord/base_admin.html' %}
+{% load static %}
 
 {% block title %}Statistiques — UrbanAlert Admin{% endblock %}
 {% block page_title %}Statistiques & Rapports{% endblock %}
 
 {% block extra_css %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}" nonce="{{ csp_nonce }}"></script>
 {% endblock %}
 
 {% block content %}
@@ -178,7 +179,7 @@
 {{ data_com|json_script:"data-com" }}
 {{ labels_mois|json_script:"labels-mois" }}
 {{ data_mois|json_script:"data-mois" }}
-<script>
+<script nonce="{{ csp_nonce }}">
 // Lecture des données JSON injectées par Django
 const lireJson = id => JSON.parse(document.getElementById(id).textContent);
 

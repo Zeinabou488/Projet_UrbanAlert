@@ -3,28 +3,33 @@
 # Statistiques, graphiques et génération PDF
 # ==========================================
 
-import io
-from datetime import date, timedelta
-from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
-from django.http import HttpResponse, FileResponse
-from django.db.models import Count, Avg, F, ExpressionWrapper, DurationField
-from django.db.models.functions import TruncMonth
-from django.contrib import messages
+from datetime import timedelta
 
-from signalements.models import Signalement, CategorieProbleme, StatutSignalement
+from django.contrib import messages
+from django.core.files.base import ContentFile
+from django.db.models import Count, Q
+from django.db.models.functions import TruncMonth
+from django.http import HttpResponse, FileResponse
+from django.shortcuts import render, redirect, get_object_or_404
+from django.utils import formats, timezone
+
 from localisation.models import Commune
+from signalements.models import (
+    CategorieProbleme,
+    Signalement,
+    STATUT_EN_ATTENTE,
+    STATUT_EN_COURS,
+    STATUT_REJETE,
+    STATUT_RESOLU,
+    taux_resolution,
+)
+from utilisateurs.permissions import moderateur_requis
 from .models import RapportPDF
 from .pdf_generator import generer_pdf_rapport
 
 
-def admin_requis(view_func):
-    """Décorateur : accès réservé aux administrateurs."""
-    def wrapper(request, *args, **kwargs):
-        if not request.user.is_authenticated or not request.user.is_superuser:
-            return redirect('accueil')
-        return view_func(request, *args, **kwargs)
-    return wrapper
+# Durée couverte par chaque type de rapport
+DUREES_RAPPORT = {'hebdomadaire': 7, 'mensuel': 30}
 
 
 # ==========================================
@@ -32,8 +37,7 @@ def admin_requis(view_func):
 # Accessible aux administrateurs
 # ==========================================
 
-@login_required(login_url='connexion')
-@admin_requis
+@moderateur_requis
 def statistiques(request):
     """
     Page de statistiques complètes :
@@ -58,26 +62,41 @@ def statistiques(request):
         .order_by('-nb')
     )
 
-    # --- Taux de résolution global ---
-    total = Signalement.objects.count()
-    resolus = Signalement.objects.filter(statut__code='resolu').count()
-    taux_resolution = round((resolus / total * 100) if total > 0 else 0, 1)
+    # --- Compteurs globaux (une seule requête) ---
+    compteurs = Signalement.objects.aggregate(
+        total=Count('id'),
+        resolus=Count('id', filter=Signalement.filtre_statut(STATUT_RESOLU)),
+        rejetes=Count('id', filter=Signalement.filtre_statut(STATUT_REJETE)),
+        en_attente=Count('id', filter=Signalement.filtre_statut(STATUT_EN_ATTENTE)),
+        en_cours=Count('id', filter=Signalement.filtre_statut(STATUT_EN_COURS)),
+    )
+    total = compteurs['total']
+    resolus = compteurs['resolus']
 
-    # --- Taux de résolution par commune ---
-    taux_par_commune = []
-    for commune in Commune.objects.all():
-        nb_total = Signalement.objects.filter(quartier__commune=commune).count()
-        nb_resolus = Signalement.objects.filter(
-            quartier__commune=commune,
-            statut__code='resolu'
-        ).count()
-        taux = round((nb_resolus / nb_total * 100) if nb_total > 0 else 0, 1)
-        taux_par_commune.append({
+    # Taux calculé sans les signalements rejetés (doublons, faux signalements)
+    taux_global = taux_resolution(resolus, total - compteurs['rejetes'])
+
+    # --- Taux de résolution par commune (une seule requête) ---
+    communes = Commune.objects.annotate(
+        nb_total=Count('quartiers__signalements'),
+        nb_resolus=Count(
+            'quartiers__signalements',
+            filter=Q(quartiers__signalements__statut__code=STATUT_RESOLU)
+        ),
+        nb_rejetes=Count(
+            'quartiers__signalements',
+            filter=Q(quartiers__signalements__statut__code=STATUT_REJETE)
+        ),
+    )
+    taux_par_commune = [
+        {
             'commune': commune.nom,
-            'total': nb_total,
-            'resolus': nb_resolus,
-            'taux': taux,
-        })
+            'total': commune.nb_total,
+            'resolus': commune.nb_resolus,
+            'taux': taux_resolution(commune.nb_resolus, commune.nb_total - commune.nb_rejetes),
+        }
+        for commune in communes
+    ]
 
     # --- Top 10 signalements les plus votés ---
     top_votes = (
@@ -96,7 +115,9 @@ def statistiques(request):
     )
 
     # Préparer les données pour Chart.js (JSON-friendly)
-    labels_mois = [str(e['mois'].strftime('%b %Y')) for e in evolution_mensuelle if e['mois']]
+    # Mois en français (« juin 2026 ») au lieu de strftime, qui donnait « Jun 2026 »
+    evolution_mensuelle = [e for e in evolution_mensuelle if e['mois']]
+    labels_mois = [formats.date_format(e['mois'], 'F Y') for e in evolution_mensuelle]
     data_mois = [e['nb'] for e in evolution_mensuelle]
 
     labels_cat = [c.nom for c in par_categorie]
@@ -108,14 +129,14 @@ def statistiques(request):
     context = {
         'par_categorie': par_categorie,
         'par_commune': par_commune,
-        'taux_resolution': taux_resolution,
+        'taux_resolution': taux_global,
         'taux_par_commune': taux_par_commune,
         'top_votes': top_votes,
         'evolution_mensuelle': evolution_mensuelle,
         'total': total,
         'resolus': resolus,
-        'en_attente': Signalement.objects.filter(statut__code='en_attente').count(),
-        'en_cours': Signalement.objects.filter(statut__code='en_cours').count(),
+        'en_attente': compteurs['en_attente'],
+        'en_cours': compteurs['en_cours'],
         # JSON pour Chart.js
         'labels_mois': labels_mois,
         'data_mois': data_mois,
@@ -132,8 +153,7 @@ def statistiques(request):
 # VUE : LISTE DES RAPPORTS GÉNÉRÉS
 # ==========================================
 
-@login_required(login_url='connexion')
-@admin_requis
+@moderateur_requis
 def liste_rapports(request):
     """Affiche l'historique des rapports PDF générés."""
 
@@ -146,8 +166,7 @@ def liste_rapports(request):
 # Hebdomadaire ou mensuel, avec ReportLab
 # ==========================================
 
-@login_required(login_url='connexion')
-@admin_requis
+@moderateur_requis
 def generer_rapport(request):
     """
     Génère un rapport PDF et l'archive dans la base.
@@ -157,13 +176,13 @@ def generer_rapport(request):
     if request.method == 'POST':
         type_rapport = request.POST.get('type_rapport', 'hebdomadaire')
 
-        # Calculer la période couverte
-        aujourd_hui = date.today()
-        if type_rapport == 'hebdomadaire':
-            debut = aujourd_hui - timedelta(days=7)
-        else:
-            debut = aujourd_hui - timedelta(days=30)
+        if type_rapport not in DUREES_RAPPORT:
+            messages.error(request, "Type de rapport inconnu.")
+            return redirect('generer_rapport')
 
+        # Calculer la période couverte (date du jour à Conakry)
+        aujourd_hui = timezone.localdate()
+        debut = aujourd_hui - timedelta(days=DUREES_RAPPORT[type_rapport])
         fin = aujourd_hui
 
         # Générer le contenu PDF
@@ -178,7 +197,6 @@ def generer_rapport(request):
         )
 
         # Sauvegarder le fichier PDF dans prive/rapports/ (non public)
-        from django.core.files.base import ContentFile
         nom_fichier = f"rapport_{type_rapport}_{debut}_{fin}.pdf"
         rapport.fichier_pdf.save(nom_fichier, ContentFile(pdf_content))
         rapport.save()
@@ -201,8 +219,7 @@ def generer_rapport(request):
 # VUE : TÉLÉCHARGER UN RAPPORT ARCHIVÉ
 # ==========================================
 
-@login_required(login_url='connexion')
-@admin_requis
+@moderateur_requis
 def telecharger_rapport(request, rapport_id):
     """Télécharge un rapport PDF déjà archivé."""
 

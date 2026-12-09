@@ -4,6 +4,7 @@
 
 from django import forms
 from localisation.models import Commune, Quartier
+from UrbanAlert.images import valider_et_optimiser_image
 from .models import (
     CategorieProbleme,
     SousCategorie,
@@ -41,6 +42,14 @@ class SignalementForm(forms.ModelForm):
         required=False,
         label="Photo du problème (JPG ou PNG)",
         widget=forms.FileInput(attrs={'accept': 'image/jpeg,image/png'})
+    )
+
+    # Piège à robots (« honeypot ») : champ caché aux humains par le CSS.
+    # Un robot qui remplit tous les champs le remplit aussi → refusé.
+    site_web = forms.CharField(
+        required=False,
+        label="Ne pas remplir ce champ",
+        widget=forms.TextInput(attrs={'autocomplete': 'off', 'tabindex': '-1'})
     )
 
     class Meta:
@@ -123,6 +132,18 @@ class SignalementForm(forms.ModelForm):
                 if 'class' not in field.widget.attrs:
                     field.widget.attrs['class'] = 'form-control'
 
+    def clean_site_web(self):
+        if self.cleaned_data.get('site_web'):
+            raise forms.ValidationError("Envoi refusé.")
+        return ''
+
+    def clean_photo(self):
+        # 5 Mo maximum (vérifié ici, côté serveur), vrai JPG/PNG uniquement,
+        # image réduite à 1600 px et métadonnées (position GPS) supprimées
+        return valider_et_optimiser_image(
+            self.cleaned_data.get('photo'), taille_max_mo=5, dimension_max=1600
+        )
+
 
 # ==========================================
 # FORMULAIRE FILTRAGE SIGNALEMENTS (admin)
@@ -190,3 +211,28 @@ class FiltreSignalementForm(forms.Form):
             attrs={'type': 'date', 'class': 'form-control form-control-sm'}
         )
     )
+
+    def __init__(self, *args, public=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Le public ne voit pas les signalements rejetés : on retire ce filtre
+        if public:
+            self.fields['statut'].choices = [
+                choix for choix in self.STATUT_CHOICES if choix[0] != 'rejete'
+            ]
+
+    def filtrer(self, signalements):
+        """Applique les filtres saisis à une liste de signalements."""
+        donnees = self.cleaned_data
+        if donnees.get('commune'):
+            signalements = signalements.filter(quartier__commune=donnees['commune'])
+        if donnees.get('categorie'):
+            signalements = signalements.filter(sous_categorie__categorie=donnees['categorie'])
+        if donnees.get('statut'):
+            signalements = signalements.filter(statut__code=donnees['statut'])
+        if donnees.get('priorite'):
+            signalements = signalements.filter(priorite=donnees['priorite'])
+        if donnees.get('date_debut'):
+            signalements = signalements.filter(date_creation__date__gte=donnees['date_debut'])
+        if donnees.get('date_fin'):
+            signalements = signalements.filter(date_creation__date__lte=donnees['date_fin'])
+        return signalements

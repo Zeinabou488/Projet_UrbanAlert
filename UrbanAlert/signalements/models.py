@@ -11,6 +11,29 @@ from localisation.models import Quartier
 
 
 # ==========================================
+# CODES DES STATUTS (utilisés partout dans le code)
+# ==========================================
+STATUT_EN_ATTENTE = 'en_attente'
+STATUT_EN_COURS = 'en_cours'
+STATUT_RESOLU = 'resolu'
+STATUT_REJETE = 'rejete'
+
+# Statuts « fermés » : le problème n'est plus à traiter
+STATUTS_CLOS = (STATUT_RESOLU, STATUT_REJETE)
+
+
+def taux_resolution(resolus, total_hors_rejetes):
+    """
+    Pourcentage de signalements résolus, calculé sur les signalements
+    valides uniquement : les signalements rejetés (doublons, faux
+    signalements) ne doivent pas faire baisser le taux.
+    """
+    if not total_hors_rejetes:
+        return 0
+    return round(resolus / total_hors_rejetes * 100, 1)
+
+
+# ==========================================
 # TABLE CATEGORIE_PROBLEME
 # Les 9 grandes familles de problèmes urbains
 # ==========================================
@@ -122,11 +145,42 @@ class StatutSignalement(models.Model):
 
 
 # ==========================================
+# REQUÊTES RÉUTILISABLES SUR LES SIGNALEMENTS
+# ==========================================
+
+class SignalementQuerySet(models.QuerySet):
+
+    def publics(self):
+        """Signalements visibles par le public : tous sauf les rejetés."""
+        return self.exclude(statut__code=STATUT_REJETE)
+
+    def visibles_par(self, utilisateur):
+        """
+        - Modérateurs : tout
+        - Citoyen connecté : les publics + ses propres signalements rejetés
+        - Visiteur : les publics
+        """
+        if utilisateur.is_authenticated and utilisateur.est_moderateur:
+            return self
+        if utilisateur.is_authenticated:
+            return self.filter(
+                models.Q(utilisateur=utilisateur) | ~models.Q(statut__code=STATUT_REJETE)
+            )
+        return self.publics()
+
+    def urgences_ouvertes(self):
+        """Urgences qui ne sont ni résolues ni rejetées."""
+        return self.filter(est_urgence=True).exclude(statut__code__in=STATUTS_CLOS)
+
+
+# ==========================================
 # TABLE SIGNALEMENT
 # Entité centrale : problème urbain soumis
 # ==========================================
 
 class Signalement(models.Model):
+
+    objects = SignalementQuerySet.as_manager()
 
     # --- Niveaux de priorité ---
     PRIORITE_CHOICES = [
@@ -223,6 +277,19 @@ class Signalement(models.Model):
 
     def __str__(self):
         return f"[{self.id}] {self.titre}"
+
+    @staticmethod
+    def filtre_statut(code):
+        """Condition « statut = code », utilisable dans Count(filter=...)."""
+        return models.Q(statut__code=code)
+
+    @property
+    def urgence_active(self):
+        """
+        Le badge URGENCE n'a de sens que si le problème est encore ouvert :
+        on ne l'affiche plus une fois le signalement résolu ou rejeté.
+        """
+        return self.est_urgence and self.statut.code not in STATUTS_CLOS
 
     def nombre_votes(self):
         """Retourne le nombre de votes confirmant ce signalement."""

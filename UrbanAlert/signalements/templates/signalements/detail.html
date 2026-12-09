@@ -74,7 +74,7 @@
 
 {% block extra_head %}
 {% if signalement.latitude %}
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+{% include 'partials/leaflet_css.html' %}
 {% endif %}
 {% endblock %}
 
@@ -89,7 +89,7 @@
         <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
             <div>
                 <div class="d-flex gap-2 mb-2 flex-wrap">
-                    {% if signalement.est_urgence %}
+                    {% if signalement.urgence_active %}
                     <span class="badge bg-danger badge-urgence fs-6">
                         <i class="fas fa-exclamation-circle me-1"></i>URGENCE
                     </span>
@@ -243,15 +243,16 @@
                         </div>
                         {% if user == commentaire.utilisateur %}
                         <form method="post"
-                              action="{% url 'supprimer_commentaire' commentaire.pk %}">
+                              action="{% url 'supprimer_commentaire' commentaire.pk %}"
+                              data-confirmation="Supprimer ce commentaire ?">
                             {% csrf_token %}
                             <button class="btn btn-link text-danger p-0 btn-sm"
-                                    onclick="return confirm('Supprimer ce commentaire ?')">
+                                    aria-label="Supprimer mon commentaire">
                                 <i class="fas fa-trash-alt"></i>
                             </button>
                         </form>
                         {% endif %}
-                        {% if user.is_superuser %}
+                        {% if user.est_moderateur %}
                         <form method="post"
                               action="{% url 'moderer_commentaire' commentaire.pk %}">
                             {% csrf_token %}
@@ -274,7 +275,7 @@
                     {% csrf_token %}
                     <div class="mb-2">
                         <textarea name="contenu" class="form-control"
-                                  rows="3" placeholder="Votre commentaire..." required></textarea>
+                                  rows="3" placeholder="Votre commentaire..." required maxlength="1000"></textarea>
                     </div>
                     <button type="submit" class="btn btn-ua-primary btn-sm">
                         <i class="fas fa-paper-plane me-1"></i>Commenter
@@ -361,7 +362,7 @@
             </div>
 
             <!-- Admin : changer statut -->
-            {% if user.is_superuser %}
+            {% if user.est_moderateur %}
             <div class="info-card border border-warning">
                 <h6 class="section-title text-warning">
                     <i class="fas fa-cog me-2"></i>Actions administrateur
@@ -402,8 +403,8 @@
 
 {% block extra_js %}
 {% if signalement.latitude %}
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script>
+{% include 'partials/leaflet_js.html' %}
+<script nonce="{{ csp_nonce }}">
 const map = L.map('detailMap').setView(
     [{{ signalement.latitude|unlocalize }}, {{ signalement.longitude|unlocalize }}], 15
 );
@@ -418,7 +419,7 @@ L.marker([{{ signalement.latitude|unlocalize }}, {{ signalement.longitude|unloca
 {% endif %}
 
 <!-- Vote AJAX -->
-<script>
+<script nonce="{{ csp_nonce }}">
 document.getElementById('formVote')?.addEventListener('submit', function(e) {
     e.preventDefault();
     fetch(this.action, {

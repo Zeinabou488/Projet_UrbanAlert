@@ -17,7 +17,7 @@ from reportlab.platypus import (
 from reportlab.lib.enums import TA_CENTER, TA_LEFT
 
 from django.db.models import Count
-from signalements.models import Signalement, CategorieProbleme
+from signalements.models import Signalement, CategorieProbleme, taux_resolution
 from localisation.models import Commune
 
 
@@ -126,7 +126,8 @@ def generer_pdf_rapport(type_rapport: str, debut: date, fin: date) -> bytes:
     rejetes = signalements_periode.filter(statut__code='rejete').count()
     urgences = signalements_periode.filter(est_urgence=True).count()
 
-    taux = round((resolus / total * 100) if total > 0 else 0, 1)
+    # Taux calculé sans les signalements rejetés
+    taux = taux_resolution(resolus, total - rejetes)
 
     # ======================
     # SECTION 1 : RÉSUMÉ

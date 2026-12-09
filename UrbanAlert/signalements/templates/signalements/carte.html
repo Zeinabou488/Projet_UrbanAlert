@@ -28,10 +28,32 @@
     border-radius: 50%;
     flex-shrink: 0;
 }
+.btn-filtres {
+    background: none;
+    border: 0;
+    padding: 0;
+    width: 100%;
+    text-align: left;
+    color: inherit;
+}
+/* Mobile : panneau réduit à une barre en haut de la carte,
+   déplié seulement quand on touche « Filtres » */
+@media (max-width: 767.98px) {
+    #map { height: calc(100vh - 70px); }
+    .carte-controls {
+        top: 10px;
+        right: 10px;
+        left: 60px;
+        width: auto;
+        padding: 0.6rem 0.9rem;
+        max-height: calc(100vh - 100px);
+        overflow-y: auto;
+    }
+}
 {% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+{% include 'partials/leaflet_css.html' %}
 {% endblock %}
 
 {% block content %}
@@ -42,9 +64,17 @@
 
     <!-- Panneau de filtres -->
     <div class="carte-controls">
-        <h6 class="fw-bold mb-3">
-            <i class="fas fa-filter text-success me-2"></i>Filtres
+        <h6 class="fw-bold mb-0 mb-md-3">
+            <button type="button" class="btn-filtres d-flex justify-content-between align-items-center"
+                    data-bs-toggle="collapse" data-bs-target="#contenuFiltres"
+                    aria-expanded="false" aria-controls="contenuFiltres">
+                <span><i class="fas fa-filter text-success me-2"></i>Filtres</span>
+                <i class="fas fa-chevron-down d-md-none"></i>
+            </button>
         </h6>
+
+        {# Toujours visible sur ordinateur (d-md-block), repliable sur mobile #}
+        <div id="contenuFiltres" class="collapse d-md-block mt-2 mt-md-0">
 
         <select id="filtreCommune" class="form-control form-control-sm mb-2">
             <option value="">Toutes les communes</option>
@@ -67,10 +97,10 @@
             {% endfor %}
         </select>
 
-        <button onclick="appliquerFiltres()" class="btn btn-ua-primary btn-sm w-100 mb-2">
+        <button type="button" id="btnAppliquerFiltres" class="btn btn-ua-primary btn-sm w-100 mb-2">
             <i class="fas fa-search me-1"></i>Appliquer
         </button>
-        <button onclick="reinitialiserFiltres()" class="btn btn-outline-secondary btn-sm w-100">
+        <button type="button" id="btnReinitialiserFiltres" class="btn btn-outline-secondary btn-sm w-100">
             <i class="fas fa-undo me-1"></i>Réinitialiser
         </button>
 
@@ -88,14 +118,15 @@
             <span>{{ cat.nom }}</span>
         </div>
         {% endfor %}
+        </div>
     </div>
 
 </div>
 {% endblock %}
 
 {% block extra_js %}
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script>
+{% include 'partials/leaflet_js.html' %}
+<script nonce="{{ csp_nonce }}">
 // Initialisation de la carte centrée sur Conakry
 const map = L.map('map').setView([9.5370, -13.6773], 12);
 
@@ -197,6 +228,9 @@ function reinitialiserFiltres() {
     document.getElementById('filtreStatut').value = '';
     chargerSignalements();
 }
+
+document.getElementById('btnAppliquerFiltres').addEventListener('click', appliquerFiltres);
+document.getElementById('btnReinitialiserFiltres').addEventListener('click', reinitialiserFiltres);
 
 // Chargement initial
 chargerSignalements();

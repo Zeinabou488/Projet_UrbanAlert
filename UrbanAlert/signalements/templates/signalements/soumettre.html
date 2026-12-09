@@ -19,14 +19,28 @@
     margin-bottom: 1.2rem;
 }
 .urgence-btn {
-    background: #fff0f0;
-    border: 2px solid var(--ua-red);
-    color: var(--ua-red);
+    display: block;
+    width: 100%;
+    background: #fff;
+    border: 2px dashed #e0a3a3;
+    color: #a94442;
     border-radius: 10px;
     padding: 1rem;
     text-align: center;
     cursor: pointer;
     transition: all 0.2s;
+}
+.urgence-btn .etat-oui { display: none; }
+.urgence-btn.active .etat-oui { display: inline; }
+.urgence-btn.active .etat-non { display: none; }
+.urgence-btn.active { border-style: solid; }
+/* Piège à robots : invisible pour les humains et les lecteurs d'écran */
+.champ-piege {
+    position: absolute;
+    left: -10000px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
 }
 .urgence-btn.active {
     background: var(--ua-red);
@@ -41,7 +55,7 @@
 
 {% block extra_head %}
 <!-- Leaflet CSS pour la géolocalisation -->
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+{% include 'partials/leaflet_css.html' %}
 {% endblock %}
 
 {% block content %}
@@ -65,15 +79,32 @@
             <form method="post" enctype="multipart/form-data" id="formSignalement">
                 {% csrf_token %}
 
+                {% if form.non_field_errors %}
+                <div class="alert alert-danger">
+                    {% for erreur in form.non_field_errors %}{{ erreur }}{% endfor %}
+                </div>
+                {% endif %}
+
+                <div class="champ-piege" aria-hidden="true">
+                    <label for="{{ form.site_web.id_for_label }}">{{ form.site_web.label }}</label>
+                    {{ form.site_web }}
+                </div>
+
                 <!-- ============================= -->
                 <!-- BOUTON URGENCE -->
                 <!-- ============================= -->
                 <div class="form-section">
-                    <div class="urgence-btn" id="urgenceToggle" onclick="toggleUrgence()">
+                    {# Bouton à bascule : « non » par défaut, « oui » seulement après un clic volontaire #}
+                    <button type="button" class="urgence-btn" id="urgenceToggle" aria-pressed="false">
                         <i class="fas fa-exclamation-circle fa-2x mb-2 d-block"></i>
-                        <strong>SITUATION D'URGENCE</strong>
-                        <p class="mb-0 small">Cliquez si ce problème représente un danger immédiat</p>
-                    </div>
+                        <strong>Danger immédiat pour les personnes ?</strong>
+                        <p class="mb-0 small">
+                            <span class="etat-non">Non. Touchez ici uniquement s'il y a un risque
+                            pour la vie ou la sécurité (fil électrique tombé, bâtiment qui s'effondre…).</span>
+                            <span class="etat-oui"><strong>OUI, urgence signalée.</strong>
+                            Touchez à nouveau pour annuler.</span>
+                        </p>
+                    </button>
                     {{ form.est_urgence }}
                 </div>
 
@@ -151,7 +182,7 @@
                     <!-- Carte Leaflet pour géolocalisation -->
                     <div class="mb-2">
                         <button type="button" class="btn btn-outline-secondary btn-sm"
-                                onclick="obtenirLocalisation()">
+                                id="btnPositionGps">
                             <i class="fas fa-crosshairs me-1"></i>
                             Utiliser ma position GPS
                         </button>
@@ -203,7 +234,10 @@
                             {{ form.est_anonyme.label }}
                         </label>
                         <div class="form-text">
-                            Votre nom n'apparaîtra pas sur le signalement.
+                            Votre nom ne sera jamais affiché publiquement. Votre compte reste
+                            associé au signalement, de façon visible uniquement par l'équipe de
+                            modération, pour que vous puissiez le suivre dans
+                            « Mes signalements » et pour lutter contre les abus.
                         </div>
                     </div>
                 </div>
@@ -271,8 +305,8 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script>
+{% include 'partials/leaflet_js.html' %}
+<script nonce="{{ csp_nonce }}">
 // =====================
 // CARTE LEAFLET
 // =====================
@@ -362,15 +396,24 @@ document.getElementById('id_commune').addEventListener('change', function() {
 // =====================
 // BOUTON URGENCE
 // =====================
-function toggleUrgence() {
-    const btn = document.getElementById('urgenceToggle');
-    const chk = document.getElementById('id_est_urgence');
-    chk.checked = !chk.checked;
-    btn.classList.toggle('active', chk.checked);
+const btnUrgence = document.getElementById('urgenceToggle');
+const caseUrgence = document.getElementById('id_est_urgence');
+
+function afficherUrgence() {
+    btnUrgence.classList.toggle('active', caseUrgence.checked);
+    btnUrgence.setAttribute('aria-pressed', caseUrgence.checked ? 'true' : 'false');
 }
 
-// Masquer le checkbox natif
-document.getElementById('id_est_urgence').style.display = 'none';
+btnUrgence.addEventListener('click', () => {
+    caseUrgence.checked = !caseUrgence.checked;
+    afficherUrgence();
+});
+
+// Masquer la case native et refléter son état (ex. après une erreur de saisie)
+caseUrgence.style.display = 'none';
+afficherUrgence();
+
+document.getElementById('btnPositionGps').addEventListener('click', obtenirLocalisation);
 
 // =====================
 // PRÉVISUALISATION PHOTO
