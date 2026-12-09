@@ -6,6 +6,17 @@
 
 from django.db import models
 from django.conf import settings
+from django.core.files.storage import FileSystemStorage
+
+
+def stockage_prive():
+    """
+    Stockage des rapports PDF dans PRIVATE_MEDIA_ROOT (dossier prive/),
+    hors de MEDIA_ROOT : ils ne sont plus accessibles par une URL /media/
+    et ne peuvent être téléchargés que via la vue telecharger_rapport,
+    réservée aux administrateurs.
+    """
+    return FileSystemStorage(location=settings.PRIVATE_MEDIA_ROOT)
 
 
 # ==========================================
@@ -34,9 +45,10 @@ class RapportPDF(models.Model):
     # Fin de la période couverte
     periode_fin = models.DateField()
 
-    # Fichier PDF généré (stocké dans media/rapports/)
+    # Fichier PDF généré (stocké dans prive/rapports/, jamais public)
     fichier_pdf = models.FileField(
         upload_to='rapports/',
+        storage=stockage_prive,
         null=True,
         blank=True
     )

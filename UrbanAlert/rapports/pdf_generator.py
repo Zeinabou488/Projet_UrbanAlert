@@ -5,7 +5,6 @@
 
 import io
 from datetime import date
-from django.db.models import Q
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -17,7 +16,10 @@ from reportlab.platypus import (
 from reportlab.lib.enums import TA_CENTER, TA_LEFT
 
 from django.db.models import Count
-from signalements.models import Signalement, CategorieProbleme
+from signalements.models import (
+    STATUT_EN_ATTENTE, STATUT_EN_COURS, STATUT_REJETE, STATUT_RESOLU,
+    CategorieProbleme, Signalement, compter_signalements, taux_resolution,
+)
 from localisation.models import Commune
 
 
@@ -120,13 +122,14 @@ def generer_pdf_rapport(type_rapport: str, debut: date, fin: date) -> bytes:
     )
 
     total = signalements_periode.count()
-    en_attente = signalements_periode.filter(statut__code='en_attente').count()
-    en_cours = signalements_periode.filter(statut__code='en_cours').count()
-    resolus = signalements_periode.filter(statut__code='resolu').count()
-    rejetes = signalements_periode.filter(statut__code='rejete').count()
+    en_attente = signalements_periode.filter(statut__code=STATUT_EN_ATTENTE).count()
+    en_cours = signalements_periode.filter(statut__code=STATUT_EN_COURS).count()
+    resolus = signalements_periode.filter(statut__code=STATUT_RESOLU).count()
+    rejetes = signalements_periode.filter(statut__code=STATUT_REJETE).count()
     urgences = signalements_periode.filter(est_urgence=True).count()
 
-    taux = round((resolus / total * 100) if total > 0 else 0, 1)
+    # Taux calculé sans les signalements rejetés
+    taux = taux_resolution(resolus, total - rejetes)
 
     # ======================
     # SECTION 1 : RÉSUMÉ
@@ -173,12 +176,10 @@ def generer_pdf_rapport(type_rapport: str, debut: date, fin: date) -> bytes:
 
     par_cat = (
         CategorieProbleme.objects
-        .annotate(nb=Count(
+        .annotate(nb=compter_signalements(
             'sous_categories__signalements',
-            filter=Q(
-                sous_categories__signalements__date_creation__date__gte=debut,
-                sous_categories__signalements__date_creation__date__lte=fin
-            )
+            date_creation__date__gte=debut,
+            date_creation__date__lte=fin,
         ))
         .order_by('-nb')
     )
@@ -214,12 +215,10 @@ def generer_pdf_rapport(type_rapport: str, debut: date, fin: date) -> bytes:
 
     par_com = (
         Commune.objects
-        .annotate(nb=Count(
+        .annotate(nb=compter_signalements(
             'quartiers__signalements',
-            filter=Q(
-                quartiers__signalements__date_creation__date__gte=debut,
-                quartiers__signalements__date_creation__date__lte=fin
-            )
+            date_creation__date__gte=debut,
+            date_creation__date__lte=fin,
         ))
         .order_by('-nb')
     )
@@ -228,7 +227,7 @@ def generer_pdf_rapport(type_rapport: str, debut: date, fin: date) -> bytes:
     for com in par_com:
         nb_resolus_com = signalements_periode.filter(
             quartier__commune=com,
-            statut__code='resolu'
+            statut__code=STATUT_RESOLU
         ).count()
         com_data.append([com.nom, str(com.nb), str(nb_resolus_com)])
 

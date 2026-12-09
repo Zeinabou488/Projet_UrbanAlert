@@ -51,35 +51,37 @@
         <form method="get" id="filtreForm">
             <div class="row g-2 align-items-end">
 
-                <div class="col-md-2">
+                {# 2 lignes sur ordinateur : les champs de date ne sont plus tronqués #}
+                <div class="col-sm-6 col-lg-3">
                     {{ form.commune.label_tag }}
                     {{ form.commune }}
                 </div>
-                <div class="col-md-3">
+                <div class="col-sm-6 col-lg-3">
                     {{ form.categorie.label_tag }}
                     {{ form.categorie }}
                 </div>
-                <div class="col-md-2">
+                <div class="col-sm-6 col-lg-3">
                     {{ form.statut.label_tag }}
                     {{ form.statut }}
                 </div>
-                <div class="col-md-2">
+                <div class="col-sm-6 col-lg-3">
                     {{ form.priorite.label_tag }}
                     {{ form.priorite }}
                 </div>
-                <div class="col-md-1">
+                <div class="col-6 col-lg-3">
                     {{ form.date_debut.label_tag }}
                     {{ form.date_debut }}
                 </div>
-                <div class="col-md-1">
+                <div class="col-6 col-lg-3">
                     {{ form.date_fin.label_tag }}
                     {{ form.date_fin }}
                 </div>
-                <div class="col-md-1 d-flex gap-1">
-                    <button type="submit" class="btn btn-ua-primary btn-sm w-100">
-                        <i class="fas fa-filter"></i>
+                <div class="col-lg-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-ua-primary btn-sm flex-grow-1">
+                        <i class="fas fa-filter me-1"></i>Filtrer
                     </button>
-                    <a href="{% url 'liste_signalements' %}" class="btn btn-outline-secondary btn-sm">
+                    <a href="{% url 'liste_signalements' %}" class="btn btn-outline-secondary btn-sm"
+                       title="Effacer les filtres" aria-label="Effacer les filtres">
                         <i class="fas fa-times"></i>
                     </a>
                 </div>
@@ -95,14 +97,15 @@
             <div class="card card-signalement h-100 position-relative">
 
                 <!-- Badge urgence -->
-                {% if s.est_urgence %}
+                {% if s.urgence_active %}
                 <span class="badge bg-danger badge-urgence urgence-tag">
                     <i class="fas fa-exclamation-circle me-1"></i>URGENCE
                 </span>
                 {% endif %}
 
                 <!-- Photo si disponible -->
-                {% with photo=s.photos.first %}
+                {# photos.all|first utilise les photos préchargées (pas de requête par carte) #}
+                {% with photo=s.photos.all|first %}
                 {% if photo %}
                 <img src="{{ photo.fichier.url }}" class="card-img-top"
                      style="height: 160px; object-fit: cover;" alt="Photo signalement">
@@ -124,9 +127,7 @@
                             {{ s.sous_categorie.categorie.nom }}
                         </span>
                         <span class="badge badge-priorite
-                            {% if s.priorite == 'urgent' %}bg-danger
-                            {% elif s.priorite == 'moyen' %}bg-warning text-dark
-                            {% else %}bg-secondary{% endif %}">
+                            {{ s.classe_priorite }}">
                             {{ s.get_priorite_display }}
                         </span>
                     </div>
@@ -183,6 +184,8 @@
         </div>
         {% endfor %}
     </div>
+
+    {% include 'partials/pagination.html' %}
 
 </div>
 {% endblock %}

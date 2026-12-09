@@ -21,14 +21,16 @@
     background: rgba(46,204,113,0.1);
 }
 .hero-title {
-    font-size: 3.5rem;
+    /* Taille fluide : 2 rem sur téléphone, 3.5 rem sur grand écran,
+       pour que le bouton « Signaler » reste visible sans défiler */
+    font-size: clamp(2rem, 1.2rem + 3.5vw, 3.5rem);
     font-weight: 800;
     line-height: 1.1;
     margin-bottom: 1.2rem;
 }
 .hero-title span { color: var(--ua-green); }
 .hero-subtitle {
-    font-size: 1.2rem;
+    font-size: clamp(1rem, 0.9rem + 0.5vw, 1.2rem);
     opacity: 0.85;
     margin-bottom: 2rem;
     max-width: 550px;
@@ -100,14 +102,13 @@
 
             <div class="col-lg-7">
                 <h1 class="hero-title">
-                    Signaler un problème<br>
-                    à <span>Conakry</span>,<br>
-                    c'est facile.
+                    Signaler un problème
+                    à <span>Conakry</span>, c'est facile.
                 </h1>
                 <p class="hero-subtitle">
                     UrbanAlert permet aux citoyens guinéens de signaler les problèmes
-                    urbains (routes, eau, électricité, déchets...) et de suivre leur
-                    résolution par les autorités.
+                    urbains (routes, eau, électricité, déchets… parmi nos 9 catégories)
+                    et de suivre leur résolution par les autorités.
                 </p>
                 <div class="d-flex gap-3 flex-wrap">
                     <a href="{% url 'soumettre_signalement' %}"
@@ -119,7 +120,7 @@
                         <i class="fas fa-map me-2"></i>Voir la carte
                     </a>
                 </div>
-                <p class="mt-3 opacity-50 small">
+                <p class="mt-3 opacity-75 small">
                     <i class="fas fa-user-secret me-1"></i>
                     Signalement anonyme disponible — pas besoin de compte
                 </p>
@@ -167,7 +168,8 @@
         <div class="text-center">
             <h2 class="section-title-main">9 catégories de problèmes</h2>
             <p class="section-subtitle">
-                Trouvez la catégorie correspondant à votre problème urbain
+                Trouvez la catégorie correspondant  <br> 
+                à votre problème urbain
             </p>
         </div>
         <div class="row g-3">
@@ -221,7 +223,7 @@
             <div class="col-md-6 col-lg-4">
                 <div class="card card-signalement h-100">
 
-                    {% if s.est_urgence %}
+                    {% if s.urgence_active %}
                     <div class="position-absolute top-0 end-0 m-2">
                         <span class="badge bg-danger badge-urgence">URGENCE</span>
                     </div>

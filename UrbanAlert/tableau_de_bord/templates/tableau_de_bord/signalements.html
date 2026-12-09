@@ -66,7 +66,7 @@
                                class="text-decoration-none fw-semibold text-dark">
                                 {{ s.titre|truncatechars:40 }}
                             </a>
-                            {% if s.est_urgence %}
+                            {% if s.urgence_active %}
                             <span class="badge bg-danger ms-1 badge-urgence">URGENCE</span>
                             {% endif %}
                         </td>
@@ -84,9 +84,7 @@
                         </td>
                         <td>
                             <span class="badge
-                                {% if s.priorite == 'urgent' %}bg-danger
-                                {% elif s.priorite == 'moyen' %}bg-warning text-dark
-                                {% else %}bg-secondary{% endif %}">
+                                {{ s.classe_priorite }}">
                                 {{ s.get_priorite_display }}
                             </span>
                         </td>
@@ -95,23 +93,31 @@
                         </td>
                         <td class="small text-muted">{{ s.date_creation|date:"d/m/Y" }}</td>
                         <td>
-                            <!-- Changement rapide de statut -->
+                            {% if s.est_clos %}
+                            {# Rouvrir exige une note : on passe par la fiche #}
+                            <a href="{% url 'detail_signalement_admin' s.pk %}"
+                               class="btn btn-outline-secondary btn-sm"
+                               title="Rouvrir (note obligatoire)">
+                                <i class="fas fa-undo me-1"></i>Rouvrir
+                            </a>
+                            {% else %}
+                            <!-- Changement rapide de statut (seulement les étapes autorisées) -->
                             <form method="post" action="{% url 'changer_statut' s.pk %}"
                                   class="d-inline">
                                 {% csrf_token %}
-                                <input type="hidden" name="next"
-                                       value="{% url 'dashboard_signalements' %}{{ request.GET.urlencode }}">
-                                <select name="statut" onchange="this.form.submit()"
+                                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                <select name="statut" data-envoi-auto aria-label="Changer le statut"
                                         class="form-select form-select-sm d-inline-block"
                                         style="width: 120px;">
+                                    <option value="{{ s.statut.code }}" selected>{{ s.statut.nom_statut }}</option>
                                     {% for st in statuts %}
-                                    <option value="{{ st.code }}"
-                                        {% if st.code == s.statut.code %}selected{% endif %}>
-                                        {{ st.nom_statut }}
-                                    </option>
+                                    {% if st.code in s.statuts_proposes %}
+                                    <option value="{{ st.code }}">{{ st.nom_statut }}</option>
+                                    {% endif %}
                                     {% endfor %}
                                 </select>
                             </form>
+                            {% endif %}
                             <a href="{% url 'detail_signalement_admin' s.pk %}"
                                class="btn btn-outline-primary btn-sm ms-1">
                                 <i class="fas fa-eye"></i>
@@ -134,5 +140,7 @@
             </table>
         </div>
     </div>
+
+    {% include 'partials/pagination.html' %}
 </div>
 {% endblock %}

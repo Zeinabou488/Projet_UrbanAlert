@@ -49,7 +49,7 @@
                         <td>
                             {% if u.is_superuser %}
                             <span class="badge bg-warning text-dark">
-                                <i class="fas fa-shield-alt me-1"></i>Administrateur
+                                <i class="fas fa-shield-alt me-1"></i>Superutilisateur
                             </span>
                             {% elif u.role %}
                             <span class="badge bg-secondary">{{ u.role }}</span>
@@ -68,22 +68,30 @@
                             {{ u.date_joined|date:"d/m/Y" }}
                         </td>
                         <td>
-                            {% if u != request.user %}
+                            {% if u != request.user and not u.is_superuser or u != request.user and request.user.is_superuser %}
+                            <div class="d-flex gap-1">
                             <a href="{% url 'modifier_utilisateur' u.id %}"
-                               class="btn btn-outline-primary btn-sm">
+                               class="btn btn-outline-primary btn-sm"
+                               title="Modifier" aria-label="Modifier {{ u.username }}">
                                 <i class="fas fa-edit"></i>
                             </a>
                             {% if u.is_active %}
                             <a href="{% url 'supprimer_utilisateur' u.id %}"
-                               class="btn btn-outline-danger btn-sm">
+                               class="btn btn-outline-danger btn-sm"
+                               title="Désactiver" aria-label="Désactiver {{ u.username }}">
                                 <i class="fas fa-ban"></i>
                             </a>
                             {% else %}
-                            <a href="{% url 'reactiver_utilisateur' u.id %}"
-                               class="btn btn-outline-success btn-sm">
-                                <i class="fas fa-redo"></i>
-                            </a>
+                            {# Réactivation en POST : protégée par le jeton CSRF #}
+                            <form method="post" action="{% url 'reactiver_utilisateur' u.id %}">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-outline-success btn-sm"
+                                        title="Réactiver" aria-label="Réactiver {{ u.username }}">
+                                    <i class="fas fa-redo"></i>
+                                </button>
+                            </form>
                             {% endif %}
+                            </div>
                             {% else %}
                             <span class="text-muted small">—</span>
                             {% endif %}

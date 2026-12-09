@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load l10n %}
 
 {% block title %}{{ signalement.titre }} — UrbanAlert{% endblock %}
 
@@ -73,7 +74,7 @@
 
 {% block extra_head %}
 {% if signalement.latitude %}
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+{% include 'partials/leaflet_css.html' %}
 {% endif %}
 {% endblock %}
 
@@ -88,7 +89,7 @@
         <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
             <div>
                 <div class="d-flex gap-2 mb-2 flex-wrap">
-                    {% if signalement.est_urgence %}
+                    {% if signalement.urgence_active %}
                     <span class="badge bg-danger badge-urgence fs-6">
                         <i class="fas fa-exclamation-circle me-1"></i>URGENCE
                     </span>
@@ -98,9 +99,7 @@
                         {{ signalement.sous_categorie.categorie.nom }}
                     </span>
                     <span class="badge fs-6
-                        {% if signalement.priorite == 'urgent' %}bg-danger
-                        {% elif signalement.priorite == 'moyen' %}bg-warning text-dark
-                        {% else %}bg-secondary{% endif %}">
+                        {{ signalement.classe_priorite }}">
                         Priorité : {{ signalement.get_priorite_display }}
                     </span>
                     <span class="badge bg-{{ signalement.statut.couleur }} fs-6">
@@ -204,7 +203,12 @@
                         <small class="text-muted">citoyen{{ signalement.nb_votes|pluralize }} confirme{{ signalement.nb_votes|pluralize:"nt" }}</small>
                     </div>
 
-                    {% if user.is_authenticated %}
+                    {% if est_auteur and not a_vote %}
+                    <p class="small text-muted mb-0">
+                        Vous êtes l'auteur de ce signalement : ce sont les autres
+                        citoyens qui peuvent le confirmer.
+                    </p>
+                    {% elif user.is_authenticated %}
                     <form method="post" action="{% url 'voter' signalement.pk %}" id="formVote">
                         {% csrf_token %}
                         <button type="submit" class="btn btn-outline-success vote-btn {% if a_vote %}voted{% endif %}"
@@ -242,15 +246,16 @@
                         </div>
                         {% if user == commentaire.utilisateur %}
                         <form method="post"
-                              action="{% url 'supprimer_commentaire' commentaire.pk %}">
+                              action="{% url 'supprimer_commentaire' commentaire.pk %}"
+                              data-confirmation="Supprimer ce commentaire ?">
                             {% csrf_token %}
                             <button class="btn btn-link text-danger p-0 btn-sm"
-                                    onclick="return confirm('Supprimer ce commentaire ?')">
+                                    aria-label="Supprimer mon commentaire">
                                 <i class="fas fa-trash-alt"></i>
                             </button>
                         </form>
                         {% endif %}
-                        {% if user.is_superuser %}
+                        {% if user.est_moderateur %}
                         <form method="post"
                               action="{% url 'moderer_commentaire' commentaire.pk %}">
                             {% csrf_token %}
@@ -273,7 +278,7 @@
                     {% csrf_token %}
                     <div class="mb-2">
                         <textarea name="contenu" class="form-control"
-                                  rows="3" placeholder="Votre commentaire..." required></textarea>
+                                  rows="3" placeholder="Votre commentaire..." required maxlength="1000"></textarea>
                     </div>
                     <button type="submit" class="btn btn-ua-primary btn-sm">
                         <i class="fas fa-paper-plane me-1"></i>Commenter
@@ -360,32 +365,12 @@
             </div>
 
             <!-- Admin : changer statut -->
-            {% if user.is_superuser %}
+            {% if user.est_moderateur %}
             <div class="info-card border border-warning">
                 <h6 class="section-title text-warning">
                     <i class="fas fa-cog me-2"></i>Actions administrateur
                 </h6>
-                <form method="post" action="{% url 'changer_statut' signalement.pk %}">
-                    {% csrf_token %}
-                    <input type="hidden" name="next" value="{{ request.path }}">
-                    <div class="mb-2">
-                        <select name="statut" class="form-control form-control-sm">
-                            {% for s in statuts %}
-                            <option value="{{ s.code }}"
-                                {% if s.code == signalement.statut.code %}selected{% endif %}>
-                                {{ s.nom_statut }}
-                            </option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="mb-2">
-                        <textarea name="commentaire_admin" class="form-control form-control-sm"
-                                  rows="2" placeholder="Note de traitement..."></textarea>
-                    </div>
-                    <button type="submit" class="btn btn-warning btn-sm w-100">
-                        <i class="fas fa-save me-1"></i>Mettre à jour le statut
-                    </button>
-                </form>
+                {% include 'partials/changer_statut.html' with retour=request.path %}
                 <hr>
                 <a href="{% url 'moderer_signalement' signalement.pk %}"
                    class="btn btn-danger btn-sm w-100">
@@ -401,21 +386,23 @@
 
 {% block extra_js %}
 {% if signalement.latitude %}
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script>
+{% include 'partials/leaflet_js.html' %}
+<script nonce="{{ csp_nonce }}">
 const map = L.map('detailMap').setView(
-    [{{ signalement.latitude }}, {{ signalement.longitude }}], 15
+    [{{ signalement.latitude|unlocalize }}, {{ signalement.longitude|unlocalize }}], 15
 );
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
-L.marker([{{ signalement.latitude }}, {{ signalement.longitude }}])
+L.marker([{{ signalement.latitude|unlocalize }}, {{ signalement.longitude|unlocalize }}])
     .addTo(map)
-    .bindPopup("{{ signalement.titre|escapejs }}")
+    // force_escape puis escapejs : Leaflet interprète le texte comme du HTML,
+    // il faut donc l'échapper AVANT de le mettre dans la chaîne JavaScript
+    .bindPopup("{{ signalement.titre|force_escape|escapejs }}")
     .openPopup();
 </script>
 {% endif %}
 
 <!-- Vote AJAX -->
-<script>
+<script nonce="{{ csp_nonce }}">
 document.getElementById('formVote')?.addEventListener('submit', function(e) {
     e.preventDefault();
     fetch(this.action, {
@@ -427,6 +414,10 @@ document.getElementById('formVote')?.addEventListener('submit', function(e) {
     })
     .then(r => r.json())
     .then(data => {
+        if (!data.success) {
+            window.alert(data.erreur || "Vote impossible.");
+            return;
+        }
         document.getElementById('nbVotesDisplay').textContent = data.nb_votes;
         const btn = document.getElementById('btnVote');
         if (data.a_vote) {

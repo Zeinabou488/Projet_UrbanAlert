@@ -178,9 +178,11 @@
                     <a href="{% url 'carte_signalements' %}" class="btn btn-outline-info">
                         <i class="fas fa-map me-2"></i>Voir la carte
                     </a>
+                    {% if request.user.est_administrateur %}
                     <a href="{% url 'liste_utilisateurs' %}" class="btn btn-outline-dark">
                         <i class="fas fa-users me-2"></i>Gérer les utilisateurs
                     </a>
+                    {% endif %}
                 </div>
             </div>
         </div>

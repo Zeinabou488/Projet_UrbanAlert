@@ -53,20 +53,46 @@ class StatutSignalementAdmin(admin.ModelAdmin):
     ordering = ['ordre']
 
 
+class CorbeilleFilter(admin.SimpleListFilter):
+    title = 'corbeille'
+    parameter_name = 'corbeille'
+
+    def lookups(self, request, model_admin):
+        return [('non', 'Signalements actifs'), ('oui', 'Dans la corbeille')]
+
+    def queryset(self, request, queryset):
+        if self.value() == 'oui':
+            return queryset.filter(date_suppression__isnull=False)
+        if self.value() == 'non':
+            return queryset.filter(date_suppression__isnull=True)
+        return queryset
+
+
 @admin.register(Signalement)
 class SignalementAdmin(admin.ModelAdmin):
     list_display = [
         'id', 'titre', 'priorite', 'est_urgence',
-        'statut', 'date_creation', 'est_anonyme'
+        'statut', 'date_creation', 'est_anonyme', 'date_suppression'
     ]
     list_filter = [
+        CorbeilleFilter,
         'statut', 'priorite', 'est_urgence',
         'est_anonyme', 'sous_categorie__categorie',
         'quartier__commune'
     ]
     search_fields = ['titre', 'description']
-    readonly_fields = ['date_creation', 'date_resolution']
+    readonly_fields = ['date_creation', 'date_resolution', 'date_modification', 'date_suppression']
     inlines = [PhotoInline, HistoriqueInline]
+    actions = ['restaurer']
+
+    def get_queryset(self, request):
+        # L'admin voit aussi la corbeille (le manager par défaut la cache)
+        return Signalement.tous.all()
+
+    @admin.action(description="Restaurer les signalements sélectionnés (sortir de la corbeille)")
+    def restaurer(self, request, queryset):
+        nombre = queryset.filter(date_suppression__isnull=False).update(date_suppression=None)
+        self.message_user(request, f"{nombre} signalement(s) restauré(s).")
 
 
 @admin.register(PhotoSignalement)

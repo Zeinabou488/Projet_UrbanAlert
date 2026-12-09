@@ -4,17 +4,26 @@
 # carte interactive, API JSON pour filtres
 # ==========================================
 
-import json
-from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db import transaction
+from django.db.models import Count
 from django.http import JsonResponse
-from django.db.models import Count, Q
-from django.utils import timezone
+from django.shortcuts import render, redirect, get_object_or_404
 
-from localisation.models import Commune, Quartier
 from interactions.models import Vote
+from localisation.models import Commune, Quartier
+from UrbanAlert.limitation import adresse_ip, compter, limite_atteinte
 from .models import (
+    CONAKRY_LATITUDE_MAX,
+    CONAKRY_LATITUDE_MIN,
+    CONAKRY_LONGITUDE_MAX,
+    CONAKRY_LONGITUDE_MIN,
+    STATUT_EN_ATTENTE,
+    STATUT_EN_COURS,
+    STATUT_REJETE,
+    STATUT_RESOLU,
     CategorieProbleme,
     SousCategorie,
     Signalement,
@@ -23,6 +32,20 @@ from .models import (
     HistoriqueStatut,
 )
 from .forms import SignalementForm, FiltreSignalementForm
+
+
+SIGNALEMENTS_PAR_PAGE = 12
+
+# Anti-spam : nombre maximal de signalements par heure
+SIGNALEMENTS_MAX_ANONYME = 5      # par adresse IP, sans compte
+SIGNALEMENTS_MAX_CONNECTE = 20    # par compte
+
+
+def limite_signalements(request):
+    """Identifiant et plafond utilisés pour limiter les soumissions."""
+    if request.user.is_authenticated:
+        return f'compte:{request.user.pk}', SIGNALEMENTS_MAX_CONNECTE
+    return f'ip:{adresse_ip(request)}', SIGNALEMENTS_MAX_ANONYME
 
 
 # ==========================================
@@ -37,11 +60,29 @@ def soumettre_signalement(request):
     - Visiteur anonyme : est_anonyme = True
     """
 
+    statut_initial = StatutSignalement.objects.filter(code=STATUT_EN_ATTENTE).first()
+    if statut_initial is None:
+        messages.error(
+            request,
+            "Le service de signalement n'est pas encore configuré. "
+            "Merci de réessayer plus tard."
+        )
+        return redirect('accueil')
+
+    identifiant, maximum = limite_signalements(request)
+
     if request.method == 'POST':
 
         form = SignalementForm(request.POST, request.FILES)
 
-        if form.is_valid():
+        if limite_atteinte('signalements', identifiant, maximum):
+            form.add_error(
+                None,
+                "Vous avez envoyé beaucoup de signalements en peu de temps. "
+                "Merci de réessayer dans une heure."
+            )
+
+        elif form.is_valid():
 
             signalement = form.save(commit=False)
 
@@ -53,28 +94,30 @@ def soumettre_signalement(request):
                 signalement.est_anonyme = True
 
             # Attribuer le statut initial "En attente"
-            statut_initial = StatutSignalement.objects.filter(
-                code='en_attente'
-            ).first()
             signalement.statut = statut_initial
 
-            signalement.save()
+            # Tout ou rien : signalement, historique et photo sont
+            # enregistrés ensemble (pas de signalement à moitié créé)
+            with transaction.atomic():
+                signalement.save()
 
-            # Enregistrer la première entrée d'historique
-            HistoriqueStatut.objects.create(
-                signalement=signalement,
-                ancien_statut=None,
-                nouveau_statut=statut_initial,
-                commentaire_admin="Signalement créé"
-            )
-
-            # Sauvegarder la photo si fournie
-            photo = request.FILES.get('photo')
-            if photo:
-                PhotoSignalement.objects.create(
+                # Enregistrer la première entrée d'historique
+                HistoriqueStatut.objects.create(
                     signalement=signalement,
-                    fichier=photo
+                    ancien_statut=None,
+                    nouveau_statut=statut_initial,
+                    commentaire_admin="Signalement créé"
                 )
+
+                # Sauvegarder la photo (déjà vérifiée et allégée par le formulaire)
+                photo = form.cleaned_data.get('photo')
+                if photo:
+                    PhotoSignalement.objects.create(
+                        signalement=signalement,
+                        fichier=photo
+                    )
+
+            compter('signalements', identifiant, 3600)
 
             messages.success(
                 request,
@@ -88,6 +131,11 @@ def soumettre_signalement(request):
     # Contexte enrichi pour la page
     context = {
         'form': form,
+        # Zone couverte, pour limiter la carte du formulaire à Conakry
+        'zone_gps': [
+            [float(CONAKRY_LATITUDE_MIN), float(CONAKRY_LONGITUDE_MIN)],
+            [float(CONAKRY_LATITUDE_MAX), float(CONAKRY_LONGITUDE_MAX)],
+        ],
         'communes': Commune.objects.all(),
         'categories': CategorieProbleme.objects.prefetch_related('sous_categories').all(),
     }
@@ -105,53 +153,37 @@ def liste_signalements(request):
     Les signalements les plus votés remontent en priorité.
     """
 
-    signalements = Signalement.objects.select_related(
+    # Les signalements rejetés ne sont pas affichés au public.
+    # prefetch_related('photos') : les photos de toute la page sont chargées
+    # en 1 requête au lieu d'une requête par signalement.
+    signalements = Signalement.objects.publics().select_related(
         'sous_categorie__categorie',
         'quartier__commune',
         'statut',
         'utilisateur'
+    ).prefetch_related(
+        'photos'
     ).annotate(
         nb_votes=Count('votes')
     ).order_by('-est_urgence', '-nb_votes', '-date_creation')
 
-    form = FiltreSignalementForm(request.GET)
+    form = FiltreSignalementForm(request.GET, public=True)
 
     if form.is_valid():
-        # Filtre par commune
-        commune = form.cleaned_data.get('commune')
-        if commune:
-            signalements = signalements.filter(quartier__commune=commune)
+        signalements = form.filtrer(signalements)
 
-        # Filtre par catégorie
-        categorie = form.cleaned_data.get('categorie')
-        if categorie:
-            signalements = signalements.filter(
-                sous_categorie__categorie=categorie
-            )
+    page = Paginator(signalements, SIGNALEMENTS_PAR_PAGE).get_page(request.GET.get('page'))
 
-        # Filtre par statut
-        statut = form.cleaned_data.get('statut')
-        if statut:
-            signalements = signalements.filter(statut__code=statut)
-
-        # Filtre par priorité
-        priorite = form.cleaned_data.get('priorite')
-        if priorite:
-            signalements = signalements.filter(priorite=priorite)
-
-        # Filtre par date
-        date_debut = form.cleaned_data.get('date_debut')
-        if date_debut:
-            signalements = signalements.filter(date_creation__date__gte=date_debut)
-
-        date_fin = form.cleaned_data.get('date_fin')
-        if date_fin:
-            signalements = signalements.filter(date_creation__date__lte=date_fin)
+    # Paramètres de filtre conservés dans les liens de pagination
+    parametres = request.GET.copy()
+    parametres.pop('page', None)
 
     context = {
-        'signalements': signalements,
+        'signalements': page,
+        'page': page,
+        'parametres_filtre': parametres.urlencode(),
         'form': form,
-        'total': signalements.count(),
+        'total': page.paginator.count,
     }
     return render(request, 'signalements/liste.html', context)
 
@@ -167,8 +199,9 @@ def detail_signalement(request, pk):
     Affiche les photos, commentaires, votes et historique.
     """
 
+    # Un signalement rejeté n'est visible que par son auteur et les modérateurs
     signalement = get_object_or_404(
-        Signalement.objects.select_related(
+        Signalement.objects.visibles_par(request.user).select_related(
             'sous_categorie__categorie',
             'quartier__commune',
             'statut',
@@ -201,10 +234,18 @@ def detail_signalement(request, pk):
     context = {
         'signalement': signalement,
         'a_vote': a_vote,
+        # L'auteur ne peut pas confirmer son propre signalement
+        'est_auteur': (
+            request.user.is_authenticated
+            and signalement.utilisateur_id == request.user.pk
+        ),
         'commentaires': commentaires,
         'historique': historique,
         'photos': photos,
     }
+    if request.user.is_authenticated and request.user.est_moderateur:
+        # Pour le formulaire « Changer le statut »
+        context['statuts'] = StatutSignalement.objects.all()
     return render(request, 'signalements/detail.html', context)
 
 
@@ -228,12 +269,16 @@ def mes_signalements(request):
         'statut'
     ).annotate(nb_votes=Count('votes')).order_by('-date_creation')
 
+    compteurs = Signalement.objects.filter(utilisateur=request.user).aggregate(
+        total=Count('id'),
+        en_attente=Count('id', filter=Signalement.filtre_statut(STATUT_EN_ATTENTE)),
+        en_cours=Count('id', filter=Signalement.filtre_statut(STATUT_EN_COURS)),
+        resolus=Count('id', filter=Signalement.filtre_statut(STATUT_RESOLU)),
+    )
+
     context = {
         'signalements': signalements,
-        'total': signalements.count(),
-        'en_attente': signalements.filter(statut__code='en_attente').count(),
-        'en_cours': signalements.filter(statut__code='en_cours').count(),
-        'resolus': signalements.filter(statut__code='resolu').count(),
+        **compteurs,
     }
     return render(request, 'signalements/mes_signalements.html', context)
 
@@ -251,7 +296,8 @@ def carte_signalements(request):
 
     communes = Commune.objects.all()
     categories = CategorieProbleme.objects.all()
-    statuts = StatutSignalement.objects.all()
+    # Les signalements rejetés ne sont pas affichés sur la carte publique
+    statuts = StatutSignalement.objects.exclude(code=STATUT_REJETE)
 
     context = {
         'communes': communes,
@@ -272,20 +318,29 @@ def api_signalements_json(request):
     Supporte les filtres via paramètres GET.
     """
 
-    signalements = Signalement.objects.select_related(
+    signalements = Signalement.objects.publics().select_related(
         'sous_categorie__categorie',
         'quartier__commune',
         'statut'
     ).annotate(nb_votes=Count('votes'))
 
-    # Appliquer les filtres optionnels
+    # Appliquer les filtres optionnels.
+    # Les identifiants doivent être des entiers : une valeur comme
+    # ?commune=abc provoquait une erreur 500 (et la page de debug Django).
     commune_id = request.GET.get('commune')
-    if commune_id:
-        signalements = signalements.filter(quartier__commune_id=commune_id)
-
     categorie_id = request.GET.get('categorie')
+    for nom, valeur in (('commune', commune_id), ('categorie', categorie_id)):
+        if valeur and not valeur.isdecimal():
+            return JsonResponse(
+                {'erreur': f"Le paramètre '{nom}' doit être un identifiant numérique."},
+                status=400
+            )
+
+    if commune_id:
+        signalements = signalements.filter(quartier__commune_id=int(commune_id))
+
     if categorie_id:
-        signalements = signalements.filter(sous_categorie__categorie_id=categorie_id)
+        signalements = signalements.filter(sous_categorie__categorie_id=int(categorie_id))
 
     statut_code = request.GET.get('statut')
     if statut_code:
@@ -301,7 +356,8 @@ def api_signalements_json(request):
             'titre': s.titre,
             'description': s.description[:200],
             'priorite': s.priorite,
-            'est_urgence': s.est_urgence,
+            # Le marqueur clignote seulement si l'urgence est encore ouverte
+            'est_urgence': s.urgence_active,
             'categorie': s.sous_categorie.categorie.nom,
             'categorie_couleur': s.sous_categorie.categorie.couleur,
             'commune': s.quartier.commune.nom,

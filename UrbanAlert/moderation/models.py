@@ -25,12 +25,21 @@ class ActionModeration(models.Model):
         ('invalidation', 'Invalidation'),
     ]
 
-    # Signalement concerné par l'action
+    # Signalement concerné par l'action.
+    # SET_NULL et non CASCADE : quand un signalement est supprimé,
+    # l'entrée du journal doit rester (sinon la trace disparaît).
     signalement = models.ForeignKey(
         Signalement,
-        on_delete=models.CASCADE,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
         related_name='actions_moderation'
     )
+
+    # Copie du numéro et du titre au moment de l'action :
+    # ils restent lisibles même après la suppression du signalement
+    signalement_numero = models.PositiveIntegerField(null=True, blank=True)
+    signalement_titre = models.CharField(max_length=200, blank=True)
 
     # Administrateur responsable de l'action
     admin = models.ForeignKey(
@@ -60,6 +69,6 @@ class ActionModeration(models.Model):
     def __str__(self):
         return (
             f"{self.get_type_action_display()} "
-            f"sur Signalement #{self.signalement_id} "
+            f"sur Signalement #{self.signalement_numero} "
             f"par {self.admin}"
         )

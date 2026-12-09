@@ -12,20 +12,30 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 
 from pathlib import Path
 
+import environ
+from django.contrib.messages import constants as messages
+from django.utils.csp import CSP
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
+# ==========================================
+# VARIABLES D'ENVIRONNEMENT (.env)
+# ==========================================
+# Les secrets (clé Django, mot de passe PostgreSQL) ne sont JAMAIS
+# écrits dans ce fichier : ils sont lus depuis UrbanAlert/.env,
+# qui est ignoré par Git. Modèle à copier : UrbanAlert/.env.example
+env = environ.Env()
+environ.Env.read_env(BASE_DIR / '.env')
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-k5w#rs8aig))b7eij6#!28eqtbi*+q+ouz)^am@ua(ti%=$dsq'
+# Obligatoire : Django refuse de démarrer si elle est absente
+SECRET_KEY = env('SECRET_KEY')
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# Désactivé par défaut : ne s'active que si DEBUG=True dans le .env
+DEBUG = env.bool('DEBUG', default=False)
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['localhost', '127.0.0.1'])
 
 
 # Application definition
@@ -50,6 +60,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    # Ajoute l'en-tête Content-Security-Policy (voir SECURE_CSP plus bas)
+    'django.middleware.csp.ContentSecurityPolicyMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -71,6 +83,8 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                # Fournit {{ csp_nonce }} aux balises <script> des gabarits
+                'django.template.context_processors.csp',
             ],
         },
     },
@@ -83,15 +97,15 @@ WSGI_APPLICATION = 'UrbanAlert.wsgi.application'
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
 
 DATABASES = {
-     'default': {
-          'ENGINE': 'django.db.backends.postgresql',
-          'NAME': 'alert',
-          'USER': 'postgres',
-          'PASSWORD': '12345',
-          'HOST': 'localhost',
-          'PORT': '5432',
-     }
- }
+    'default': {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': env('DB_NAME', default='alert'),
+        'USER': env('DB_USER', default='postgres'),
+        'PASSWORD': env('DB_PASSWORD'),
+        'HOST': env('DB_HOST', default='localhost'),
+        'PORT': env('DB_PORT', default='5432'),
+    }
+}
 
 
 # Password validation
@@ -132,6 +146,24 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
+# Dossier où `python manage.py collectstatic` rassemble les fichiers
+# statiques pour la production (servis par WhiteNoise)
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+# Fichiers statiques communs au projet (bibliothèques front dans static/vendor/)
+STATICFILES_DIRS = [BASE_DIR / 'static']
+
+if not DEBUG:
+    # En production, WhiteNoise sert les fichiers statiques (CSS, JS, polices)
+    # juste après SecurityMiddleware. En développement, runserver s'en charge.
+    MIDDLEWARE.insert(1, 'whitenoise.middleware.WhiteNoiseMiddleware')
+
+    # Fichiers compressés + noms versionnés (cache navigateur longue durée)
+    STORAGES = {
+        'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+        'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'},
+    }
+
 
 # ==============================
 # MODELE UTILISATEUR PERSONNALISE
@@ -158,3 +190,77 @@ MEDIA_URL = '/media/'
 # Exemple :
 # UrbanAlert/media/
 MEDIA_ROOT = BASE_DIR / 'media'
+
+# Dossier des fichiers PRIVÉS (rapports PDF réservés aux admins).
+# Il est hors de MEDIA_ROOT : aucune URL /media/ ne peut y accéder,
+# les fichiers ne sont servis que par une vue qui vérifie les droits.
+PRIVATE_MEDIA_ROOT = BASE_DIR / 'prive'
+
+
+# ==========================================
+# MESSAGES FLASH
+# ==========================================
+# Bootstrap n'a pas de classe « alert-error » : sans cette ligne,
+# les messages d'erreur s'affichaient sans couleur.
+MESSAGE_TAGS = {messages.ERROR: 'danger'}
+
+
+# ==========================================
+# EMAILS (confirmation de compte, mot de passe oublié)
+# ==========================================
+# En développement, les emails s'affichent dans le terminal du serveur.
+# En production, définir EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+# et les paramètres SMTP dans le .env.
+EMAIL_BACKEND = env(
+    'EMAIL_BACKEND', default='django.core.mail.backends.console.EmailBackend'
+)
+EMAIL_HOST = env('EMAIL_HOST', default='localhost')
+EMAIL_PORT = env.int('EMAIL_PORT', default=587)
+EMAIL_HOST_USER = env('EMAIL_HOST_USER', default='')
+EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD', default='')
+EMAIL_USE_TLS = env.bool('EMAIL_USE_TLS', default=True)
+DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='UrbanAlert <no-reply@urbanalert.local>')
+
+
+# ==========================================
+# CONTENT SECURITY POLICY (CSP)
+# ==========================================
+# Le navigateur n'exécute que les scripts du site portant le « nonce »
+# de la page : un script injecté par un attaquant est bloqué, même en
+# cas de faille XSS. Les bibliothèques (Bootstrap, Leaflet, Chart.js,
+# Font Awesome) sont hébergées localement dans static/vendor/.
+SECURE_CSP = {
+    'default-src': [CSP.SELF],
+    'script-src': [CSP.SELF, CSP.NONCE],
+    # Styles en ligne nécessaires (attributs style="", icônes Leaflet)
+    'style-src': [CSP.SELF, CSP.UNSAFE_INLINE],
+    # Tuiles de la carte OpenStreetMap + aperçu des photos (data:/blob:)
+    'img-src': [CSP.SELF, 'data:', 'blob:', 'https://*.tile.openstreetmap.org'],
+    'font-src': [CSP.SELF],
+    'connect-src': [CSP.SELF],
+    'object-src': [CSP.NONE],
+    'base-uri': [CSP.SELF],
+    'form-action': [CSP.SELF],
+    'frame-ancestors': [CSP.NONE],
+}
+
+
+# ==========================================
+# SÉCURITÉ EN PRODUCTION (DEBUG=False)
+# ==========================================
+# Ces réglages supposent que le site est servi en HTTPS.
+# Ils sont ajustables dans le .env du serveur.
+CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[])
+
+if not DEBUG:
+    SECURE_SSL_REDIRECT = env.bool('SECURE_SSL_REDIRECT', default=True)
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    # HSTS : commencer avec une durée courte (1 h), puis passer à
+    # 31536000 (1 an) une fois le HTTPS vérifié en production
+    SECURE_HSTS_SECONDS = env.int('SECURE_HSTS_SECONDS', default=3600)
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = env.bool('SECURE_HSTS_INCLUDE_SUBDOMAINS', default=False)
+    SECURE_HSTS_PRELOAD = False
+    # Derrière un proxy HTTPS (nginx) : BEHIND_HTTPS_PROXY=True dans le .env
+    if env.bool('BEHIND_HTTPS_PROXY', default=False):
+        SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')

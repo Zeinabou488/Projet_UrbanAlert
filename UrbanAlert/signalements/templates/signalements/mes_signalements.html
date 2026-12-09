@@ -73,7 +73,7 @@
                     <td class="text-muted small">{{ s.id }}</td>
                     <td>
                         <strong>{{ s.titre|truncatechars:40 }}</strong>
-                        {% if s.est_urgence %}
+                        {% if s.urgence_active %}
                         <span class="badge bg-danger ms-1 badge-urgence">URGENCE</span>
                         {% endif %}
                     </td>
@@ -90,9 +90,7 @@
                     </td>
                     <td>
                         <span class="badge
-                            {% if s.priorite == 'urgent' %}bg-danger
-                            {% elif s.priorite == 'moyen' %}bg-warning text-dark
-                            {% else %}bg-secondary{% endif %}">
+                            {{ s.classe_priorite }}">
                             {{ s.get_priorite_display }}
                         </span>
                     </td>

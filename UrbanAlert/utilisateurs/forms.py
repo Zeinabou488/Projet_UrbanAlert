@@ -16,7 +16,49 @@ from django.contrib.auth.forms import UserCreationForm
 # IMPORTATION MODELE UTILISATEUR
 # ==========================================
 
-from .models import Utilisateur
+from UrbanAlert.images import valider_et_optimiser_image
+from .models import Utilisateur, valider_telephone
+
+
+# Photo de profil : 2 Mo maximum, réduite à 400 px
+TAILLE_MAX_PHOTO_PROFIL_MO = 2
+DIMENSION_PHOTO_PROFIL = 400
+
+
+
+# ==========================================
+# VALIDATIONS COMMUNES AUX FORMULAIRES DE COMPTE
+# ==========================================
+
+class ValidationCompteMixin:
+    """
+    - Email unique (sans tenir compte des majuscules)
+    - Téléphone au format guinéen, espaces et tirets retirés
+    - Photo de profil vérifiée, allégée et sans métadonnées
+    """
+
+    def clean_email(self):
+        email = self.cleaned_data.get('email', '').strip()
+        doublons = Utilisateur.objects.filter(email__iexact=email)
+        if self.instance.pk:
+            doublons = doublons.exclude(pk=self.instance.pk)
+        if email and doublons.exists():
+            raise forms.ValidationError("Cette adresse email est déjà utilisée.")
+        return email
+
+    def clean_telephone(self):
+        telephone = self.cleaned_data.get('telephone') or ''
+        telephone = telephone.replace(' ', '').replace('-', '').replace('.', '')
+        if telephone:
+            valider_telephone(telephone)
+        return telephone or None
+
+    def clean_photo_profil(self):
+        return valider_et_optimiser_image(
+            self.cleaned_data.get('photo_profil'),
+            TAILLE_MAX_PHOTO_PROFIL_MO,
+            DIMENSION_PHOTO_PROFIL,
+        )
 
 
 
@@ -24,7 +66,7 @@ from .models import Utilisateur
 # FORMULAIRE INSCRIPTION
 # ==========================================
 
-class InscriptionForm(UserCreationForm):
+class InscriptionForm(ValidationCompteMixin, UserCreationForm):
 
     """
     Formulaire inscription utilisateur
@@ -217,15 +259,11 @@ class ConnexionForm(forms.Form):
         )
     )
 
-    # ==========================================
-# FORMULAIRE ADMIN MODIFICATION UTILISATEUR
-# ==========================================
-
 # ==========================================
 # FORMULAIRE PROFIL (auto-modification)
 # ==========================================
 
-class ProfilForm(forms.ModelForm):
+class ProfilForm(ValidationCompteMixin, forms.ModelForm):
     """Formulaire de modification du profil par le citoyen lui-même."""
 
     class Meta:
@@ -244,7 +282,7 @@ class ProfilForm(forms.ModelForm):
 # FORMULAIRE ADMIN MODIFICATION UTILISATEUR
 # ==========================================
 
-class ModifierUtilisateurForm(forms.ModelForm):
+class ModifierUtilisateurForm(ValidationCompteMixin, forms.ModelForm):
 
     """
     Formulaire modification utilisateur
@@ -310,3 +348,20 @@ class ModifierUtilisateurForm(forms.ModelForm):
         for field in self.fields.values():
 
             field.help_text = ''
+
+
+
+# ==========================================
+# FORMULAIRE RENVOI DU LIEN D'ACTIVATION
+# ==========================================
+
+class RenvoiActivationForm(forms.Form):
+
+    """
+    Permet de redemander l'email de confirmation de compte.
+    """
+
+    email = forms.EmailField(
+        label='Adresse email utilisée à l\'inscription',
+        widget=forms.EmailInput(attrs={'class': 'form-input', 'placeholder': 'Email'})
+    )

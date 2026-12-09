@@ -7,6 +7,24 @@ from django.db import models
 # AbstractUser contient déjà :
 # username, password, email, permissions, etc.
 from django.contrib.auth.models import AbstractUser
+from django.core.validators import RegexValidator
+
+
+# =========================
+# NOMS DES RÔLES
+# =========================
+# Créés automatiquement par la migration 0002_roles_et_verification.
+# Le superutilisateur Django a toujours tous les droits.
+ROLE_CITOYEN = 'Citoyen'
+ROLE_MODERATEUR = 'Modérateur'
+ROLE_ADMINISTRATEUR = 'Administrateur'
+
+
+# Numéro guinéen : 9 chiffres (ex. 620 00 00 00), avec ou sans +224 / 00224
+valider_telephone = RegexValidator(
+    regex=r'^(\+224|00224)?[0-9]{9}$',
+    message="Numéro invalide. Exemple : 620000000 ou +224620000000.",
+)
 
 
 
@@ -71,7 +89,10 @@ class Utilisateur(AbstractUser):
 
         # null=True
         # autorise la valeur NULL dans PostgreSQL
-        null=True
+        null=True,
+
+        # Format guinéen vérifié côté serveur
+        validators=[valider_telephone]
     )
 
 
@@ -138,6 +159,16 @@ class Utilisateur(AbstractUser):
 
 
     # =========================
+    # VÉRIFICATION DE L'EMAIL
+    # =========================
+
+    # Passe à True quand l'utilisateur clique sur le lien
+    # d'activation reçu par email après son inscription
+    email_verifie = models.BooleanField(default=False)
+
+
+
+    # =========================
     # AFFICHAGE UTILISATEUR
     # =========================
 
@@ -146,3 +177,26 @@ class Utilisateur(AbstractUser):
 
         # retourne le username de Django
         return self.username
+
+
+
+    # =========================
+    # DROITS D'ACCÈS
+    # =========================
+
+    def _a_le_role(self, nom_role):
+        return self.role_id is not None and self.role.nom == nom_role
+
+    @property
+    def est_administrateur(self):
+        """Tous les droits : signalements, statistiques ET comptes utilisateurs."""
+        return self.is_active and (
+            self.is_superuser or self._a_le_role(ROLE_ADMINISTRATEUR)
+        )
+
+    @property
+    def est_moderateur(self):
+        """Gestion des signalements, commentaires, statistiques et rapports."""
+        return self.est_administrateur or (
+            self.is_active and self._a_le_role(ROLE_MODERATEUR)
+        )

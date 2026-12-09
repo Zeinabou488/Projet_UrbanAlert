@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+
+{% block title %}Mot de passe modifié — UrbanAlert{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header fw-bold">
+                    <i class="fas fa-check-circle me-2 text-success"></i>Mot de passe modifié
+                </div>
+                <div class="card-body">
+                    <p>Votre nouveau mot de passe est enregistré.</p>
+                    <a href="{% url 'connexion' %}" class="btn btn-ua-primary w-100">Se connecter</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

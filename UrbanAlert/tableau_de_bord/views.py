@@ -4,28 +4,37 @@
 # gestion des utilisateurs
 # ==========================================
 
-from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.db.models import Count, Q
+from django.core.paginator import Paginator
+from django.db.models import Count
+from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
-from utilisateurs.models import Utilisateur
-from utilisateurs.forms import ModifierUtilisateurForm
-from signalements.models import Signalement, StatutSignalement, CategorieProbleme
-from signalements.forms import FiltreSignalementForm
 from localisation.models import Commune
-from moderation.models import ActionModeration
+from signalements.forms import FiltreSignalementForm
+from signalements.models import (
+    STATUT_EN_ATTENTE, STATUT_EN_COURS, STATUT_REJETE, STATUT_RESOLU,
+    Signalement, StatutSignalement, compter_signalements, taux_resolution,
+)
+from utilisateurs.forms import ModifierUtilisateurForm
+from utilisateurs.models import Utilisateur
+from utilisateurs.permissions import administrateur_requis, moderateur_requis
 
 
-def admin_requis(view_func):
-    """Décorateur : réserve l'accès aux administrateurs."""
-    @login_required(login_url='connexion')
-    def wrapper(request, *args, **kwargs):
-        if not request.user.is_superuser:
-            return redirect('accueil')
-        return view_func(request, *args, **kwargs)
-    return wrapper
+SIGNALEMENTS_PAR_PAGE = 20
+
+
+def peut_gerer(request, utilisateur):
+    """
+    Un compte superutilisateur ne peut être modifié ou désactivé que par
+    un autre superutilisateur (un administrateur « simple » ne peut pas
+    prendre la main sur le compte principal).
+    """
+    if utilisateur.is_superuser and not request.user.is_superuser:
+        messages.error(request, "Seul un superutilisateur peut gérer ce compte.")
+        return False
+    return True
 
 
 # ==========================================
@@ -33,7 +42,7 @@ def admin_requis(view_func):
 # Vue d'ensemble en temps réel
 # ==========================================
 
-@admin_requis
+@moderateur_requis
 def dashboard_admin(request):
     """
     Tableau de bord principal :
@@ -42,28 +51,24 @@ def dashboard_admin(request):
     - Répartition par commune et statut
     """
 
-    aujourd_hui = timezone.now().date()
+    aujourd_hui = timezone.localdate()
 
-    # Statistiques globales
-    total_signalements = Signalement.objects.count()
+    compteurs = Signalement.objects.aggregate(
+        total=Count('id'),
+        en_attente=Count('id', filter=Signalement.filtre_statut(STATUT_EN_ATTENTE)),
+        en_cours=Count('id', filter=Signalement.filtre_statut(STATUT_EN_COURS)),
+        resolus=Count('id', filter=Signalement.filtre_statut(STATUT_RESOLU)),
+        rejetes=Count('id', filter=Signalement.filtre_statut(STATUT_REJETE)),
+    )
+
     signalements_jour = Signalement.objects.filter(
         date_creation__date=aujourd_hui
     ).count()
-    en_attente = Signalement.objects.filter(statut__code='en_attente').count()
-    en_cours = Signalement.objects.filter(statut__code='en_cours').count()
-    resolus = Signalement.objects.filter(statut__code='resolu').count()
-    urgences = Signalement.objects.filter(est_urgence=True).exclude(
-        statut__code='resolu'
-    ).count()
 
-    taux_resolution = round(
-        (resolus / total_signalements * 100) if total_signalements > 0 else 0, 1
-    )
+    # Urgences encore ouvertes (ni résolues, ni rejetées)
+    urgences_ouvertes = Signalement.objects.urgences_ouvertes()
 
-    # Signalements urgents non résolus (priorité dashboard)
-    signalements_urgents = Signalement.objects.filter(
-        est_urgence=True
-    ).exclude(statut__code='resolu').select_related(
+    signalements_urgents = urgences_ouvertes.select_related(
         'sous_categorie__categorie', 'quartier__commune', 'statut'
     ).annotate(nb_votes=Count('votes')).order_by('-date_creation')[:5]
 
@@ -74,25 +79,24 @@ def dashboard_admin(request):
 
     # Répartition par commune
     par_commune = Commune.objects.annotate(
-        nb=Count('quartiers__signalements')
+        nb=compter_signalements('quartiers__signalements')
     ).order_by('-nb')
-
-    # Utilisateurs actifs
-    total_utilisateurs = Utilisateur.objects.filter(is_active=True).count()
 
     context = {
         'utilisateur': request.user,
-        'total_signalements': total_signalements,
+        'total_signalements': compteurs['total'],
         'signalements_jour': signalements_jour,
-        'en_attente': en_attente,
-        'en_cours': en_cours,
-        'resolus': resolus,
-        'urgences': urgences,
-        'taux_resolution': taux_resolution,
+        'en_attente': compteurs['en_attente'],
+        'en_cours': compteurs['en_cours'],
+        'resolus': compteurs['resolus'],
+        'urgences': urgences_ouvertes.count(),
+        'taux_resolution': taux_resolution(
+            compteurs['resolus'], compteurs['total'] - compteurs['rejetes']
+        ),
         'signalements_urgents': signalements_urgents,
         'derniers_signalements': derniers_signalements,
         'par_commune': par_commune,
-        'total_utilisateurs': total_utilisateurs,
+        'total_utilisateurs': Utilisateur.objects.filter(is_active=True).count(),
         'total_admins': Utilisateur.objects.filter(is_superuser=True).count(),
     }
 
@@ -104,7 +108,7 @@ def dashboard_admin(request):
 # Filtres complets + actions de statut
 # ==========================================
 
-@admin_requis
+@moderateur_requis
 def dashboard_signalements(request):
     """
     Liste complète des signalements avec filtres avancés.
@@ -123,37 +127,21 @@ def dashboard_signalements(request):
     form = FiltreSignalementForm(request.GET)
 
     if form.is_valid():
-        commune = form.cleaned_data.get('commune')
-        if commune:
-            signalements = signalements.filter(quartier__commune=commune)
+        signalements = form.filtrer(signalements)
 
-        categorie = form.cleaned_data.get('categorie')
-        if categorie:
-            signalements = signalements.filter(sous_categorie__categorie=categorie)
+    page = Paginator(signalements, SIGNALEMENTS_PAR_PAGE).get_page(request.GET.get('page'))
 
-        statut = form.cleaned_data.get('statut')
-        if statut:
-            signalements = signalements.filter(statut__code=statut)
-
-        priorite = form.cleaned_data.get('priorite')
-        if priorite:
-            signalements = signalements.filter(priorite=priorite)
-
-        date_debut = form.cleaned_data.get('date_debut')
-        if date_debut:
-            signalements = signalements.filter(date_creation__date__gte=date_debut)
-
-        date_fin = form.cleaned_data.get('date_fin')
-        if date_fin:
-            signalements = signalements.filter(date_creation__date__lte=date_fin)
-
-    statuts = StatutSignalement.objects.all()
+    # Paramètres de filtre conservés dans les liens de pagination
+    parametres = request.GET.copy()
+    parametres.pop('page', None)
 
     context = {
-        'signalements': signalements,
+        'signalements': page,
+        'page': page,
+        'parametres_filtre': parametres.urlencode(),
         'form': form,
-        'total': signalements.count(),
-        'statuts': statuts,
+        'total': page.paginator.count,
+        'statuts': StatutSignalement.objects.all(),
     }
 
     return render(request, 'tableau_de_bord/signalements.html', context)
@@ -164,7 +152,7 @@ def dashboard_signalements(request):
 # Avec panneau de gestion complet
 # ==========================================
 
-@admin_requis
+@moderateur_requis
 def detail_signalement_admin(request, pk):
     """Vue admin du détail d'un signalement avec actions."""
 
@@ -199,11 +187,11 @@ def detail_signalement_admin(request, pk):
 # VUE : LISTE DES UTILISATEURS
 # ==========================================
 
-@admin_requis
+@administrateur_requis
 def liste_utilisateurs(request):
     """Liste et gestion des comptes utilisateurs."""
 
-    utilisateurs = Utilisateur.objects.all().order_by('-id')
+    utilisateurs = Utilisateur.objects.select_related('role').order_by('-id')
 
     context = {'utilisateurs': utilisateurs}
     return render(request, 'tableau_de_bord/utilisateurs.html', context)
@@ -213,18 +201,18 @@ def liste_utilisateurs(request):
 # VUE : DÉSACTIVER UN UTILISATEUR
 # ==========================================
 
-@admin_requis
+@administrateur_requis
 def supprimer_utilisateur(request, user_id):
     """Désactive le compte d'un utilisateur (soft delete)."""
 
-    try:
-        utilisateur = Utilisateur.objects.get(id=user_id)
-    except Utilisateur.DoesNotExist:
-        return redirect('liste_utilisateurs')
+    utilisateur = get_object_or_404(Utilisateur, id=user_id)
 
     # Un admin ne peut pas se désactiver lui-même
     if utilisateur == request.user:
         messages.error(request, "Vous ne pouvez pas désactiver votre propre compte.")
+        return redirect('liste_utilisateurs')
+
+    if not peut_gerer(request, utilisateur):
         return redirect('liste_utilisateurs')
 
     if request.method == 'POST':
@@ -242,15 +230,17 @@ def supprimer_utilisateur(request, user_id):
 
 # ==========================================
 # VUE : RÉACTIVER UN UTILISATEUR
+# POST uniquement (protégé par le jeton CSRF)
 # ==========================================
 
-@admin_requis
+@administrateur_requis
+@require_POST
 def reactiver_utilisateur(request, user_id):
     """Réactive un compte utilisateur désactivé."""
 
-    try:
-        utilisateur = Utilisateur.objects.get(id=user_id)
-    except Utilisateur.DoesNotExist:
+    utilisateur = get_object_or_404(Utilisateur, id=user_id)
+
+    if not peut_gerer(request, utilisateur):
         return redirect('liste_utilisateurs')
 
     utilisateur.is_active = True
@@ -263,13 +253,13 @@ def reactiver_utilisateur(request, user_id):
 # VUE : MODIFIER UN UTILISATEUR
 # ==========================================
 
-@admin_requis
+@administrateur_requis
 def modifier_utilisateur(request, user_id):
     """Modification des informations d'un utilisateur par l'admin."""
 
-    try:
-        utilisateur = Utilisateur.objects.get(id=user_id)
-    except Utilisateur.DoesNotExist:
+    utilisateur = get_object_or_404(Utilisateur, id=user_id)
+
+    if not peut_gerer(request, utilisateur):
         return redirect('liste_utilisateurs')
 
     if request.method == 'POST':
