@@ -49,9 +49,7 @@
                 </p>
                 {% endif %}
                 <div class="mt-2">
-                    <span class="badge {% if signalement.priorite == 'urgent' %}bg-danger
-                        {% elif signalement.priorite == 'moyen' %}bg-warning text-dark
-                        {% else %}bg-secondary{% endif %}">
+                    <span class="badge {{ signalement.classe_priorite }}">
                         Priorité : {{ signalement.get_priorite_display }}
                     </span>
                     <span class="badge bg-dark ms-1">
@@ -128,30 +126,7 @@
                 <i class="fas fa-tools me-2"></i>Changer le statut
             </div>
             <div class="card-body">
-                <form method="post" action="{% url 'changer_statut' signalement.pk %}">
-                    {% csrf_token %}
-                    <input type="hidden" name="next"
-                           value="{% url 'detail_signalement_admin' signalement.pk %}">
-                    <div class="mb-2">
-                        <label class="form-label fw-semibold small">Nouveau statut</label>
-                        <select name="statut" class="form-control form-control-sm">
-                            {% for s in statuts %}
-                            <option value="{{ s.code }}"
-                                {% if s.code == signalement.statut.code %}selected{% endif %}>
-                                {{ s.nom_statut }}
-                            </option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold small">Note de traitement</label>
-                        <textarea name="commentaire_admin" class="form-control form-control-sm"
-                                  rows="3" placeholder="Remarque optionnelle..."></textarea>
-                    </div>
-                    <button type="submit" class="btn btn-warning w-100">
-                        <i class="fas fa-save me-1"></i>Enregistrer
-                    </button>
-                </form>
+                {% include 'partials/changer_statut.html' with retour=request.path %}
             </div>
         </div>
 

@@ -9,7 +9,9 @@ from .models import (
     CategorieProbleme,
     SousCategorie,
     Signalement,
-    PhotoSignalement,
+    StatutSignalement,
+    STATUT_REJETE,
+    dans_conakry,
 )
 
 
@@ -132,6 +134,34 @@ class SignalementForm(forms.ModelForm):
                 if 'class' not in field.widget.attrs:
                     field.widget.attrs['class'] = 'form-control'
 
+    def clean(self):
+        donnees = super().clean()
+        latitude, longitude = donnees.get('latitude'), donnees.get('longitude')
+        self.gps_refuse = False
+
+        # Les deux coordonnées vont ensemble
+        if (latitude is None) != (longitude is None):
+            self.gps_refuse = True
+            raise forms.ValidationError(
+                "Position GPS incomplète. Cliquez à nouveau sur la carte "
+                "ou utilisez « Ma position »."
+            )
+        # Le service ne couvre que Conakry (le n°8 avait été placé en mer)
+        if latitude is not None and not dans_conakry(latitude, longitude):
+            self.gps_refuse = True
+            raise forms.ValidationError(
+                "La position indiquée est en dehors de Conakry. Placez le "
+                "repère sur le lieu exact du problème, ou laissez la carte vide "
+                "et indiquez une adresse."
+            )
+        return donnees
+
+    def validate_constraints(self):
+        # La position GPS a déjà été refusée par clean() avec un message
+        # plus précis : on n'ajoute pas l'erreur de la contrainte en base.
+        if not getattr(self, 'gps_refuse', False):
+            super().validate_constraints()
+
     def clean_site_web(self):
         if self.cleaned_data.get('site_web'):
             raise forms.ValidationError("Envoi refusé.")
@@ -167,13 +197,7 @@ class FiltreSignalementForm(forms.Form):
         widget=forms.Select(attrs={'class': 'form-control form-control-sm'})
     )
 
-    STATUT_CHOICES = [
-        ('', 'Tous les statuts'),
-        ('en_attente', 'En attente'),
-        ('en_cours',   'En cours'),
-        ('resolu',     'Résolu'),
-        ('rejete',     'Rejeté'),
-    ]
+    STATUT_CHOICES = [('', 'Tous les statuts')] + StatutSignalement.STATUTS
 
     statut = forms.ChoiceField(
         choices=STATUT_CHOICES,
@@ -182,12 +206,7 @@ class FiltreSignalementForm(forms.Form):
         widget=forms.Select(attrs={'class': 'form-control form-control-sm'})
     )
 
-    PRIORITE_CHOICES = [
-        ('', 'Toutes les priorités'),
-        ('faible', 'Faible'),
-        ('moyen',  'Moyen'),
-        ('urgent', 'Urgent'),
-    ]
+    PRIORITE_CHOICES = [('', 'Toutes les priorités')] + Signalement.PRIORITE_CHOICES
 
     priorite = forms.ChoiceField(
         choices=PRIORITE_CHOICES,
@@ -217,7 +236,7 @@ class FiltreSignalementForm(forms.Form):
         # Le public ne voit pas les signalements rejetés : on retire ce filtre
         if public:
             self.fields['statut'].choices = [
-                choix for choix in self.STATUT_CHOICES if choix[0] != 'rejete'
+                choix for choix in self.STATUT_CHOICES if choix[0] != STATUT_REJETE
             ]
 
     def filtrer(self, signalements):

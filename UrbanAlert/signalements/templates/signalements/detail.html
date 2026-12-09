@@ -99,9 +99,7 @@
                         {{ signalement.sous_categorie.categorie.nom }}
                     </span>
                     <span class="badge fs-6
-                        {% if signalement.priorite == 'urgent' %}bg-danger
-                        {% elif signalement.priorite == 'moyen' %}bg-warning text-dark
-                        {% else %}bg-secondary{% endif %}">
+                        {{ signalement.classe_priorite }}">
                         Priorité : {{ signalement.get_priorite_display }}
                     </span>
                     <span class="badge bg-{{ signalement.statut.couleur }} fs-6">
@@ -205,7 +203,12 @@
                         <small class="text-muted">citoyen{{ signalement.nb_votes|pluralize }} confirme{{ signalement.nb_votes|pluralize:"nt" }}</small>
                     </div>
 
-                    {% if user.is_authenticated %}
+                    {% if est_auteur and not a_vote %}
+                    <p class="small text-muted mb-0">
+                        Vous êtes l'auteur de ce signalement : ce sont les autres
+                        citoyens qui peuvent le confirmer.
+                    </p>
+                    {% elif user.is_authenticated %}
                     <form method="post" action="{% url 'voter' signalement.pk %}" id="formVote">
                         {% csrf_token %}
                         <button type="submit" class="btn btn-outline-success vote-btn {% if a_vote %}voted{% endif %}"
@@ -367,27 +370,7 @@
                 <h6 class="section-title text-warning">
                     <i class="fas fa-cog me-2"></i>Actions administrateur
                 </h6>
-                <form method="post" action="{% url 'changer_statut' signalement.pk %}">
-                    {% csrf_token %}
-                    <input type="hidden" name="next" value="{{ request.path }}">
-                    <div class="mb-2">
-                        <select name="statut" class="form-control form-control-sm">
-                            {% for s in statuts %}
-                            <option value="{{ s.code }}"
-                                {% if s.code == signalement.statut.code %}selected{% endif %}>
-                                {{ s.nom_statut }}
-                            </option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="mb-2">
-                        <textarea name="commentaire_admin" class="form-control form-control-sm"
-                                  rows="2" placeholder="Note de traitement..."></textarea>
-                    </div>
-                    <button type="submit" class="btn btn-warning btn-sm w-100">
-                        <i class="fas fa-save me-1"></i>Mettre à jour le statut
-                    </button>
-                </form>
+                {% include 'partials/changer_statut.html' with retour=request.path %}
                 <hr>
                 <a href="{% url 'moderer_signalement' signalement.pk %}"
                    class="btn btn-danger btn-sm w-100">
@@ -431,6 +414,10 @@ document.getElementById('formVote')?.addEventListener('submit', function(e) {
     })
     .then(r => r.json())
     .then(data => {
+        if (!data.success) {
+            window.alert(data.erreur || "Vote impossible.");
+            return;
+        }
         document.getElementById('nbVotesDisplay').textContent = data.nb_votes;
         const btn = document.getElementById('btnVote');
         if (data.a_vote) {

@@ -127,9 +127,7 @@
                             {{ s.sous_categorie.categorie.nom }}
                         </span>
                         <span class="badge badge-priorite
-                            {% if s.priorite == 'urgent' %}bg-danger
-                            {% elif s.priorite == 'moyen' %}bg-warning text-dark
-                            {% else %}bg-secondary{% endif %}">
+                            {{ s.classe_priorite }}">
                             {{ s.get_priorite_display }}
                         </span>
                     </div>

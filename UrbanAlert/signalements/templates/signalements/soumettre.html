@@ -306,11 +306,18 @@
 
 {% block extra_js %}
 {% include 'partials/leaflet_js.html' %}
+{{ zone_gps|json_script:"zone-gps" }}
 <script nonce="{{ csp_nonce }}">
 // =====================
 // CARTE LEAFLET
 // =====================
-const map = L.map('mapSignalement').setView([9.5370, -13.6773], 12);
+// Zone couverte (Conakry) : la même que celle vérifiée par le serveur
+const zoneConakry = L.latLngBounds(JSON.parse(document.getElementById('zone-gps').textContent));
+
+const map = L.map('mapSignalement', {
+    maxBounds: zoneConakry.pad(0.1),   // on ne peut pas faire défiler la carte trop loin
+    minZoom: 10,
+}).setView([9.5370, -13.6773], 12);
 
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '© OpenStreetMap'
@@ -324,12 +331,18 @@ map.on('click', function(e) {
 });
 
 function placerMarqueur(lat, lng) {
+    if (!zoneConakry.contains([lat, lng])) {
+        document.getElementById('coordsAffichage').textContent =
+            "Cette position est en dehors de Conakry : placez le repère sur le lieu du problème.";
+        return false;
+    }
     if (markerCourant) map.removeLayer(markerCourant);
     markerCourant = L.marker([lat, lng]).addTo(map);
     document.getElementById('id_latitude').value = lat.toFixed(6);
     document.getElementById('id_longitude').value = lng.toFixed(6);
     document.getElementById('coordsAffichage').textContent =
         `Position sélectionnée : ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+    return true;
 }
 
 // Géolocalisation GPS
@@ -342,8 +355,9 @@ function obtenirLocalisation() {
         pos => {
             const lat = pos.coords.latitude;
             const lng = pos.coords.longitude;
-            map.setView([lat, lng], 15);
-            placerMarqueur(lat, lng);
+            if (placerMarqueur(lat, lng)) {
+                map.setView([lat, lng], 15);
+            }
         },
         () => alert("Impossible d'obtenir votre position.")
     );

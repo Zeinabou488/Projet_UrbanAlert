@@ -22,6 +22,7 @@ COMMENTAIRES_MAX_PAR_10_MIN = 10
 # ==========================================
 # VUE : VOTER POUR UN SIGNALEMENT
 # RG8 : un seul vote par citoyen par signalement
+# L'auteur ne peut pas confirmer son propre signalement
 # ==========================================
 
 @login_required(login_url='connexion')
@@ -33,7 +34,9 @@ def voter(request, signalement_id):
     Retourne JSON pour les requêtes AJAX.
     """
 
-    signalement = get_object_or_404(Signalement, pk=signalement_id)
+    # On ne vote pas pour un signalement rejeté
+    signalement = get_object_or_404(Signalement.objects.publics(), pk=signalement_id)
+    requete_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
 
     # Vérifier si le citoyen a déjà voté (contrainte d'unicité RG8)
     vote_existant = Vote.objects.filter(
@@ -42,10 +45,18 @@ def voter(request, signalement_id):
     ).first()
 
     if vote_existant:
-        # Toggle : retirer le vote si déjà voté
+        # Toggle : retirer le vote si déjà voté (toujours permis, y compris
+        # pour un ancien vote de l'auteur sur son propre signalement)
         vote_existant.delete()
         a_vote = False
         action = 'retire'
+    elif signalement.utilisateur_id == request.user.pk:
+        # Un vote sert à confirmer le problème signalé par quelqu'un d'autre
+        erreur = "Vous ne pouvez pas confirmer votre propre signalement."
+        if requete_ajax:
+            return JsonResponse({'success': False, 'erreur': erreur}, status=403)
+        messages.error(request, erreur)
+        return redirect('detail_signalement', pk=signalement_id)
     else:
         # Créer le vote
         Vote.objects.create(
@@ -58,7 +69,7 @@ def voter(request, signalement_id):
     nb_votes = signalement.votes.count()
 
     # Réponse JSON si requête AJAX, sinon redirection
-    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+    if requete_ajax:
         return JsonResponse({
             'success': True,
             'action': action,

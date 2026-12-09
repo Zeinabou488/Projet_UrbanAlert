@@ -196,3 +196,60 @@ class VisibiliteTests(BaseSignalementTestCase):
 
         reponse = self.client.get('/signalements/', {'page': 3})
         self.assertEqual(len(reponse.context['signalements']), 6)
+
+
+# ==========================================
+# RÈGLES MÉTIER (audit, section 1)
+# ==========================================
+
+from django.db import IntegrityError, transaction
+
+from .models import compter_signalements
+
+
+class PositionGpsTests(BaseSignalementTestCase):
+
+    def setUp(self):
+        cache.clear()
+
+    def test_formulaire_refuse_une_position_hors_de_conakry(self):
+        donnees = SoumissionTests.donnees(self, latitude='48.856600', longitude='2.352200')
+        reponse = self.client.post('/signaler/', donnees)
+        self.assertContains(reponse, 'en dehors de Conakry')
+        self.assertFalse(Signalement.objects.exists())
+
+    def test_base_refuse_une_position_en_mer(self):
+        # Le n°8 de la base de démonstration était à (9.313485, -13.822174)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            self.creer_signalement(latitude='9.313485', longitude='-13.822174')
+
+    def test_base_refuse_une_seule_coordonnee(self):
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            self.creer_signalement(latitude='9.550000', longitude=None)
+
+    def test_signalement_sans_position_accepte(self):
+        self.creer_signalement(latitude=None, longitude=None)
+        self.assertEqual(Signalement.objects.count(), 1)
+
+
+class CorbeilleTests(BaseSignalementTestCase):
+
+    def test_signalement_supprime_invisible_partout(self):
+        from django.utils import timezone
+
+        supprime = self.creer_signalement(titre='Signalement supprimé')
+        supprime.date_suppression = timezone.now()
+        supprime.save()
+        self.creer_signalement(titre='Signalement actif')
+
+        self.assertEqual(Signalement.objects.count(), 1)
+        self.assertEqual(Signalement.tous.count(), 2)
+        self.assertNotContains(self.client.get('/signalements/'), 'Signalement supprimé')
+        self.assertEqual(self.client.get(f'/signalements/{supprime.pk}/').status_code, 404)
+        self.assertEqual(len(self.client.get('/api/signalements/').json()['signalements']), 1)
+
+        # Les comptages par commune ignorent aussi la corbeille
+        commune = Commune.objects.annotate(
+            nb=compter_signalements('quartiers__signalements')
+        ).get(pk=supprime.quartier.commune_id)
+        self.assertEqual(commune.nb, 1)

@@ -5,6 +5,8 @@
 # statuts, signalements, photos et historique
 # ==========================================
 
+from decimal import Decimal
+
 from django.db import models
 from django.conf import settings
 from localisation.models import Quartier
@@ -20,6 +22,62 @@ STATUT_REJETE = 'rejete'
 
 # Statuts « fermés » : le problème n'est plus à traiter
 STATUTS_CLOS = (STATUT_RESOLU, STATUT_REJETE)
+
+# ==========================================
+# WORKFLOW : changements de statut autorisés
+# ==========================================
+# statut actuel -> statuts possibles ensuite. Tout autre changement est
+# refusé (ex. « résolu → rejeté » ou « en cours → en cours »).
+# - Le rejet passe par la page de modération (motif obligatoire, journalisé).
+# - Revenir d'un statut fermé (réouverture, réexamen) exige une note.
+TRANSITIONS_STATUT = {
+    STATUT_EN_ATTENTE: (STATUT_EN_COURS, STATUT_RESOLU, STATUT_REJETE),
+    STATUT_EN_COURS: (STATUT_RESOLU, STATUT_REJETE),
+    STATUT_RESOLU: (STATUT_EN_COURS,),   # le problème est réapparu
+    STATUT_REJETE: (STATUT_EN_ATTENTE,), # rejet annulé après réexamen
+}
+
+# ==========================================
+# NIVEAUX DE PRIORITÉ
+# ==========================================
+# La priorité mesure l'importance du problème. Le « danger immédiat »
+# est un concept distinct, porté uniquement par le champ est_urgence.
+PRIORITE_FAIBLE = 'faible'
+PRIORITE_MOYENNE = 'moyen'
+PRIORITE_ELEVEE = 'eleve'
+
+# ==========================================
+# ZONE COUVERTE : CONAKRY
+# ==========================================
+# Rectangle englobant les 5 communes et les îles de Loos.
+# Un point en dehors (en mer, à Paris...) est refusé.
+CONAKRY_LATITUDE_MIN = Decimal('9.40')
+CONAKRY_LATITUDE_MAX = Decimal('9.80')
+CONAKRY_LONGITUDE_MIN = Decimal('-13.85')
+CONAKRY_LONGITUDE_MAX = Decimal('-13.40')
+
+
+def dans_conakry(latitude, longitude):
+    """True si le point GPS se trouve dans la zone couverte."""
+    return (
+        CONAKRY_LATITUDE_MIN <= Decimal(str(latitude)) <= CONAKRY_LATITUDE_MAX
+        and CONAKRY_LONGITUDE_MIN <= Decimal(str(longitude)) <= CONAKRY_LONGITUDE_MAX
+    )
+
+
+def compter_signalements(chemin, **filtres):
+    """
+    Count() des signalements atteints par une relation, ex. :
+        Commune.objects.annotate(nb=compter_signalements('quartiers__signalements'))
+
+    À utiliser à la place de Count('...__signalements') : un Count passant
+    par une relation ignore le manager par défaut, il compterait donc aussi
+    les signalements mis à la corbeille.
+    """
+    condition = models.Q(**{f'{chemin}__date_suppression__isnull': True})
+    for champ, valeur in filtres.items():
+        condition &= models.Q(**{f'{chemin}__{champ}': valeur})
+    return models.Count(chemin, filter=condition)
 
 
 def taux_resolution(resolus, total_hors_rejetes):
@@ -109,10 +167,10 @@ class StatutSignalement(models.Model):
 
     # Valeurs possibles des statuts
     STATUTS = [
-        ('en_attente', 'En attente'),
-        ('en_cours',   'En cours'),
-        ('resolu',     'Résolu'),
-        ('rejete',     'Rejeté'),
+        (STATUT_EN_ATTENTE, 'En attente'),
+        (STATUT_EN_COURS, 'En cours'),
+        (STATUT_RESOLU, 'Résolu'),
+        (STATUT_REJETE, 'Rejeté'),
     ]
 
     # Code unique du statut (slug)
@@ -150,6 +208,10 @@ class StatutSignalement(models.Model):
 
 class SignalementQuerySet(models.QuerySet):
 
+    def dans_la_corbeille(self):
+        """Signalements supprimés par la modération (récupérables)."""
+        return self.filter(date_suppression__isnull=False)
+
     def publics(self):
         """Signalements visibles par le public : tous sauf les rejetés."""
         return self.exclude(statut__code=STATUT_REJETE)
@@ -173,6 +235,17 @@ class SignalementQuerySet(models.QuerySet):
         return self.filter(est_urgence=True).exclude(statut__code__in=STATUTS_CLOS)
 
 
+class SignalementManager(models.Manager.from_queryset(SignalementQuerySet)):
+    """
+    Manager par défaut : ignore les signalements mis à la corbeille.
+    Toutes les pages (liste, carte, API, statistiques, PDF...) passent
+    par lui, donc un signalement supprimé disparaît partout.
+    """
+
+    def get_queryset(self):
+        return super().get_queryset().filter(date_suppression__isnull=True)
+
+
 # ==========================================
 # TABLE SIGNALEMENT
 # Entité centrale : problème urbain soumis
@@ -180,13 +253,16 @@ class SignalementQuerySet(models.QuerySet):
 
 class Signalement(models.Model):
 
-    objects = SignalementQuerySet.as_manager()
+    # Signalements actifs (déclaré en premier : manager par défaut)
+    objects = SignalementManager()
+    # Tous les signalements, corbeille comprise (admin Django)
+    tous = SignalementQuerySet.as_manager()
 
     # --- Niveaux de priorité ---
     PRIORITE_CHOICES = [
-        ('faible', 'Faible'),
-        ('moyen',  'Moyen'),
-        ('urgent', 'Urgent'),
+        (PRIORITE_FAIBLE, 'Faible'),
+        (PRIORITE_MOYENNE, 'Moyenne'),
+        (PRIORITE_ELEVEE, 'Élevée'),
     ]
 
     # Titre court du problème
@@ -195,11 +271,11 @@ class Signalement(models.Model):
     # Description détaillée
     description = models.TextField()
 
-    # Niveau de priorité : Faible / Moyen / Urgent
+    # Niveau de priorité : Faible / Moyenne / Élevée
     priorite = models.CharField(
         max_length=10,
         choices=PRIORITE_CHOICES,
-        default='moyen'
+        default=PRIORITE_MOYENNE
     )
 
     # Bouton urgence : danger immédiat
@@ -265,14 +341,40 @@ class Signalement(models.Model):
     # Date de résolution (renseignée quand statut = Résolu)
     date_resolution = models.DateTimeField(null=True, blank=True)
 
+    # Date de dernière modification (mise à jour automatique)
+    date_modification = models.DateTimeField(auto_now=True)
+
+    # Suppression douce : renseignée quand la modération supprime le
+    # signalement. Il disparaît du site mais reste récupérable.
+    date_suppression = models.DateTimeField(null=True, blank=True)
+
     class Meta:
         verbose_name = "Signalement"
         verbose_name_plural = "Signalements"
         ordering = ['-date_creation']
         indexes = [
             # Index pour les filtres fréquents du dashboard
+            # (la clé étrangère quartier a déjà son propre index)
             models.Index(fields=['statut', 'date_creation']),
-            models.Index(fields=['quartier']),
+        ]
+        constraints = [
+            # Coordonnées GPS : toutes les deux vides, ou toutes les deux
+            # renseignées et situées à Conakry
+            models.CheckConstraint(
+                condition=(
+                    models.Q(latitude__isnull=True, longitude__isnull=True)
+                    | models.Q(
+                        latitude__isnull=False,
+                        longitude__isnull=False,
+                        latitude__gte=CONAKRY_LATITUDE_MIN,
+                        latitude__lte=CONAKRY_LATITUDE_MAX,
+                        longitude__gte=CONAKRY_LONGITUDE_MIN,
+                        longitude__lte=CONAKRY_LONGITUDE_MAX,
+                    )
+                ),
+                name='signalement_gps_dans_conakry',
+                violation_error_message="La position GPS doit se trouver à Conakry.",
+            ),
         ]
 
     def __str__(self):
@@ -282,6 +384,43 @@ class Signalement(models.Model):
     def filtre_statut(code):
         """Condition « statut = code », utilisable dans Count(filter=...)."""
         return models.Q(statut__code=code)
+
+    @property
+    def est_clos(self):
+        """True si le signalement est résolu ou rejeté."""
+        return self.statut.code in STATUTS_CLOS
+
+    @property
+    def est_supprime(self):
+        return self.date_suppression is not None
+
+    def statuts_suivants(self):
+        """Codes des statuts vers lesquels on peut passer (workflow)."""
+        return TRANSITIONS_STATUT.get(self.statut.code, ())
+
+    def peut_passer_a(self, code):
+        return code in self.statuts_suivants()
+
+    @property
+    def statuts_proposes(self):
+        """
+        Statuts proposés dans le formulaire « Changer le statut ».
+        Le rejet n'y figure pas : il se fait depuis la page de modération.
+        """
+        return tuple(c for c in self.statuts_suivants() if c != STATUT_REJETE)
+
+    @property
+    def note_obligatoire(self):
+        """Rouvrir un signalement fermé doit être justifié."""
+        return self.est_clos
+
+    @property
+    def classe_priorite(self):
+        """Classe Bootstrap du badge de priorité."""
+        return {
+            PRIORITE_ELEVEE: 'bg-danger',
+            PRIORITE_MOYENNE: 'bg-warning text-dark',
+        }.get(self.priorite, 'bg-secondary')
 
     @property
     def urgence_active(self):

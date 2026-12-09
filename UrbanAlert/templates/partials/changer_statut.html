@@ -1,0 +1,47 @@
+{# Formulaire « Changer le statut ».                                         #}
+{# Ne propose que les changements autorisés par le workflow                  #}
+{# (TRANSITIONS_STATUT dans signalements/models.py). Attend : signalement,   #}
+{# statuts (tous les statuts) et retour (page où revenir après l'envoi).     #}
+{% if signalement.statuts_proposes %}
+<form method="post" action="{% url 'changer_statut' signalement.pk %}">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ retour }}">
+    <p class="small mb-2">
+        Statut actuel :
+        <span class="badge bg-{{ signalement.statut.couleur }}">{{ signalement.statut.nom_statut }}</span>
+    </p>
+    <div class="mb-2">
+        <label class="form-label fw-semibold small" for="nouveau-statut-{{ signalement.pk }}">
+            {% if signalement.est_clos %}Rouvrir en{% else %}Nouveau statut{% endif %}
+        </label>
+        <select name="statut" id="nouveau-statut-{{ signalement.pk }}"
+                class="form-select form-select-sm" required>
+            {% for s in statuts %}
+            {% if s.code in signalement.statuts_proposes %}
+            <option value="{{ s.code }}">{{ s.nom_statut }}</option>
+            {% endif %}
+            {% endfor %}
+        </select>
+    </div>
+    <div class="mb-3">
+        <label class="form-label fw-semibold small" for="note-statut-{{ signalement.pk }}">
+            Note de traitement{% if signalement.note_obligatoire %} (obligatoire){% endif %}
+        </label>
+        <textarea name="commentaire_admin" id="note-statut-{{ signalement.pk }}"
+                  class="form-control form-control-sm" rows="3" maxlength="1000"
+                  {% if signalement.note_obligatoire %}required placeholder="Pourquoi rouvrir ce signalement ?"{% else %}placeholder="Remarque optionnelle..."{% endif %}></textarea>
+    </div>
+    <button type="submit" class="btn btn-warning btn-sm w-100">
+        {% if signalement.est_clos %}
+        <i class="fas fa-undo me-1"></i>Rouvrir le signalement
+        {% else %}
+        <i class="fas fa-save me-1"></i>Mettre à jour le statut
+        {% endif %}
+    </button>
+    <p class="form-text mb-0 mt-2">
+        Pour rejeter un signalement, utilisez « Modérer » (motif enregistré au journal).
+    </p>
+</form>
+{% else %}
+<p class="small text-muted mb-0">Aucun changement de statut possible.</p>
+{% endif %}

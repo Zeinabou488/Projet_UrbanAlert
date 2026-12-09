@@ -13,7 +13,10 @@ from django.views.decorators.http import require_POST
 
 from localisation.models import Commune
 from signalements.forms import FiltreSignalementForm
-from signalements.models import Signalement, StatutSignalement, taux_resolution
+from signalements.models import (
+    STATUT_EN_ATTENTE, STATUT_EN_COURS, STATUT_REJETE, STATUT_RESOLU,
+    Signalement, StatutSignalement, compter_signalements, taux_resolution,
+)
 from utilisateurs.forms import ModifierUtilisateurForm
 from utilisateurs.models import Utilisateur
 from utilisateurs.permissions import administrateur_requis, moderateur_requis
@@ -52,10 +55,10 @@ def dashboard_admin(request):
 
     compteurs = Signalement.objects.aggregate(
         total=Count('id'),
-        en_attente=Count('id', filter=Signalement.filtre_statut('en_attente')),
-        en_cours=Count('id', filter=Signalement.filtre_statut('en_cours')),
-        resolus=Count('id', filter=Signalement.filtre_statut('resolu')),
-        rejetes=Count('id', filter=Signalement.filtre_statut('rejete')),
+        en_attente=Count('id', filter=Signalement.filtre_statut(STATUT_EN_ATTENTE)),
+        en_cours=Count('id', filter=Signalement.filtre_statut(STATUT_EN_COURS)),
+        resolus=Count('id', filter=Signalement.filtre_statut(STATUT_RESOLU)),
+        rejetes=Count('id', filter=Signalement.filtre_statut(STATUT_REJETE)),
     )
 
     signalements_jour = Signalement.objects.filter(
@@ -76,7 +79,7 @@ def dashboard_admin(request):
 
     # Répartition par commune
     par_commune = Commune.objects.annotate(
-        nb=Count('quartiers__signalements')
+        nb=compter_signalements('quartiers__signalements')
     ).order_by('-nb')
 
     context = {

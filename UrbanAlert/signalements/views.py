@@ -16,6 +16,10 @@ from interactions.models import Vote
 from localisation.models import Commune, Quartier
 from UrbanAlert.limitation import adresse_ip, compter, limite_atteinte
 from .models import (
+    CONAKRY_LATITUDE_MAX,
+    CONAKRY_LATITUDE_MIN,
+    CONAKRY_LONGITUDE_MAX,
+    CONAKRY_LONGITUDE_MIN,
     STATUT_EN_ATTENTE,
     STATUT_EN_COURS,
     STATUT_REJETE,
@@ -127,6 +131,11 @@ def soumettre_signalement(request):
     # Contexte enrichi pour la page
     context = {
         'form': form,
+        # Zone couverte, pour limiter la carte du formulaire à Conakry
+        'zone_gps': [
+            [float(CONAKRY_LATITUDE_MIN), float(CONAKRY_LONGITUDE_MIN)],
+            [float(CONAKRY_LATITUDE_MAX), float(CONAKRY_LONGITUDE_MAX)],
+        ],
         'communes': Commune.objects.all(),
         'categories': CategorieProbleme.objects.prefetch_related('sous_categories').all(),
     }
@@ -225,10 +234,18 @@ def detail_signalement(request, pk):
     context = {
         'signalement': signalement,
         'a_vote': a_vote,
+        # L'auteur ne peut pas confirmer son propre signalement
+        'est_auteur': (
+            request.user.is_authenticated
+            and signalement.utilisateur_id == request.user.pk
+        ),
         'commentaires': commentaires,
         'historique': historique,
         'photos': photos,
     }
+    if request.user.is_authenticated and request.user.est_moderateur:
+        # Pour le formulaire « Changer le statut »
+        context['statuts'] = StatutSignalement.objects.all()
     return render(request, 'signalements/detail.html', context)
 
 

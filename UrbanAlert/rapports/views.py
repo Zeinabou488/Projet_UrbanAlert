@@ -7,7 +7,7 @@ from datetime import timedelta
 
 from django.contrib import messages
 from django.core.files.base import ContentFile
-from django.db.models import Count, Q
+from django.db.models import Count
 from django.db.models.functions import TruncMonth
 from django.http import HttpResponse, FileResponse
 from django.shortcuts import render, redirect, get_object_or_404
@@ -21,6 +21,7 @@ from signalements.models import (
     STATUT_EN_COURS,
     STATUT_REJETE,
     STATUT_RESOLU,
+    compter_signalements,
     taux_resolution,
 )
 from utilisateurs.permissions import moderateur_requis
@@ -51,14 +52,14 @@ def statistiques(request):
     # --- Signalements par catégorie ---
     par_categorie = (
         CategorieProbleme.objects
-        .annotate(nb=Count('sous_categories__signalements'))
+        .annotate(nb=compter_signalements('sous_categories__signalements'))
         .order_by('-nb')
     )
 
     # --- Signalements par commune ---
     par_commune = (
         Commune.objects
-        .annotate(nb=Count('quartiers__signalements'))
+        .annotate(nb=compter_signalements('quartiers__signalements'))
         .order_by('-nb')
     )
 
@@ -78,14 +79,12 @@ def statistiques(request):
 
     # --- Taux de résolution par commune (une seule requête) ---
     communes = Commune.objects.annotate(
-        nb_total=Count('quartiers__signalements'),
-        nb_resolus=Count(
-            'quartiers__signalements',
-            filter=Q(quartiers__signalements__statut__code=STATUT_RESOLU)
+        nb_total=compter_signalements('quartiers__signalements'),
+        nb_resolus=compter_signalements(
+            'quartiers__signalements', statut__code=STATUT_RESOLU
         ),
-        nb_rejetes=Count(
-            'quartiers__signalements',
-            filter=Q(quartiers__signalements__statut__code=STATUT_REJETE)
+        nb_rejetes=compter_signalements(
+            'quartiers__signalements', statut__code=STATUT_REJETE
         ),
     )
     taux_par_commune = [
