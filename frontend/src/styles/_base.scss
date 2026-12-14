@@ -1,0 +1,185 @@
+// ==========================================
+// BASE : remise à zéro, typographie, mise en page
+// ==========================================
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--entete) + 1rem);
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  font-family: var(--police);
+  font-size: var(--t-base);
+  line-height: 1.55;
+  color: var(--texte);
+  background: var(--papier);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3, h4 {
+  margin: 0;
+  line-height: 1.12;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+h1 { font-size: var(--t-3xl); }
+h2 { font-size: var(--t-2xl); }
+h3 { font-size: var(--t-lg); letter-spacing: -0.01em; }
+h4 { font-size: var(--t-md); letter-spacing: -0.005em; }
+
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+a {
+  color: var(--lagune-texte);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+
+  &:hover { text-decoration-thickness: 2px; }
+}
+
+img, svg, video, canvas {
+  display: block;
+  max-width: 100%;
+}
+
+img { height: auto; }
+
+button, input, select, textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button { cursor: pointer; }
+
+::selection {
+  background: var(--signal);
+  color: var(--encre);
+}
+
+:focus-visible {
+  outline: 3px solid var(--lagune);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+hr {
+  border: 0;
+  border-top: 1px solid var(--trait);
+  margin: 0;
+}
+
+// --- Utilitaires de mise en page ---
+
+.conteneur {
+  width: 100%;
+  max-width: var(--largeur);
+  margin-inline: auto;
+  padding-inline: var(--gouttiere);
+}
+
+.conteneur-etroit {
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
+  padding-inline: var(--gouttiere);
+}
+
+.pile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace, 1rem);
+}
+
+.rangee {
+  display: flex;
+  align-items: center;
+  gap: var(--espace, 0.75rem);
+  flex-wrap: wrap;
+}
+
+.lecteur-seul {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.chiffres { font-variant-numeric: tabular-nums; }
+
+.texte-2 { color: var(--texte-2); }
+.texte-3 { color: var(--texte-3); }
+.petit { font-size: var(--t-sm); }
+.tres-petit { font-size: var(--t-xs); }
+
+.lien-discret {
+  color: inherit;
+  text-decoration: none;
+  &:hover { text-decoration: underline; }
+}
+
+.chapo {
+  font-size: var(--t-md);
+  color: var(--texte-2);
+  max-width: 62ch;
+}
+
+// Lien d'évitement (clavier)
+.lien-evitement {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 1000;
+  padding: 0.6rem 1rem;
+  background: var(--signal);
+  color: var(--encre);
+  font-weight: 700;
+  border-radius: var(--r-s);
+  transform: translateY(-160%);
+  transition: transform var(--d-court) var(--ease);
+
+  &:focus { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+// --- Animations d'entrée / sortie (animate.enter / animate.leave) ---
+
+.entree-fondu { animation: entree-fondu var(--d-moyen) var(--ease) both; }
+.sortie-fondu { animation: sortie-fondu var(--d-court) var(--ease-sortie) both; }
+.entree-glisse { animation: entree-glisse var(--d-long) var(--ease) both; }
+.entree-pop { animation: entree-pop var(--d-moyen) var(--ease-ressort) both; }
+
+@keyframes entree-fondu { from { opacity: 0; } }
+@keyframes sortie-fondu { to { opacity: 0; } }
+@keyframes entree-glisse { from { opacity: 0; transform: translateY(14px); } }
+@keyframes entree-pop { from { opacity: 0; transform: scale(0.94); } }

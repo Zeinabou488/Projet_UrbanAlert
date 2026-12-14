@@ -1,0 +1,54 @@
+# ==========================================
+# ROUTES DE L'API (préfixe /api/)
+# ==========================================
+
+from django.urls import path, re_path
+
+from . import vues_compte as compte
+from . import vues_gestion as gestion
+from . import vues_publiques as public
+from .outils import route_inconnue
+
+urlpatterns = [
+    # Session et référentiels
+    path('session/', public.session, name='api_session'),
+    path('referentiel/', public.referentiel, name='api_referentiel'),
+    path('accueil/', public.accueil, name='api_accueil'),
+
+    # Signalements (public)
+    path('signalements/', public.signalements, name='api_signalements'),
+    path('signalements/carte/', public.carte, name='api_carte'),
+    path('signalements/<int:pk>/', public.detail, name='api_signalement'),
+    path('signalements/<int:pk>/vote/', public.voter, name='api_vote'),
+    path('signalements/<int:pk>/commentaires/', public.commenter, name='api_commenter'),
+    path('commentaires/<int:pk>/', public.supprimer_commentaire, name='api_commentaire'),
+    path('mes-signalements/', public.mes_signalements, name='api_mes_signalements'),
+
+    # Compte
+    path('compte/connexion/', compte.connexion, name='api_connexion'),
+    path('compte/deconnexion/', compte.deconnexion, name='api_deconnexion'),
+    path('compte/inscription/', compte.inscription, name='api_inscription'),
+    path('compte/activation/', compte.activation, name='api_activation'),
+    path('compte/activation/renvoyer/', compte.renvoyer_activation, name='api_renvoyer_activation'),
+    path('compte/profil/', compte.profil, name='api_profil'),
+    path('compte/mot-de-passe/', compte.changer_mot_de_passe, name='api_mot_de_passe'),
+    path('compte/mot-de-passe/oublie/', compte.mot_de_passe_oublie, name='api_mot_de_passe_oublie'),
+    path('compte/mot-de-passe/reinitialiser/', compte.reinitialiser_mot_de_passe, name='api_reinitialiser'),
+
+    # Gestion (modérateurs et administrateurs)
+    path('gestion/tableau-de-bord/', gestion.tableau_de_bord, name='api_tableau_de_bord'),
+    path('gestion/signalements/', gestion.signalements, name='api_gestion_signalements'),
+    path('gestion/signalements/<int:pk>/', gestion.signalement, name='api_gestion_signalement'),
+    path('gestion/signalements/<int:pk>/statut/', gestion.statut, name='api_statut'),
+    path('gestion/signalements/<int:pk>/moderation/', gestion.moderation, name='api_moderation'),
+    path('gestion/commentaires/<int:pk>/masquer/', gestion.masquer_commentaire, name='api_masquer_commentaire'),
+    path('gestion/statistiques/', gestion.statistiques, name='api_statistiques'),
+    path('gestion/rapports/', gestion.rapports, name='api_rapports'),
+    path('gestion/rapports/<int:pk>/pdf/', gestion.telecharger_rapport, name='api_rapport_pdf'),
+    path('gestion/utilisateurs/', gestion.utilisateurs, name='api_utilisateurs'),
+    path('gestion/utilisateurs/<int:pk>/', gestion.utilisateur, name='api_utilisateur'),
+    path('gestion/utilisateurs/<int:pk>/activation/', gestion.activation_compte, name='api_activation_compte'),
+
+    # Toute autre adresse /api/... : 404 en JSON (jamais la page Angular)
+    re_path(r'^(?P<chemin>.*)$', route_inconnue),
+]

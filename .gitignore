@@ -226,3 +226,5 @@ media/
 prive/
 # Fichiers statiques rassemblés par collectstatic
 staticfiles/
+# Interface Angular construite (npm run build dans frontend/)
+spa/

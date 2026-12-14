@@ -1,0 +1,208 @@
+// ==========================================
+// STATISTIQUES
+// ==========================================
+
+import { DecimalPipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { ChartConfiguration } from 'chart.js';
+import { firstValueFrom } from 'rxjs';
+
+import { Api } from '../../core/api';
+import { Statistiques } from '../../core/modeles';
+import { Apparition, Compteur } from '../../partage/animations';
+import { BadgeStatut } from '../../partage/badges';
+import { MessageErreur } from '../../partage/elements';
+import { Graphique } from '../../partage/graphique';
+import { Icone, iconeCategorie } from '../../partage/icone';
+import { PlurielPipe } from '../../partage/outils';
+
+@Component({
+  selector: 'ua-page-statistiques',
+  imports: [RouterLink, BadgeStatut, MessageErreur, Graphique, Icone, PlurielPipe, DecimalPipe, Apparition, Compteur],
+  template: `
+    <header class="tete-gestion">
+      <div>
+        <h1>Statistiques</h1>
+        <p class="texte-2">Volume, rapidité de traitement et répartition des signalements.</p>
+      </div>
+    </header>
+
+    @if (erreur()) {
+      <ua-erreur [message]="erreur()" (reessayer)="charger()" />
+    } @else if (d(); as d) {
+      <section class="indicateurs quatre" aria-label="Indicateurs" uaApparition="groupe">
+        <div class="indicateur" style="--i: 0">
+          <span class="libelle"><ua-icone nom="liste" [taille]="17" />Signalements</span>
+          <strong><ua-compteur [valeur]="d.compteurs.total" /></strong>
+          <span class="detail">{{ d.compteurs.en_attente }} en attente, {{ d.compteurs.en_cours }} en cours</span>
+        </div>
+        <div class="indicateur vert" style="--i: 1">
+          <span class="libelle"><ua-icone nom="cercle-coche" [taille]="17" />Taux de résolution</span>
+          <strong><ua-compteur [valeur]="d.compteurs.taux_resolution" [decimales]="d.compteurs.taux_resolution % 1 ? 1 : 0" suffixe=" %" /></strong>
+          <span class="detail">{{ d.compteurs.resolus | pluriel: 'résolu' }}, {{ d.compteurs.rejetes | pluriel: 'rejeté' }}</span>
+        </div>
+        <div class="indicateur bleu" style="--i: 2">
+          <span class="libelle"><ua-icone nom="chrono" [taille]="17" />Délai moyen</span>
+          <strong>@if (d.compteurs.delai_moyen_jours !== null) { <ua-compteur [valeur]="d.compteurs.delai_moyen_jours" [decimales]="d.compteurs.delai_moyen_jours % 1 ? 1 : 0" /><small> j</small> } @else { – }</strong>
+          <span class="detail">entre signalement et résolution</span>
+        </div>
+        <div class="indicateur rouge" style="--i: 3">
+          <span class="libelle"><ua-icone nom="sirene" [taille]="17" />Urgences ouvertes</span>
+          <strong><ua-compteur [valeur]="d.compteurs.urgences" /></strong>
+          <span class="detail">à traiter en priorité</span>
+        </div>
+      </section>
+
+      <div class="grille-stats">
+        <section class="panneau large">
+          <div class="panneau-titre"><h2>Évolution mensuelle</h2></div>
+          <div class="panneau-pad">
+            @if (mensuel(); as c) { <ua-graphique [config]="c" description="Signalements créés et résolus par mois" style="--hauteur: 300px" /> }
+          </div>
+        </section>
+
+        <section class="panneau">
+          <div class="panneau-titre"><h2>Par catégorie</h2></div>
+          <div class="panneau-pad">
+            @if (categories(); as c) { <ua-graphique [config]="c" description="Répartition des signalements par catégorie" style="--hauteur: 300px" /> }
+          </div>
+        </section>
+
+        <section class="panneau">
+          <div class="panneau-titre"><h2>Par priorité</h2></div>
+          <ul class="barres panneau-pad">
+            @for (p of d.par_priorite; track p.code) {
+              <li [style.--c]="couleursPriorite[p.code]">
+                <span class="nom">{{ p.libelle }}</span>
+                <span class="piste"><span [style.width.%]="(p.nb / maxPriorite()) * 100"></span></span>
+                <strong class="chiffres">{{ p.nb }}</strong>
+              </li>
+            }
+          </ul>
+        </section>
+
+        <section class="panneau large">
+          <div class="panneau-titre"><h2>Par commune</h2></div>
+          <div class="defilement">
+            <table class="tableau-stats">
+              <thead>
+                <tr><th scope="col">Commune</th><th scope="col" class="num">Signalements</th><th scope="col" class="num">Résolus</th><th scope="col">Taux de résolution</th></tr>
+              </thead>
+              <tbody>
+                @for (c of d.par_commune; track c.id) {
+                  <tr>
+                    <th scope="row">{{ c.nom }}</th>
+                    <td class="num chiffres">{{ c.nb }}</td>
+                    <td class="num chiffres">{{ c.resolus }}</td>
+                    <td>
+                      <span class="taux">
+                        <span class="piste"><span [style.width.%]="c.taux_resolution"></span></span>
+                        <span class="chiffres">{{ c.taux_resolution | number: '1.0-1' }} %</span>
+                      </span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panneau">
+          <div class="panneau-titre"><h2>Les plus confirmés</h2></div>
+          <ol class="lignes">
+            @for (s of d.plus_confirmes; track s.id) {
+              <li>
+                <a [routerLink]="['/gestion/signalements', s.id]" class="ligne">
+                  <span class="rang chiffres">{{ s.nb_votes }}</span>
+                  <span class="ligne-corps"><strong>{{ s.titre }}</strong><span class="texte-3 petit">{{ s.quartier.nom }}</span></span>
+                  <ua-statut [statut]="s.statut" />
+                </a>
+              </li>
+            } @empty {
+              <li class="panneau-pad texte-2">Aucun signalement confirmé pour l'instant.</li>
+            }
+          </ol>
+        </section>
+      </div>
+    } @else {
+      <div class="indicateurs quatre">
+        @for (i of [1, 2, 3, 4]; track i) { <div class="squelette" style="height: 112px; border-radius: var(--r-l)"></div> }
+      </div>
+      <div class="squelette" style="height: 360px; border-radius: var(--r-l)"></div>
+    }
+  `,
+  styleUrl: './gestion.scss',
+  styles: `
+    .quatre { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .indicateur small { font-size: 1rem; font-weight: 700; color: var(--texte-3); }
+    .grille-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+    .large { grid-column: 1 / -1; }
+    .defilement { overflow-x: auto; }
+    .tableau-stats { width: 100%; border-collapse: collapse; font-size: var(--t-sm); }
+    .tableau-stats th, .tableau-stats td { padding: 0.65rem 1.1rem; text-align: left; border-top: 1px solid var(--trait); }
+    .tableau-stats thead th { border-top: 0; background: var(--surface-2); font-size: var(--t-xs); color: var(--texte-2); }
+    .tableau-stats .num { text-align: right; width: 1%; white-space: nowrap; }
+    .taux { display: flex; align-items: center; gap: 0.7rem; min-width: 12rem; }
+    .taux .piste { flex: 1; height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+    .taux .piste span { display: block; height: 100%; border-radius: 4px; background: var(--mangrove); }
+    .taux .chiffres { width: 3.2rem; text-align: right; font-weight: 700; }
+    .rang { display: grid; place-items: center; min-width: 34px; height: 34px; border-radius: 10px; background: var(--signal-pale); font-weight: 800; }
+    @media (max-width: 1100px) { .quatre { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grille-stats { grid-template-columns: minmax(0, 1fr); } }
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class PageStatistiques {
+  private readonly api = inject(Api);
+  protected readonly d = signal<Statistiques | null>(null);
+  protected readonly erreur = signal('');
+  protected readonly iconeCat = iconeCategorie;
+  protected readonly couleursPriorite: Record<string, string> = { faible: '#6a7a86', moyen: '#c58a00', eleve: '#d2401e' };
+
+  protected readonly maxPriorite = computed(() => Math.max(1, ...(this.d()?.par_priorite ?? []).map((p) => p.nb)));
+
+  protected readonly mensuel = computed<ChartConfiguration<'bar'> | null>(() => {
+    const d = this.d();
+    if (!d) return null;
+    return {
+      type: 'bar',
+      data: {
+        labels: d.mensuel.map((m) => m.libelle),
+        datasets: [
+          { label: 'Signalés', data: d.mensuel.map((m) => m.nb), backgroundColor: '#0f2a3d', borderRadius: 5, maxBarThickness: 34 },
+          { label: 'Résolus', data: d.mensuel.map((m) => m.resolus), backgroundColor: '#12805c', borderRadius: 5, maxBarThickness: 34 },
+        ],
+      },
+      options: {
+        plugins: { legend: { position: 'top', align: 'end' } },
+        scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 }, border: { display: false } } },
+      },
+    };
+  });
+
+  protected readonly categories = computed<ChartConfiguration<'doughnut'> | null>(() => {
+    const d = this.d();
+    if (!d) return null;
+    return {
+      type: 'doughnut',
+      data: {
+        labels: d.par_categorie.map((c) => c.nom),
+        datasets: [{ data: d.par_categorie.map((c) => c.nb), backgroundColor: d.par_categorie.map((c) => c.couleur), borderColor: '#fff', borderWidth: 2 }],
+      },
+      options: { cutout: '62%', plugins: { legend: { position: 'right' } } },
+    };
+  });
+
+  constructor() {
+    this.charger();
+  }
+
+  protected async charger() {
+    this.erreur.set('');
+    try {
+      this.d.set(await firstValueFrom(this.api.statistiques()));
+    } catch (e) {
+      this.erreur.set((e as { erreur: string }).erreur);
+    }
+  }
+}

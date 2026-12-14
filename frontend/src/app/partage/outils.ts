@@ -1,0 +1,71 @@
+// ==========================================
+// PETITS OUTILS : dates relatives, pluriels, avatar
+// ==========================================
+
+import { ChangeDetectionStrategy, Component, Pipe, PipeTransform, input } from '@angular/core';
+
+const RTF = new Intl.RelativeTimeFormat('fr', { numeric: 'auto' });
+const DATE_LONGUE = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+const DATE_HEURE = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/** « il y a 3 heures », « hier », « le 12 juin 2026 » au-delà d'un mois. */
+export function tempsRelatif(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const date = new Date(iso);
+  const secondes = Math.round((date.getTime() - Date.now()) / 1000);
+  const abs = Math.abs(secondes);
+  if (abs < 60) return "à l'instant";
+  if (abs < 3600) return RTF.format(Math.round(secondes / 60), 'minute');
+  if (abs < 86400) return RTF.format(Math.round(secondes / 3600), 'hour');
+  if (abs < 86400 * 30) return RTF.format(Math.round(secondes / 86400), 'day');
+  return `le ${DATE_LONGUE.format(date)}`;
+}
+
+@Pipe({ name: 'relatif' })
+export class TempsRelatifPipe implements PipeTransform {
+  transform(iso: string | null | undefined): string {
+    return tempsRelatif(iso);
+  }
+}
+
+@Pipe({ name: 'dateLongue' })
+export class DateLonguePipe implements PipeTransform {
+  transform(iso: string | null | undefined, avecHeure = false): string {
+    if (!iso) return '';
+    return (avecHeure ? DATE_HEURE : DATE_LONGUE).format(new Date(iso));
+  }
+}
+
+/** « 1 signalement », « 3 signalements » */
+@Pipe({ name: 'pluriel' })
+export class PlurielPipe implements PipeTransform {
+  transform(n: number | null | undefined, singulier: string, pluriel?: string): string {
+    const valeur = n ?? 0;
+    const mot = valeur > 1 ? (pluriel ?? `${singulier}s`) : singulier;
+    return `${valeur.toLocaleString('fr-FR')} ${mot}`;
+  }
+}
+
+@Component({
+  selector: 'ua-avatar',
+  template: `
+    @if (photo()) {
+      <img [src]="photo()" alt="" [width]="taille()" [height]="taille()" loading="lazy" />
+    } @else {
+      <span aria-hidden="true">{{ initiales() }}</span>
+    }
+  `,
+  host: { '[style.--taille.px]': 'taille()' },
+  styles: `
+    :host { display: inline-grid; place-items: center; flex-shrink: 0; width: var(--taille); height: var(--taille);
+      border-radius: 50%; overflow: hidden; background: var(--encre-3); color: #fff;
+      font-size: calc(var(--taille) * 0.38); font-weight: 800; letter-spacing: 0.02em; }
+    img { width: 100%; height: 100%; object-fit: cover; }
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class Avatar {
+  readonly photo = input<string | null>(null);
+  readonly initiales = input<string>('?');
+  readonly taille = input(36);
+}

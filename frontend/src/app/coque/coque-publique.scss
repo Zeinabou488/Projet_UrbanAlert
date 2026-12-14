@@ -1,0 +1,311 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+main {
+  flex: 1;
+  outline: none;
+}
+
+// --- En-tête ---
+
+.entete {
+  position: sticky;
+  top: 0;
+  z-index: 900;
+  background: rgb(244 245 241 / 0.9);
+  backdrop-filter: saturate(1.4) blur(12px);
+  border-bottom: 1px solid transparent;
+  transition: border-color var(--d-moyen) var(--ease), box-shadow var(--d-moyen) var(--ease);
+  // L'en-tête reste en place pendant les transitions de page
+  view-transition-name: entete;
+
+  &.ombre {
+    border-bottom-color: var(--trait);
+    box-shadow: 0 6px 20px -16px rgb(15 42 61 / 0.5);
+  }
+}
+
+.barre {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  height: var(--entete);
+}
+
+.marque {
+  color: var(--encre);
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.navigation {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-right: auto;
+
+  a {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.5rem 0.8rem 0.42rem;
+    border-radius: var(--r-s);
+    color: var(--texte-2);
+    font-weight: 600;
+    text-decoration: none;
+    transition: color var(--d-court) var(--ease), background-color var(--d-court) var(--ease);
+
+    &:hover { color: var(--encre); }
+
+    // Trait jaune sous la page active
+    &::after {
+      content: '';
+      position: absolute;
+      left: 0.8rem;
+      right: 0.8rem;
+      bottom: -11px;
+      height: 3px;
+      border-radius: 3px 3px 0 0;
+      background: var(--signal);
+      transform: scaleX(0);
+      transition: transform var(--d-moyen) var(--ease);
+    }
+
+    &.actif {
+      color: var(--encre);
+
+      &::after { transform: scaleX(1); }
+    }
+  }
+
+  .lien-gestion {
+    margin-left: 0.5rem;
+    color: var(--lagune-texte);
+    background: var(--lagune-pale);
+
+    &:hover { background: #d3e0f7; color: var(--lagune-texte); }
+  }
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.compte {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 3px 6px 3px 3px;
+  border: 1px solid var(--trait-fort);
+  border-radius: var(--r-rond);
+  background: var(--surface);
+  transition: border-color var(--d-court) var(--ease), box-shadow var(--d-court) var(--ease);
+
+  &:hover { border-color: var(--encre-3); }
+
+  &[aria-expanded='true'] {
+    border-color: var(--encre);
+    box-shadow: 0 0 0 3px rgb(15 42 61 / 0.1);
+
+    .chevron { transform: rotate(180deg); }
+  }
+
+  .chevron {
+    color: var(--texte-2);
+    transition: transform var(--d-moyen) var(--ease);
+  }
+}
+
+.burger { display: none; }
+
+// --- Menu du compte (CDK) ---
+
+.menu {
+  min-width: 240px;
+  margin-top: 8px;
+  padding: 0.4rem;
+  border: 1px solid var(--trait);
+  border-radius: var(--r-m);
+  background: var(--surface);
+  box-shadow: var(--ombre-3);
+  animation: entree-menu var(--d-moyen) var(--ease) both;
+  transform-origin: top right;
+
+  hr { margin: 0.35rem 0; }
+
+  [cdkMenuItem] {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    width: 100%;
+    padding: 0.62rem 0.75rem 0.55rem;
+    border: 0;
+    border-radius: var(--r-s);
+    background: none;
+    color: var(--texte);
+    font-weight: 600;
+    text-align: left;
+    text-decoration: none;
+
+    ua-icone { color: var(--texte-3); }
+
+    &:hover,
+    &:focus {
+      outline: none;
+      background: var(--surface-2);
+
+      ua-icone { color: var(--encre); }
+    }
+  }
+}
+
+.menu-tete {
+  display: flex;
+  flex-direction: column;
+  padding: 0.6rem 0.75rem 0.7rem;
+  margin-bottom: 0.3rem;
+  border-bottom: 1px solid var(--trait);
+
+  span { font-size: var(--t-sm); color: var(--texte-3); }
+}
+
+@keyframes entree-menu {
+  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+}
+
+// --- Menu mobile ---
+
+.menu-mobile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.5rem var(--gouttiere) 1.25rem;
+  border-top: 1px solid var(--trait);
+  background: var(--papier);
+
+  a,
+  button {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    min-height: 52px;
+    padding: 0 0.85rem;
+    border: 0;
+    border-radius: var(--r-m);
+    background: none;
+    color: var(--texte);
+    font-size: var(--t-md);
+    font-weight: 600;
+    text-align: left;
+    text-decoration: none;
+
+    ua-icone { color: var(--texte-3); }
+
+    &:hover,
+    &.actif { background: var(--surface-2); }
+
+    &.actif ua-icone { color: var(--encre); }
+  }
+}
+
+.entree-tiroir { animation: tiroir var(--d-moyen) var(--ease) both; }
+.sortie-tiroir { animation: tiroir var(--d-court) var(--ease-sortie) reverse both; }
+
+@keyframes tiroir {
+  from { opacity: 0; transform: translateY(-10px); }
+}
+
+// --- Pied de page ---
+
+.pied {
+  margin-top: clamp(3rem, 6vw, 5rem);
+  background: var(--encre);
+  color: #c9d3db;
+  font-size: var(--t-sm);
+
+  h2 {
+    font-size: var(--t-sm);
+    font-weight: 800;
+    color: #fff;
+    letter-spacing: 0;
+    margin-bottom: 0.35rem;
+  }
+
+  a {
+    color: #c9d3db;
+    text-decoration: none;
+
+    &:hover { color: var(--signal); }
+  }
+}
+
+.grille-pied {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr 1.4fr;
+  gap: 2rem;
+  padding-block: 3rem 2.25rem;
+
+  nav,
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+}
+
+.pied-marque {
+  ua-logo { color: #fff; margin-bottom: 0.4rem; }
+
+  p { max-width: 34ch; }
+}
+
+.pied-urgence {
+  padding: 1rem 1.1rem;
+  border-radius: var(--r-m);
+  border: 1px solid rgb(255 255 255 / 0.14);
+
+  h2 { color: var(--signal); }
+}
+
+.mentions {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding-block: 1.1rem 1.4rem;
+  border-top: 1px solid rgb(255 255 255 / 0.1);
+  color: #8fa0ad;
+  font-size: var(--t-xs);
+}
+
+// --- Adaptation mobile ---
+
+@media (max-width: 900px) {
+  .navigation,
+  .connexion { display: none; }
+
+  .barre { justify-content: space-between; }
+
+  .burger { display: inline-flex; }
+
+  .grille-pied { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 520px) {
+  .cta span { display: none; }
+
+  .cta {
+    min-width: 44px;
+    padding-inline: 0;
+  }
+
+  .compte .chevron { display: none; }
+
+  .grille-pied { grid-template-columns: minmax(0, 1fr); }
+}

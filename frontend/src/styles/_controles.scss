@@ -1,0 +1,339 @@
+// ==========================================
+// CONTRÔLES : boutons, champs, cases, interrupteurs, puces
+// ==========================================
+
+// --- Boutons ---
+
+.btn {
+  --btn-fond: var(--surface);
+  --btn-texte: var(--encre);
+  --btn-bord: var(--trait-fort);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.55rem 1.1rem 0.5rem;
+  border: 1px solid var(--btn-bord);
+  border-radius: var(--r-s);
+  background: var(--btn-fond);
+  color: var(--btn-texte);
+  font-weight: 700;
+  font-size: var(--t-base);
+  line-height: 1.1;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color var(--d-court) var(--ease),
+    border-color var(--d-court) var(--ease),
+    color var(--d-court) var(--ease),
+    transform var(--d-court) var(--ease),
+    translate 380ms var(--ease-ressort),
+    box-shadow var(--d-court) var(--ease);
+
+  &:hover { text-decoration: none; }
+  &:active:not(:disabled) { transform: translateY(1px) scale(0.985); }
+
+  &:disabled,
+  &[aria-disabled='true'] {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  ua-icone { flex-shrink: 0; }
+}
+
+.btn-signal {
+  --btn-fond: var(--signal);
+  --btn-bord: var(--signal-fonce);
+  --btn-texte: var(--encre);
+  box-shadow: inset 0 -2px 0 rgb(15 42 61 / 0.14);
+
+  &:hover:not(:disabled) { --btn-fond: #ffcb3d; }
+}
+
+.btn-encre {
+  --btn-fond: var(--encre);
+  --btn-bord: var(--encre);
+  --btn-texte: #fff;
+
+  &:hover:not(:disabled) { --btn-fond: var(--encre-2); }
+}
+
+.btn-contour {
+  --btn-fond: transparent;
+
+  &:hover:not(:disabled) { --btn-fond: var(--surface-2); }
+}
+
+.btn-fantome {
+  --btn-fond: transparent;
+  --btn-bord: transparent;
+
+  &:hover:not(:disabled) { --btn-fond: var(--surface-2); }
+}
+
+.btn-danger {
+  --btn-fond: var(--laterite);
+  --btn-bord: var(--laterite);
+  --btn-texte: #fff;
+
+  &:hover:not(:disabled) { --btn-fond: var(--laterite-texte); }
+}
+
+.btn-succes {
+  --btn-fond: var(--mangrove);
+  --btn-bord: var(--mangrove);
+  --btn-texte: #fff;
+
+  &:hover:not(:disabled) { --btn-fond: var(--mangrove-texte); }
+}
+
+.btn-sm {
+  min-height: 36px;
+  padding: 0.4rem 0.8rem 0.35rem;
+  font-size: var(--t-sm);
+  border-radius: var(--r-xs);
+}
+
+.btn-lg {
+  min-height: 52px;
+  padding: 0.75rem 1.5rem 0.7rem;
+  font-size: var(--t-md);
+  border-radius: var(--r-m);
+}
+
+.btn-icone {
+  min-width: 44px;
+  padding-inline: 0;
+
+  &.btn-sm { min-width: 36px; }
+}
+
+.btn-bloc { width: 100%; }
+
+// Indicateur de chargement dans un bouton
+.rouage {
+  width: 1.05em;
+  height: 1.05em;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: rouage 0.7s linear infinite;
+}
+
+@keyframes rouage { to { transform: rotate(360deg); } }
+
+// --- Champs de formulaire ---
+
+.champ {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.etiquette {
+  font-weight: 700;
+  font-size: var(--t-sm);
+  color: var(--texte);
+
+  .facultatif {
+    font-weight: 400;
+    color: var(--texte-3);
+  }
+}
+
+.controle {
+  width: 100%;
+  min-height: 46px;
+  padding: 0.6rem 0.85rem 0.5rem;
+  border: 1px solid var(--trait-fort);
+  border-radius: var(--r-s);
+  background: var(--surface);
+  color: var(--texte);
+  font-size: var(--t-base);
+  line-height: 1.4;
+  transition: border-color var(--d-court) var(--ease), box-shadow var(--d-court) var(--ease);
+
+  &::placeholder { color: var(--texte-3); }
+
+  &:hover:not(:disabled) { border-color: var(--texte-3); }
+
+  &:focus {
+    outline: none;
+    border-color: var(--encre);
+    box-shadow: 0 0 0 3px rgb(37 99 201 / 0.25);
+  }
+
+  &[aria-invalid='true'] {
+    border-color: var(--laterite);
+    box-shadow: 0 0 0 3px rgb(210 64 30 / 0.12);
+  }
+
+  &:disabled {
+    background: var(--surface-2);
+    color: var(--texte-3);
+  }
+}
+
+textarea.controle {
+  min-height: 120px;
+  resize: vertical;
+}
+
+select.controle {
+  appearance: none;
+  padding-right: 2.4rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%230f2a3d' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.8rem center;
+}
+
+.controle-sm {
+  min-height: 38px;
+  padding: 0.4rem 0.7rem 0.32rem;
+  font-size: var(--t-sm);
+}
+
+select.controle-sm { padding-right: 2.2rem; }
+
+.aide {
+  font-size: var(--t-sm);
+  color: var(--texte-3);
+}
+
+.erreur-champ {
+  display: flex;
+  gap: 0.35rem;
+  align-items: flex-start;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--laterite-texte);
+}
+
+// Champ avec icône à gauche
+.controle-icone {
+  position: relative;
+
+  ua-icone {
+    position: absolute;
+    left: 0.85rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--texte-3);
+    pointer-events: none;
+  }
+
+  .controle { padding-left: 2.6rem; }
+}
+
+// --- Cases à cocher ---
+
+.case {
+  display: flex;
+  gap: 0.7rem;
+  align-items: flex-start;
+  cursor: pointer;
+
+  input {
+    appearance: none;
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+    margin: 0.1rem 0 0;
+    border: 2px solid var(--trait-fort);
+    border-radius: 6px;
+    background: var(--surface);
+    display: grid;
+    place-content: center;
+    transition: background-color var(--d-court) var(--ease), border-color var(--d-court) var(--ease);
+    cursor: pointer;
+
+    &::after {
+      content: '';
+      width: 11px;
+      height: 6px;
+      border-left: 2.5px solid var(--encre);
+      border-bottom: 2.5px solid var(--encre);
+      transform: rotate(-45deg) scale(0);
+      transform-origin: center;
+      margin-top: -3px;
+      transition: transform var(--d-court) var(--ease-ressort);
+    }
+
+    &:checked {
+      background: var(--signal);
+      border-color: var(--signal-fonce);
+
+      &::after { transform: rotate(-45deg) scale(1); }
+    }
+  }
+}
+
+// --- Interrupteur ---
+
+.interrupteur {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  cursor: pointer;
+
+  input {
+    appearance: none;
+    flex-shrink: 0;
+    position: relative;
+    width: 46px;
+    height: 26px;
+    margin: 0;
+    border-radius: var(--r-rond);
+    background: var(--trait-fort);
+    transition: background-color var(--d-moyen) var(--ease);
+    cursor: pointer;
+
+    &::after {
+      content: '';
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: var(--ombre-1);
+      transition: transform var(--d-moyen) var(--ease-ressort);
+    }
+
+    &:checked {
+      background: var(--laterite);
+      &::after { transform: translateX(20px); }
+    }
+  }
+}
+
+// --- Puces de filtre ---
+
+.puce {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 36px;
+  padding: 0.35rem 0.85rem 0.3rem;
+  border: 1px solid var(--trait-fort);
+  border-radius: var(--r-rond);
+  background: var(--surface);
+  color: var(--texte);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color var(--d-court) var(--ease), border-color var(--d-court) var(--ease);
+
+  &:hover { background: var(--surface-2); }
+
+  &[aria-pressed='true'],
+  &.active {
+    background: var(--encre);
+    border-color: var(--encre);
+    color: #fff;
+  }
+}

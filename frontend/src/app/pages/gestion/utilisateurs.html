@@ -1,0 +1,157 @@
+<header class="tete-gestion">
+  <div>
+    <h1>Comptes</h1>
+    <p class="texte-2">
+      @if (compteurs(); as c) {
+        {{ c.total | pluriel: 'compte' }}, dont {{ c.actifs | pluriel: 'actif' }} et {{ c.non_confirmes }} en attente de confirmation d'email.
+      } @else {
+        Rôles et accès des utilisateurs.
+      }
+    </p>
+  </div>
+</header>
+
+<div class="panneau tableau-cadre">
+  <div class="barre-outils filtres-comptes">
+    <label class="controle-icone recherche">
+      <span class="lecteur-seul">Rechercher</span>
+      <ua-icone nom="chercher" [taille]="18" />
+      <input type="search" class="controle" placeholder="Nom d'utilisateur ou email…" [value]="recherche()" (input)="chercher($any($event.target).value)" />
+    </label>
+    <select class="controle controle-sm" aria-label="Rôle" (change)="filtrer('role', $any($event.target).value)">
+      <option value="">Tous les rôles</option>
+      <option value="Citoyen">Citoyens</option>
+      <option value="Modérateur">Modérateurs</option>
+      <option value="Administrateur">Administrateurs</option>
+    </select>
+    <select class="controle controle-sm" aria-label="État du compte" (change)="filtrer('actif', $any($event.target).value)">
+      <option value="">Actifs et désactivés</option>
+      <option value="1">Actifs</option>
+      <option value="0">Désactivés</option>
+    </select>
+  </div>
+
+  @if (erreur()) {
+    <div class="panneau-pad"><ua-erreur [message]="erreur()" (reessayer)="charger()" /></div>
+  } @else if (!chargement() && !liste().length) {
+    <ua-etat-vide icone="utilisateurs" titre="Aucun compte trouvé" />
+  } @else {
+    <div class="defilement" [class.estompe]="chargement()">
+      <table class="tableau">
+        <thead>
+          <tr>
+            <th scope="col">Compte</th>
+            <th scope="col">Rôle</th>
+            <th scope="col">État</th>
+            <th scope="col" class="col-num col-masquable">Signalements</th>
+            <th scope="col" class="col-masquable">Dernière connexion</th>
+            <th scope="col"><span class="lecteur-seul">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (u of liste(); track u.id) {
+            <tr class="entree-liste" [style.--i]="$index" [class.inactif]="!u.est_actif">
+              <td class="col-compte">
+                <div class="compte">
+                  <ua-avatar [photo]="u.photo" [initiales]="u.initiales" [taille]="36" />
+                  <div>
+                    <strong>{{ u.username }}@if (u.id === session.utilisateur()?.id) { <span class="vous">vous</span> }</strong>
+                    <span class="texte-3 petit">{{ u.email }}</span>
+                  </div>
+                </div>
+              </td>
+              <td class="col-role"><span class="role" [attr.data-role]="u.role">{{ u.role }}@if (u.est_superutilisateur) { ★ }</span></td>
+              <td class="col-etat">
+                @if (!u.est_actif) {
+                  <span class="badge statut-rejete">Désactivé</span>
+                } @else if (!u.email_verifie) {
+                  <span class="badge statut-en_attente">Email non confirmé</span>
+                } @else {
+                  <span class="badge statut-resolu">Actif</span>
+                }
+              </td>
+              <td class="col-num chiffres col-masquable">{{ u.nb_signalements ?? 0 }}</td>
+              <td class="col-masquable texte-2">{{ u.derniere_connexion ? (u.derniere_connexion | relatif) : 'Jamais' }}</td>
+              <td class="col-actions">
+                @if (modifiable(u)) {
+                  <div class="actions-ligne">
+                    <button type="button" class="btn btn-fantome btn-sm btn-icone" (click)="editer(u)" [attr.aria-label]="'Modifier ' + u.username" title="Modifier">
+                      <ua-icone nom="crayon" [taille]="16" />
+                    </button>
+                    @if (u.id !== session.utilisateur()?.id) {
+                      <button type="button" class="btn btn-fantome btn-sm btn-icone" (click)="aBasculer.set(u)"
+                        [attr.aria-label]="(u.est_actif ? 'Désactiver ' : 'Réactiver ') + u.username" [title]="u.est_actif ? 'Désactiver' : 'Réactiver'">
+                        <ua-icone [nom]="u.est_actif ? 'interdit' : 'rouvrir'" [taille]="16" />
+                      </button>
+                    }
+                  </div>
+                } @else {
+                  <span class="texte-3 tres-petit" title="Seul un superutilisateur peut modifier ce compte"><ua-icone nom="cadenas" [taille]="15" /></span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (pagination(); as p) {
+      <div class="pied-tableau">
+        <span class="texte-2 petit">{{ p.total }} compte{{ p.total > 1 ? 's' : '' }}</span>
+        <ua-pagination [page]="p.page" [pages]="p.pages" (changer)="allerPage($event)" />
+      </div>
+    }
+  }
+</div>
+
+<ua-dialogue [titre]="'Modifier ' + (edite()?.username ?? '')" [ouvert]="!!edite()" (ouvertChange)="!$event && edite.set(null)">
+  <form class="pile edition" (ngSubmit)="enregistrer()" novalidate>
+    @if (erreursEdition.generale()) {
+      <p class="erreur-champ" role="alert">{{ erreursEdition.generale() }}</p>
+    }
+    <div class="champ">
+      <label class="etiquette" for="e-role">Rôle</label>
+      <select id="e-role" class="controle" (change)="eRole.set($any($event.target).value)">
+        @for (r of roles(); track r.id) { <option [value]="r.id" [selected]="r.id + '' === eRole()">{{ r.nom }}</option> }
+      </select>
+      @if (erreursEdition.champ('role')) { <p class="erreur-champ">{{ erreursEdition.champ('role') }}</p> }
+      <p class="aide">Modérateur : traite les signalements. Administrateur : gère aussi les comptes.</p>
+    </div>
+    <div class="champ">
+      <label class="etiquette" for="e-username">Nom d'utilisateur</label>
+      <input id="e-username" class="controle" name="username" [(ngModel)]="eUsername" [attr.aria-invalid]="!!erreursEdition.champ('username')" />
+      @if (erreursEdition.champ('username')) { <p class="erreur-champ">{{ erreursEdition.champ('username') }}</p> }
+    </div>
+    <div class="champ">
+      <label class="etiquette" for="e-email">Email</label>
+      <input id="e-email" type="email" class="controle" name="email" [(ngModel)]="eEmail" [attr.aria-invalid]="!!erreursEdition.champ('email')" />
+      @if (erreursEdition.champ('email')) { <p class="erreur-champ">{{ erreursEdition.champ('email') }}</p> }
+    </div>
+    <div class="champ">
+      <label class="etiquette" for="e-telephone">Téléphone</label>
+      <input id="e-telephone" type="tel" class="controle" name="telephone" [(ngModel)]="eTelephone" [attr.aria-invalid]="!!erreursEdition.champ('telephone')" />
+      @if (erreursEdition.champ('telephone')) { <p class="erreur-champ">{{ erreursEdition.champ('telephone') }}</p> }
+    </div>
+    <div class="actions-dialogue">
+      <button type="button" class="btn btn-fantome" (click)="edite.set(null)">Annuler</button>
+      <button type="submit" class="btn btn-encre" [disabled]="envoi()">@if (envoi()) { <span class="rouage"></span> } Enregistrer</button>
+    </div>
+  </form>
+</ua-dialogue>
+
+<ua-dialogue [titre]="aBasculer()?.est_actif ? 'Désactiver ce compte ?' : 'Réactiver ce compte ?'" [ouvert]="!!aBasculer()" (ouvertChange)="!$event && aBasculer.set(null)">
+  @if (aBasculer(); as u) {
+    <p class="texte-2">
+      @if (u.est_actif) {
+        <strong>{{ u.username }}</strong> ne pourra plus se connecter. Ses signalements restent publiés. Vous pourrez réactiver le compte à tout moment.
+      } @else {
+        <strong>{{ u.username }}</strong> pourra de nouveau se connecter.
+      }
+    </p>
+    <div class="actions-dialogue">
+      <button type="button" class="btn btn-fantome" (click)="aBasculer.set(null)">Annuler</button>
+      <button type="button" class="btn" [class.btn-danger]="u.est_actif" [class.btn-encre]="!u.est_actif" (click)="basculer()" [disabled]="envoi()">
+        {{ u.est_actif ? 'Désactiver' : 'Réactiver' }}
+      </button>
+    </div>
+  }
+</ua-dialogue>

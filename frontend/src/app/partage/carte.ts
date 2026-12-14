@@ -1,0 +1,289 @@
+// ==========================================
+// CARTE LEAFLET DE CONAKRY
+// - mode « affichage » : repères des signalements (couleur de catégorie,
+//   onde rouge pour les urgences ouvertes), survol et sélection
+// - mode « choix » : l'utilisateur place un repère (limité à Conakry)
+// Le contenu des bulles est construit en DOM (jamais de HTML injecté).
+// ==========================================
+
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  afterNextRender,
+  effect,
+  inject,
+  input,
+  output,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { Router } from '@angular/router';
+import * as L from 'leaflet';
+
+import { PointCarte, Position } from '../core/modeles';
+import { ReferentielStore } from '../core/referentiel';
+
+const CENTRE_CONAKRY: L.LatLngTuple = [9.6, -13.62];
+// Tuiles OpenStreetMap : sans clé, mais l'en-tête Referer est obligatoire
+// (d'où SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin' côté Django).
+const FOND = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const ATTRIBUTION = '&copy; les contributeurs d\u2019<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+const LIBELLES_STATUT: Record<string, string> = {
+  en_attente: 'En attente', en_cours: 'En cours', resolu: 'Résolu', rejete: 'Rejeté',
+};
+
+function couleurSure(couleur: string): string {
+  return /^#[0-9a-f]{3,8}$/i.test(couleur) ? couleur : '#0f2a3d';
+}
+
+function icone(classes: string, couleur: string, delai = 0): L.DivIcon {
+  return L.divIcon({
+    className: `repere ${classes}`,
+    html: `<div class="repere-pastille ${classes}" style="--couleur:${couleurSure(couleur)};--delai:${Math.round(delai)}ms"></div>`,
+    iconSize: [26, 26],
+    iconAnchor: [13, 31],
+    popupAnchor: [0, -30],
+  });
+}
+
+@Component({
+  selector: 'ua-carte',
+  template: `<div #zone class="zone" role="application" [attr.aria-label]="libelle()"></div>`,
+  styles: `
+    :host { display: block; position: relative; min-height: 240px; }
+    .zone { position: absolute; inset: 0; border-radius: inherit; }
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class Carte {
+  /** Signalements à afficher. */
+  readonly points = input<PointCarte[]>([]);
+  /** Signalement mis en avant (survol dans la liste...). */
+  readonly selection = input<number | null>(null);
+  /** 'choix' : clic pour placer un repère. */
+  readonly mode = input<'affichage' | 'choix'>('affichage');
+  /** Position choisie (mode choix) ou position unique à montrer. */
+  readonly position = input<Position | null>(null);
+  readonly interactive = input(true);
+  /** Animation de chute des repères au premier affichage. */
+  readonly animer = input(false);
+  /** Recadrer sur les repères à chaque changement de la liste. */
+  readonly ajuster = input(true);
+  readonly zoom = input(12);
+  /** Marges (haut, droite, bas, gauche) laissées libres au recadrage. */
+  readonly marges = input<[number, number, number, number]>([24, 24, 24, 24]);
+  readonly libelle = input('Carte de Conakry');
+
+  readonly survol = output<number | null>();
+  readonly choix = output<Position>();
+  readonly horsZone = output<void>();
+
+  private readonly zone = viewChild.required<ElementRef<HTMLDivElement>>('zone');
+  private readonly router = inject(Router);
+  private readonly referentiel = inject(ReferentielStore);
+  private readonly detruire = inject(DestroyRef);
+
+  private carte?: L.Map;
+  private couche = L.layerGroup();
+  private reperes = new globalThis.Map<number, L.Marker>();
+  private repereChoix?: L.Marker;
+  private premierAffichage = true;
+  private recadrageEnAttente = false;
+
+  constructor() {
+    afterNextRender(() => this.creer());
+
+    effect(() => {
+      const points = this.points();
+      untracked(() => this.dessiner(points));
+    });
+
+    effect(() => {
+      const id = this.selection();
+      untracked(() => this.mettreEnAvant(id));
+    });
+
+    effect(() => {
+      const position = this.position();
+      untracked(() => this.placer(position, false));
+    });
+  }
+
+  private limites(): L.LatLngBounds | undefined {
+    const zone = this.referentiel.donnees()?.zone;
+    return zone ? L.latLngBounds(zone.sud_ouest, zone.nord_est) : undefined;
+  }
+
+  private creer() {
+    const limites = this.limites();
+    const interactive = this.interactive();
+    this.carte = L.map(this.zone().nativeElement, {
+      center: CENTRE_CONAKRY,
+      zoom: this.zoom(),
+      minZoom: 10,
+      maxBounds: limites?.pad(0.25),
+      maxBoundsViscosity: 0.8,
+      zoomControl: interactive,
+      scrollWheelZoom: false,
+      dragging: interactive,
+      doubleClickZoom: interactive,
+      touchZoom: interactive,
+      keyboard: interactive,
+      attributionControl: true,
+    });
+    L.tileLayer(FOND, {
+      attribution: ATTRIBUTION,
+      maxZoom: 19,
+      referrerPolicy: 'strict-origin-when-cross-origin',
+    } as L.TileLayerOptions).addTo(this.carte);
+    this.carte.attributionControl.setPrefix(false);
+    this.couche.addTo(this.carte);
+
+    // Molette active seulement après un clic (évite de « piéger » le défilement)
+    if (interactive) {
+      this.carte.once('focus click', () => this.carte?.scrollWheelZoom.enable());
+    }
+
+    if (this.mode() === 'choix') {
+      this.carte.on('click', (e: L.LeafletMouseEvent) => this.choisir(e.latlng));
+    }
+
+    const observateur = new ResizeObserver(() => {
+      this.carte?.invalidateSize();
+      // Carte d'abord masquée (onglet « Carte » sur mobile) : recadrer à l'apparition
+      if (this.recadrageEnAttente && this.zone().nativeElement.clientWidth > 0) {
+        this.recadrageEnAttente = false;
+        this.recadrer(this.points());
+      }
+    });
+    observateur.observe(this.zone().nativeElement);
+    this.detruire.onDestroy(() => {
+      observateur.disconnect();
+      this.carte?.remove();
+    });
+
+    this.dessiner(this.points());
+    this.placer(this.position(), true);
+  }
+
+  private choisir(latlng: L.LatLng) {
+    const limites = this.limites();
+    if (limites && !limites.contains(latlng)) {
+      this.horsZone.emit();
+      return;
+    }
+    const position = { lat: +latlng.lat.toFixed(6), lng: +latlng.lng.toFixed(6) };
+    this.placer(position, false);
+    this.choix.emit(position);
+  }
+
+  private placer(position: Position | null, initial: boolean) {
+    if (!this.carte) return;
+    if (!position) {
+      this.repereChoix?.remove();
+      this.repereChoix = undefined;
+      return;
+    }
+    const latlng = L.latLng(position.lat, position.lng);
+    if (!this.repereChoix) {
+      this.repereChoix = L.marker(latlng, {
+        icon: icone('repere-choix', '#ffc21a'),
+        draggable: this.mode() === 'choix',
+        keyboard: false,
+      }).addTo(this.carte);
+      this.repereChoix.on('dragend', () => {
+        const p = this.repereChoix!.getLatLng();
+        this.choisir(p);
+      });
+    } else {
+      this.repereChoix.setLatLng(latlng);
+    }
+    if (initial || this.mode() === 'affichage') {
+      this.carte.setView(latlng, Math.max(this.carte.getZoom(), 15), { animate: !initial });
+    } else if (!this.carte.getBounds().pad(-0.15).contains(latlng)) {
+      this.carte.flyTo(latlng, Math.max(this.carte.getZoom(), 15), { duration: 0.6 });
+    }
+  }
+
+  private dessiner(points: PointCarte[]) {
+    if (!this.carte) return;
+    this.couche.clearLayers();
+    this.reperes.clear();
+    const animer = this.animer() && this.premierAffichage;
+    const pas = Math.min(90, 900 / Math.max(points.length, 1));
+
+    points.forEach((p, i) => {
+      const classes = [animer ? 'repere-chute' : '', p.urgence ? 'urgent' : '', p.statut === 'resolu' ? 'resolu' : '']
+        .filter(Boolean)
+        .join(' ');
+      const repere = L.marker([p.lat, p.lng], {
+        icon: icone(classes, p.couleur, animer ? 200 + i * pas : 0),
+        title: p.titre,
+        riseOnHover: true,
+      });
+      repere.bindPopup(() => this.bulle(p), { closeButton: true, autoPanPadding: [24, 24] });
+      repere.on('mouseover', () => this.survol.emit(p.id));
+      repere.on('mouseout', () => this.survol.emit(null));
+      repere.addTo(this.couche);
+      this.reperes.set(p.id, repere);
+    });
+
+    this.recadrer(points);
+    if (points.length) this.premierAffichage = false;
+  }
+
+  private recadrer(points: PointCarte[]) {
+    if (!this.carte || !points.length || !this.ajuster()) return;
+    if (this.zone().nativeElement.clientWidth === 0) {
+      this.recadrageEnAttente = true;
+      return;
+    }
+    const cadre = L.latLngBounds(points.map((p) => [p.lat, p.lng] as L.LatLngTuple));
+    const [haut, droite, bas, gauche] = this.marges();
+    this.carte.fitBounds(cadre.pad(0.1), {
+      maxZoom: 15,
+      animate: !this.premierAffichage,
+      paddingTopLeft: [gauche, haut],
+      paddingBottomRight: [droite, bas],
+    });
+  }
+
+  private mettreEnAvant(id: number | null) {
+    for (const [cle, repere] of this.reperes) {
+      const el = repere.getElement()?.querySelector('.repere-pastille');
+      el?.classList.toggle('actif', cle === id);
+      if (cle === id) repere.setZIndexOffset(1000);
+      else repere.setZIndexOffset(0);
+    }
+  }
+
+  /** Contenu de la bulle, construit sans innerHTML. */
+  private bulle(p: PointCarte): HTMLElement {
+    const el = (balise: string, classe: string, texte?: string) => {
+      const e = document.createElement(balise);
+      e.className = classe;
+      if (texte !== undefined) e.textContent = texte;
+      return e;
+    };
+    const boite = el('div', 'bulle');
+    const tete = el('div', 'bulle-tete');
+    const statut = el('span', `badge statut-${p.statut}`, LIBELLES_STATUT[p.statut] ?? p.statut);
+    tete.append(statut);
+    if (p.urgence) tete.append(el('span', 'badge badge-urgence', 'Urgence'));
+    boite.append(tete, el('strong', 'bulle-titre', p.titre));
+    boite.append(el('span', 'bulle-lieu', `${p.quartier}, ${p.commune}`));
+    const pied = el('div', 'bulle-pied');
+    pied.append(el('span', 'bulle-votes', `${p.nb_votes} confirmation${p.nb_votes > 1 ? 's' : ''}`));
+    const lien = el('a', 'bulle-lien', 'Voir le signalement') as HTMLAnchorElement;
+    lien.href = `/signalements/${p.id}`;
+    lien.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.router.navigate(['/signalements', p.id]);
+    });
+    pied.append(lien);
+    boite.append(pied);
+    return boite;
+  }
+}

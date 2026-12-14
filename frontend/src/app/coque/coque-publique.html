@@ -1,0 +1,107 @@
+<header class="entete" [class.ombre]="defile() || menuOuvert()">
+  <div class="conteneur barre">
+    <a routerLink="/" class="marque" aria-label="UrbanAlert, accueil"><ua-logo /></a>
+
+    <nav class="navigation" aria-label="Navigation principale" uaPastille>
+      <a routerLink="/signalements" routerLinkActive="actif">Signalements</a>
+      <a routerLink="/carte" routerLinkActive="actif">Carte</a>
+      @if (session.connecte()) {
+        <a routerLink="/mes-signalements" routerLinkActive="actif">Mes signalements</a>
+      }
+      @if (session.moderateur()) {
+        <a routerLink="/gestion" class="lien-gestion"><ua-icone nom="tableau" [taille]="17" />Gestion</a>
+      }
+    </nav>
+
+    <div class="actions">
+      <a routerLink="/signaler" class="btn btn-signal cta"><ua-icone nom="plus" [taille]="19" [epaisseur]="2.6" /><span>Signaler</span></a>
+
+      @if (session.utilisateur(); as u) {
+        <button type="button" class="compte" [cdkMenuTriggerFor]="menuCompte" aria-label="Mon compte">
+          <ua-avatar [photo]="u.photo" [initiales]="u.initiales" [taille]="36" />
+          <ua-icone nom="chevron-bas" [taille]="16" class="chevron" />
+        </button>
+        <ng-template #menuCompte>
+          <div class="menu" cdkMenu>
+            <div class="menu-tete">
+              <strong>{{ u.username }}</strong>
+              <span>{{ u.role }}</span>
+            </div>
+            <a cdkMenuItem routerLink="/mes-signalements"><ua-icone nom="liste" [taille]="18" />Mes signalements</a>
+            <a cdkMenuItem routerLink="/profil"><ua-icone nom="utilisateur" [taille]="18" />Mon profil</a>
+            @if (u.est_moderateur) {
+              <a cdkMenuItem routerLink="/gestion"><ua-icone nom="tableau" [taille]="18" />Espace de gestion</a>
+            }
+            <hr />
+            <button cdkMenuItem type="button" (cdkMenuItemTriggered)="deconnexion()"><ua-icone nom="deconnexion" [taille]="18" />Se déconnecter</button>
+          </div>
+        </ng-template>
+      } @else {
+        <a routerLink="/connexion" class="btn btn-fantome connexion">Se connecter</a>
+      }
+
+      <button type="button" class="btn btn-fantome btn-icone burger" (click)="menuOuvert.set(!menuOuvert())"
+        [attr.aria-expanded]="menuOuvert()" aria-controls="menu-mobile" [attr.aria-label]="menuOuvert() ? 'Fermer le menu' : 'Ouvrir le menu'">
+        <ua-icone [nom]="menuOuvert() ? 'croix' : 'menu'" [taille]="24" />
+      </button>
+    </div>
+  </div>
+
+  <span class="lecture-progression" aria-hidden="true"></span>
+
+  @if (menuOuvert()) {
+    <nav id="menu-mobile" class="menu-mobile" aria-label="Menu" animate.enter="entree-tiroir" animate.leave="sortie-tiroir">
+      <a routerLink="/" [routerLinkActiveOptions]="{ exact: true }" routerLinkActive="actif"><ua-icone nom="maison" />Accueil</a>
+      <a routerLink="/signalements" routerLinkActive="actif"><ua-icone nom="liste" />Signalements</a>
+      <a routerLink="/carte" routerLinkActive="actif"><ua-icone nom="carte" />Carte</a>
+      @if (session.utilisateur(); as u) {
+        <a routerLink="/mes-signalements" routerLinkActive="actif"><ua-icone nom="boite" />Mes signalements</a>
+        <a routerLink="/profil" routerLinkActive="actif"><ua-icone nom="utilisateur" />Mon profil</a>
+        @if (u.est_moderateur) {
+          <a routerLink="/gestion"><ua-icone nom="tableau" />Espace de gestion</a>
+        }
+        <button type="button" (click)="deconnexion()"><ua-icone nom="deconnexion" />Se déconnecter</button>
+      } @else {
+        <a routerLink="/connexion" routerLinkActive="actif"><ua-icone nom="connexion" />Se connecter</a>
+        <a routerLink="/inscription" routerLinkActive="actif"><ua-icone nom="inscription" />Créer un compte</a>
+      }
+    </nav>
+  }
+</header>
+
+<main id="contenu" tabindex="-1">
+  <router-outlet />
+</main>
+
+<footer class="pied">
+  <div class="conteneur grille-pied">
+    <div class="pied-marque">
+      <ua-logo class="inverse" />
+      <p>La plateforme citoyenne pour signaler les problèmes urbains de Conakry et suivre leur résolution.</p>
+    </div>
+    <nav aria-label="Liens du site">
+      <h2>Participer</h2>
+      <a routerLink="/signaler">Signaler un problème</a>
+      <a routerLink="/signalements">Parcourir les signalements</a>
+      <a routerLink="/carte">Voir la carte</a>
+    </nav>
+    <nav aria-label="Compte">
+      <h2>Mon compte</h2>
+      @if (session.connecte()) {
+        <a routerLink="/mes-signalements">Mes signalements</a>
+        <a routerLink="/profil">Mon profil</a>
+      } @else {
+        <a routerLink="/inscription">Créer un compte</a>
+        <a routerLink="/connexion">Se connecter</a>
+      }
+    </nav>
+    <div class="pied-urgence">
+      <h2>En cas de danger immédiat</h2>
+      <p>UrbanAlert ne remplace pas les secours : en cas d'incendie, d'accident ou de blessé, appelez directement les services d'urgence.</p>
+    </div>
+  </div>
+  <div class="conteneur mentions">
+    <span>© {{ annee }} UrbanAlert · Conakry, Guinée</span>
+    <span>Fond de carte © les contributeurs d’OpenStreetMap</span>
+  </div>
+</footer>

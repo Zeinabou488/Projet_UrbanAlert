@@ -1,0 +1,220 @@
+// ==========================================
+// MOUVEMENT
+// Apparitions au défilement, reflets des boutons, contour lumineux,
+// pastille de menu et transitions entre pages.
+// Tout est coupé si le système demande moins d'animations (_base.scss).
+// Les animations d'entrée utilisent translate/scale (propriétés
+// individuelles) pour ne pas écraser le transform propre à un élément.
+// ==========================================
+
+// --- Apparitions (directive uaApparition) ---
+
+.apparition:not(.visible, .apparition-groupe) { opacity: 0; }
+.apparition-groupe:not(.visible) > * { opacity: 0; }
+
+.apparition.visible { animation: app-monte 900ms var(--ease) calc(var(--i, 0) * 80ms) backwards; }
+.apparition-gauche.visible { animation-name: app-gauche; }
+.apparition-droite.visible { animation-name: app-droite; }
+.apparition-zoom.visible { animation-name: app-zoom; }
+.apparition-groupe.visible { animation: none; }
+
+.apparition-groupe.visible > * {
+  animation: app-monte 850ms var(--ease) calc(var(--i, 0) * 75ms + 60ms) backwards;
+}
+
+@keyframes app-monte { from { opacity: 0; translate: 0 30px; } }
+@keyframes app-gauche { from { opacity: 0; translate: -40px 0; } }
+@keyframes app-droite { from { opacity: 0; translate: 40px 0; } }
+@keyframes app-zoom { from { opacity: 0; scale: 0.93; } }
+
+// Entrée des éléments d'une liste chargée (décalée par --i)
+.entree-liste { animation: app-monte 620ms var(--ease) calc(min(var(--i, 0), 12) * 45ms) backwards; }
+
+@media print {
+  .apparition, .apparition > * { opacity: 1 !important; animation: none !important; }
+}
+
+// --- Contour lumineux qui suit le curseur (avec uaPointeur) ---
+// Un liseré jaune s'allume sur le bord le plus proche du curseur.
+
+.contour-lumineux {
+  position: relative;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    padding: 1.5px;
+    border-radius: inherit;
+    background: radial-gradient(260px circle at var(--px, 50%) var(--py, 50%), var(--lueur, var(--signal)), color-mix(in srgb, var(--lueur, var(--signal)) 35%, transparent) 40%, transparent 70%);
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    opacity: 0;
+    transition: opacity var(--d-long) var(--ease);
+    pointer-events: none;
+  }
+
+  &:hover::before { opacity: 1; }
+}
+
+// Reflet clair qui suit le curseur
+.reflet {
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+    background: radial-gradient(380px circle at var(--px, 50%) var(--py, 50%), rgb(255 255 255 / 0.42), transparent 55%);
+    mix-blend-mode: soft-light;
+    opacity: 0;
+    transition: opacity var(--d-long) var(--ease);
+    pointer-events: none;
+  }
+
+  &:hover::after { opacity: 1; }
+}
+
+// --- Boutons pleins : trait de lumière qui traverse au survol ---
+
+.btn-signal,
+.btn-encre {
+  background-image: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / 0.5) 50%, transparent 62%);
+  background-size: 260% 100%;
+  background-position: 130% 0;
+  background-repeat: no-repeat;
+  transition:
+    background-color var(--d-court) var(--ease),
+    border-color var(--d-court) var(--ease),
+    color var(--d-court) var(--ease),
+    transform var(--d-court) var(--ease),
+    translate 380ms var(--ease-ressort),
+    box-shadow var(--d-moyen) var(--ease),
+    background-position 0s;
+
+  &:hover:not(:disabled) {
+    background-position: -30% 0;
+    transition:
+      background-color var(--d-court) var(--ease),
+      border-color var(--d-court) var(--ease),
+      color var(--d-court) var(--ease),
+      transform var(--d-court) var(--ease),
+      translate 160ms var(--ease),
+      box-shadow var(--d-moyen) var(--ease),
+      background-position 850ms var(--ease);
+  }
+}
+
+.btn-encre { background-image: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / 0.18) 50%, transparent 62%); }
+
+.btn-signal:hover:not(:disabled) { box-shadow: inset 0 -2px 0 rgb(15 42 61 / 0.14), 0 8px 24px -8px rgb(255 194 26 / 0.9); }
+.btn-encre:hover:not(:disabled) { box-shadow: 0 10px 26px -10px rgb(15 42 61 / 0.7); }
+
+// --- Pastille glissante des menus (uaPastille) ---
+
+.avec-pastille {
+  position: relative;
+  isolation: isolate;
+}
+
+.pastille-nav {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  border-radius: var(--r-s);
+  background: var(--surface-2);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    translate 420ms var(--ease-ressort),
+    width 420ms var(--ease-ressort),
+    height 420ms var(--ease-ressort),
+    opacity var(--d-moyen) var(--ease);
+
+  &.visible { opacity: 1; }
+  .pastille-sombre > & { background: rgb(255 255 255 / 0.07); }
+  &.sans-transition { transition: opacity var(--d-moyen) var(--ease); }
+}
+
+// --- Défilement : barre de lecture et parallaxe (navigateurs compatibles) ---
+
+@supports (animation-timeline: scroll()) {
+  .lecture-progression {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    background: var(--signal);
+    transform-origin: left;
+    animation: lecture linear both;
+    animation-timeline: scroll(root block);
+  }
+}
+
+@keyframes lecture {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+// --- Transitions entre pages (View Transitions API) ---
+// L'en-tête et la barre latérale restent en place ; seul le contenu change.
+
+::view-transition-group(root) { animation-duration: 420ms; }
+
+::view-transition-old(root) {
+  animation: vt-sortie 220ms var(--ease-sortie) both;
+}
+
+::view-transition-new(root) {
+  animation: vt-entree 460ms var(--ease) 80ms both;
+}
+
+@keyframes vt-sortie {
+  to { opacity: 0; transform: scale(0.985); filter: blur(4px); }
+}
+
+@keyframes vt-entree {
+  from { opacity: 0; transform: translateY(20px); }
+}
+
+// Photo d'une fiche qui devient la photo du détail
+::view-transition-group(photo-signalement),
+::view-transition-group(titre-signalement) {
+  animation-duration: 560ms;
+  animation-timing-function: var(--ease);
+}
+
+::view-transition-old(photo-signalement),
+::view-transition-new(photo-signalement) {
+  height: 100%;
+  object-fit: cover;
+  overflow: clip;
+}
+
+// Le titre glisse jusqu'à sa place : l'ancien s'efface vite, le nouveau
+// apparaît en fin de trajet (pas de texte dédoublé)
+::view-transition-old(titre-signalement),
+::view-transition-new(titre-signalement) {
+  height: 100%;
+  width: auto;
+  object-fit: none;
+  object-position: left top;
+}
+
+::view-transition-old(titre-signalement) { animation: vt-titre-sortie 160ms var(--ease-sortie) both; }
+::view-transition-new(titre-signalement) { animation: vt-titre-entree 300ms var(--ease) 260ms both; }
+
+@keyframes vt-titre-sortie { to { opacity: 0; } }
+@keyframes vt-titre-entree { from { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

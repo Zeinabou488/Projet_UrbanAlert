@@ -1,0 +1,151 @@
+@if (erreur(); as e) {
+  @if (e.statut === 404) {
+    <ua-etat-vide icone="repere" titre="Signalement introuvable" texte="Il a peut-être été supprimé.">
+      <a routerLink="/gestion/signalements" class="btn btn-encre">Retour à la liste</a>
+    </ua-etat-vide>
+  } @else {
+    <ua-erreur [message]="e.erreur" (reessayer)="charger()" />
+  }
+} @else if (s(); as s) {
+  <nav class="fil" aria-label="Fil d'Ariane">
+    <a routerLink="/gestion/signalements"><ua-icone nom="fleche-gauche" [taille]="17" />Signalements</a>
+    <span aria-hidden="true">/</span>
+    <span>N° {{ s.id }}</span>
+  </nav>
+
+  <header class="tete-fiche">
+    <div class="etiquettes">
+      <ua-categorie [categorie]="s.categorie" />
+      <span class="texte-3 petit">{{ s.sous_categorie.nom }}</span>
+    </div>
+    <h1>{{ s.titre }}</h1>
+    <div class="meta">
+      <ua-statut [statut]="s.statut" />
+      @if (s.urgence) { <ua-urgence /> }
+      <ua-priorite [priorite]="s.priorite" />
+      <span class="meta-item"><ua-icone nom="repere" [taille]="16" />{{ s.quartier.nom }}, {{ s.commune.nom }}</span>
+      <span class="meta-item"><ua-icone nom="main" [taille]="16" />{{ s.nb_votes }} confirmation{{ s.nb_votes > 1 ? 's' : '' }}</span>
+      <span class="meta-item"><ua-icone nom="horloge" [taille]="16" />{{ s.date_creation | dateLongue: true }}</span>
+    </div>
+  </header>
+
+  <div class="grille-fiche">
+    <div class="colonne">
+      @if (s.photos.length) {
+        <section class="panneau galerie">
+          <img [src]="s.photos[photo()].url" [alt]="'Photo ' + (photo() + 1)" class="grande" />
+          @if (s.photos.length > 1) {
+            <div class="vignettes">
+              @for (p of s.photos; track p.id; let i = $index) {
+                <button type="button" [class.active]="i === photo()" (click)="photo.set(i)" [attr.aria-label]="'Photo ' + (i + 1)"><img [src]="p.url" alt="" /></button>
+              }
+            </div>
+          }
+        </section>
+      }
+
+      <section class="panneau panneau-pad">
+        <h2 class="titre-section">Description</h2>
+        <p class="description">{{ s.description }}</p>
+        @if (s.adresse) { <p class="adresse"><ua-icone nom="route" [taille]="16" />{{ s.adresse }}</p> }
+      </section>
+
+      @if (s.position) {
+        <section class="panneau localisation">
+          <ua-carte class="carte-fiche" [position]="s.position" [zoom]="16" libelle="Position du signalement" />
+        </section>
+      }
+
+      <section class="panneau" aria-labelledby="titre-discussion">
+        <div class="panneau-titre"><h2 id="titre-discussion">Commentaires ({{ s.commentaires.length }})</h2></div>
+        @if (s.commentaires.length) {
+          <ol class="commentaires">
+            @for (c of s.commentaires; track c.id) {
+              <li [class.masque]="c.masque">
+                <ua-avatar [photo]="c.auteur.photo" [initiales]="c.auteur.initiales" [taille]="32" />
+                <div class="corps">
+                  <div class="tete-commentaire">
+                    <strong>{{ c.auteur.username }}</strong>
+                    <time class="texte-3" [attr.datetime]="c.date">{{ c.date | relatif }}</time>
+                    @if (c.masque) { <span class="badge sans-point">Masqué au public</span> }
+                  </div>
+                  <p>{{ c.contenu }}</p>
+                </div>
+                <button type="button" class="btn btn-fantome btn-sm" (click)="basculerCommentaire(c)" [disabled]="masquage() === c.id">
+                  <ua-icone [nom]="c.masque ? 'oeil' : 'oeil-barre'" [taille]="16" />{{ c.masque ? 'Rétablir' : 'Masquer' }}
+                </button>
+              </li>
+            }
+          </ol>
+        } @else {
+          <p class="panneau-pad texte-2">Aucun commentaire.</p>
+        }
+      </section>
+    </div>
+
+    <aside class="colonne cote">
+      <section class="panneau panneau-pad">
+        <h2 class="titre-section">Traitement</h2>
+        <ua-traitement [id]="s.id" [titre]="s.titre" [actions]="s.actions" (modifie)="miseAJour($event)" (supprime)="apresSuppression()" />
+      </section>
+
+      <section class="panneau panneau-pad">
+        <h2 class="titre-section">Auteur</h2>
+        @if (s.contact; as c) {
+          <div class="contact">
+            <p><ua-icone nom="utilisateur" [taille]="16" /><strong>{{ c.username }}</strong>
+              @if (s.anonyme) { <span class="badge sans-point">publié anonymement</span> }</p>
+            @if (c.email) { <p><ua-icone nom="mail" [taille]="16" /><a [href]="'mailto:' + c.email">{{ c.email }}</a></p> }
+            @if (c.telephone) { <p><ua-icone nom="telephone" [taille]="16" /><a [href]="'tel:' + c.telephone">{{ c.telephone }}</a></p> }
+          </div>
+        } @else {
+          <p class="texte-2">Visiteur sans compte : aucun contact.</p>
+        }
+      </section>
+
+      <section class="panneau panneau-pad">
+        <h2 class="titre-section">Historique</h2>
+        <ol class="historique">
+          @for (h of s.historique; track h.id) {
+            <li>
+              <ua-statut [statut]="h.nouveau" />
+              <div>
+                <p class="petit"><time [attr.datetime]="h.date">{{ h.date | dateLongue: true }}</time>
+                  @if (h.par) { · {{ h.par }} }</p>
+                @if (h.note) { <p class="note">{{ h.note }}</p> }
+              </div>
+            </li>
+          }
+        </ol>
+      </section>
+
+      @if (s.journal.length) {
+        <section class="panneau panneau-pad">
+          <h2 class="titre-section">Modération</h2>
+          <ol class="historique">
+            @for (a of s.journal; track a.id) {
+              <li>
+                <span class="badge sans-point">{{ a.libelle }}</span>
+                <div>
+                  <p class="petit">{{ a.date | dateLongue: true }} · {{ a.par ?? 'compte supprimé' }}</p>
+                  @if (a.motif) { <p class="note">{{ a.motif }}</p> }
+                </div>
+              </li>
+            }
+          </ol>
+        </section>
+      }
+
+      @if (s.statut.code !== 'rejete') {
+        <a [routerLink]="['/signalements', s.id]" class="btn btn-contour btn-bloc"><ua-icone nom="oeil" [taille]="17" />Voir la page publique</a>
+      }
+    </aside>
+  </div>
+} @else {
+  <div class="squelette" style="height: 22px; width: 200px; margin-bottom: 1.25rem"></div>
+  <div class="squelette" style="height: 40px; width: min(560px, 90%); margin-bottom: 2rem"></div>
+  <div class="grille-fiche">
+    <div class="squelette" style="height: 360px; border-radius: var(--r-l)"></div>
+    <div class="squelette" style="height: 260px; border-radius: var(--r-l)"></div>
+  </div>
+}

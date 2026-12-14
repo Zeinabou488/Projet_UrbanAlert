@@ -1,0 +1,91 @@
+// ==========================================
+// COQUE DE L'ESPACE DE GESTION (modérateurs, administrateurs)
+// Barre latérale encre, repliée en tiroir sur mobile.
+// ==========================================
+
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter } from 'rxjs';
+
+import { Notifications } from '../core/notifications';
+import { Session } from '../core/session';
+import { Pastille } from '../partage/animations';
+import { Icone } from '../partage/icone';
+import { Logo } from '../partage/logo';
+import { Avatar } from '../partage/outils';
+
+@Component({
+  selector: 'ua-coque-gestion',
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icone, Logo, Avatar, Pastille],
+  template: `
+    <div class="cadre" [class.tiroir-ouvert]="tiroir()">
+      <aside class="laterale" id="navigation-gestion" aria-label="Espace de gestion">
+        <a routerLink="/gestion" class="marque"><ua-logo class="inverse" /></a>
+        <span class="espace">Espace de gestion</span>
+
+        <nav class="liens pastille-sombre" uaPastille>
+          <a routerLink="/gestion" [routerLinkActiveOptions]="{ exact: true }" routerLinkActive="actif"><ua-icone nom="tableau" />Tableau de bord</a>
+          <a routerLink="/gestion/signalements" routerLinkActive="actif"><ua-icone nom="liste" />Signalements</a>
+          <a routerLink="/gestion/statistiques" routerLinkActive="actif"><ua-icone nom="graphique" />Statistiques</a>
+          <a routerLink="/gestion/rapports" routerLinkActive="actif"><ua-icone nom="document" />Rapports PDF</a>
+          @if (session.administrateur()) {
+            <a routerLink="/gestion/utilisateurs" routerLinkActive="actif"><ua-icone nom="utilisateurs" />Comptes</a>
+          }
+        </nav>
+
+        <div class="bas">
+          <a routerLink="/" class="retour"><ua-icone nom="fleche-gauche" [taille]="18" />Retour au site</a>
+          @if (session.utilisateur(); as u) {
+            <div class="moi">
+              <ua-avatar [photo]="u.photo" [initiales]="u.initiales" [taille]="36" />
+              <div class="identite">
+                <strong>{{ u.username }}</strong>
+                <span>{{ u.role }}</span>
+              </div>
+              <button type="button" class="sortir" (click)="deconnexion()" aria-label="Se déconnecter" title="Se déconnecter">
+                <ua-icone nom="deconnexion" [taille]="18" />
+              </button>
+            </div>
+          }
+        </div>
+      </aside>
+
+      @if (tiroir()) {
+        <div class="voile" (click)="tiroir.set(false)" animate.enter="entree-fondu" animate.leave="sortie-fondu"></div>
+      }
+
+      <div class="principal">
+        <header class="barre-mobile">
+          <button type="button" class="btn btn-fantome btn-icone" (click)="tiroir.set(true)" aria-controls="navigation-gestion"
+            [attr.aria-expanded]="tiroir()" aria-label="Ouvrir la navigation">
+            <ua-icone nom="menu" [taille]="24" />
+          </button>
+          <a routerLink="/gestion" class="marque-mobile"><ua-logo /></a>
+        </header>
+        <main id="contenu" tabindex="-1">
+          <router-outlet />
+        </main>
+      </div>
+    </div>
+  `,
+  styleUrl: './coque-gestion.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:keydown.escape)': 'tiroir.set(false)' },
+})
+export class CoqueGestion {
+  protected readonly session = inject(Session);
+  private readonly notifications = inject(Notifications);
+  protected readonly tiroir = signal(false);
+
+  constructor() {
+    const abonnement = inject(Router)
+      .events.pipe(filter((e) => e instanceof NavigationEnd))
+      .subscribe(() => this.tiroir.set(false));
+    inject(DestroyRef).onDestroy(() => abonnement.unsubscribe());
+  }
+
+  protected async deconnexion() {
+    await this.session.deconnexion();
+    this.notifications.info('Vous êtes déconnecté. À bientôt !');
+  }
+}

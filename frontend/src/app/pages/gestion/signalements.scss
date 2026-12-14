@@ -1,0 +1,190 @@
+// --- Onglets de statut ---
+
+.onglets-statut {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+  // Défilement horizontal sur mobile, sans barre parasite ; le trait du bas
+  // est une ombre interne pour que le soulignement actif ne déborde pas.
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  box-shadow: inset 0 -1px 0 var(--trait);
+
+  button {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.7rem 0.9rem 0.75rem;
+    border: 0;
+    background: none;
+    color: var(--texte-2);
+    font-weight: 700;
+    white-space: nowrap;
+
+    span {
+      padding: 0.05rem 0.5rem;
+      border-radius: var(--r-rond);
+      background: var(--surface-2);
+      font-size: var(--t-xs);
+    }
+
+    &::after {
+      content: '';
+      position: absolute;
+      left: 0.5rem;
+      right: 0.5rem;
+      bottom: 0;
+      height: 3px;
+      border-radius: 3px 3px 0 0;
+      background: var(--encre);
+      transform: scaleX(0);
+      transition: transform var(--d-moyen) var(--ease);
+    }
+
+    &:hover { color: var(--encre); }
+
+    &[aria-selected='true'] {
+      color: var(--encre);
+
+      &::after { transform: scaleX(1); }
+
+      span { background: var(--encre); color: #fff; }
+    }
+
+    &[data-statut='en_attente'][aria-selected='true'] span { background: var(--signal); color: var(--encre); }
+  }
+}
+
+// --- Tableau ---
+
+.tableau-cadre { overflow: hidden; }
+
+.barre-outils {
+  padding: 1rem;
+  border-bottom: 1px solid var(--trait);
+}
+
+.defilement {
+  overflow-x: auto;
+  transition: opacity var(--d-moyen) var(--ease);
+
+  &.estompe { opacity: 0.55; }
+}
+
+.tableau {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--t-sm);
+
+  th {
+    position: sticky;
+    top: 0;
+    padding: 0.65rem 0.75rem;
+    background: var(--surface-2);
+    color: var(--texte-2);
+    font-size: var(--t-xs);
+    font-weight: 700;
+    text-align: left;
+    white-space: nowrap;
+
+    ua-icone { display: inline-flex; vertical-align: middle; }
+  }
+
+  td {
+    padding: 0.75rem;
+    border-top: 1px solid var(--trait);
+    vertical-align: middle;
+  }
+
+  tbody tr {
+    transition: background-color var(--d-court) var(--ease);
+
+    &:hover { background: #fafbf8; }
+  }
+
+  .ligne-urgente td:first-child { box-shadow: inset 4px 0 0 var(--laterite); }
+}
+
+.col-num {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.col-titre { min-width: 18rem; }
+
+.titre-lien {
+  font-weight: 700;
+  font-size: var(--t-base);
+  color: var(--texte);
+  text-decoration: none;
+
+  &:hover { text-decoration: underline; }
+}
+
+.sous-ligne {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.25rem;
+  color: var(--texte-2);
+  font-size: var(--t-xs);
+}
+
+.date {
+  white-space: nowrap;
+
+  span { display: block; }
+}
+
+.col-actions {
+  width: 1%;
+  text-align: right;
+}
+
+.pied-tableau {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem 1rem;
+  border-top: 1px solid var(--trait);
+
+  ua-pagination { margin-left: auto; }
+}
+
+@media (max-width: 760px) {
+  .col-masquable { display: none; }
+
+  .col-titre { min-width: 12rem; }
+}
+
+// Petit écran : chaque ligne devient une carte (titre, puis statut + bouton Traiter)
+@media (max-width: 560px) {
+  .tableau {
+    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+    tbody tr {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 0.6rem 0.75rem;
+      padding: 0.9rem 1rem;
+      border-top: 1px solid var(--trait);
+    }
+
+    td { display: block; padding: 0; border: 0; }
+    .col-num, .col-masquable { display: none; }
+
+    .ligne-urgente { box-shadow: inset 4px 0 0 var(--laterite); }
+    .ligne-urgente td:first-child { box-shadow: none; }
+  }
+
+  .col-titre { grid-column: 1 / -1; min-width: 0; }
+  .col-statut { grid-column: 1; }
+  .col-actions { grid-column: 2; }
+}

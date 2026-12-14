@@ -10,10 +10,10 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
+import warnings
 from pathlib import Path
 
 import environ
-from django.contrib.messages import constants as messages
 from django.utils.csp import CSP
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -54,8 +54,7 @@ INSTALLED_APPS = [
     'interactions',
     'moderation',
     'rapports',
-    'tableau_de_bord',
-    'accueil',
+    'api',
 ]
 
 MIDDLEWARE = [
@@ -76,7 +75,7 @@ TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
         # Dossier templates global du projet (base.html et templates partagés)
-        'DIRS': [BASE_DIR / 'templates'],
+        'DIRS': [],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -150,14 +149,23 @@ STATIC_URL = 'static/'
 # statiques pour la production (servis par WhiteNoise)
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
-# Fichiers statiques communs au projet (bibliothèques front dans static/vendor/)
-STATICFILES_DIRS = [BASE_DIR / 'static']
+# ==========================================
+# APPLICATION ANGULAR (dossier frontend/)
+# ==========================================
+# `npm run build` dans frontend/ produit l'interface dans SPA_ROOT.
+# WhiteNoise sert ses fichiers (JS, CSS, polices) à la racine du site ;
+# toute autre adresse renvoie index.html (voir UrbanAlert/spa.py).
+SPA_ROOT = BASE_DIR / 'spa'
+WHITENOISE_ROOT = SPA_ROOT
+# Fichiers d'Angular nommés avec leur empreinte (main-AB12CD.js) :
+# le navigateur peut les garder en cache longtemps
+WHITENOISE_IMMUTABLE_FILE_TEST = r'-[A-Za-z0-9_-]{8}\.(js|css|woff2|png)$'
+MIDDLEWARE.insert(1, 'whitenoise.middleware.WhiteNoiseMiddleware')
+# Pas d'avertissement si l'interface n'est pas encore construite (tests,
+# premier lancement) : la page d'accueil explique alors quoi faire.
+warnings.filterwarnings('ignore', message='No directory at')
 
 if not DEBUG:
-    # En production, WhiteNoise sert les fichiers statiques (CSS, JS, polices)
-    # juste après SecurityMiddleware. En développement, runserver s'en charge.
-    MIDDLEWARE.insert(1, 'whitenoise.middleware.WhiteNoiseMiddleware')
-
     # Fichiers compressés + noms versionnés (cache navigateur longue durée)
     STORAGES = {
         'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
@@ -198,14 +206,6 @@ PRIVATE_MEDIA_ROOT = BASE_DIR / 'prive'
 
 
 # ==========================================
-# MESSAGES FLASH
-# ==========================================
-# Bootstrap n'a pas de classe « alert-error » : sans cette ligne,
-# les messages d'erreur s'affichaient sans couleur.
-MESSAGE_TAGS = {messages.ERROR: 'danger'}
-
-
-# ==========================================
 # EMAILS (confirmation de compte, mot de passe oublié)
 # ==========================================
 # En développement, les emails s'affichent dans le terminal du serveur.
@@ -222,20 +222,27 @@ EMAIL_USE_TLS = env.bool('EMAIL_USE_TLS', default=True)
 DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='UrbanAlert <no-reply@urbanalert.local>')
 
 
+# Politique de référent : vers un autre site (fonds de carte), le
+# navigateur n'envoie que l'origine (http://site/), jamais le chemin.
+# Les serveurs de tuiles exigent ce référent et bloquent la carte sans
+# lui (« Access blocked ») : la valeur Django par défaut, same-origin,
+# ne l'envoie pas.
+SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
+
 # ==========================================
 # CONTENT SECURITY POLICY (CSP)
 # ==========================================
-# Le navigateur n'exécute que les scripts du site portant le « nonce »
-# de la page : un script injecté par un attaquant est bloqué, même en
-# cas de faille XSS. Les bibliothèques (Bootstrap, Leaflet, Chart.js,
-# Font Awesome) sont hébergées localement dans static/vendor/.
+# Le navigateur n'exécute que les scripts servis par le site lui-même
+# (fichiers d'Angular, administration Django) : un script injecté par un
+# attaquant est bloqué, même en cas de faille XSS. Toutes les
+# bibliothèques (Leaflet, Chart.js, polices) sont incluses dans le build.
 SECURE_CSP = {
     'default-src': [CSP.SELF],
     'script-src': [CSP.SELF, CSP.NONCE],
-    # Styles en ligne nécessaires (attributs style="", icônes Leaflet)
+    # Styles des composants Angular et de Leaflet, injectés dans la page
     'style-src': [CSP.SELF, CSP.UNSAFE_INLINE],
-    # Tuiles de la carte OpenStreetMap + aperçu des photos (data:/blob:)
-    'img-src': [CSP.SELF, 'data:', 'blob:', 'https://*.tile.openstreetmap.org'],
+    # Fonds de carte OpenStreetMap + aperçu des photos (data:/blob:)
+    'img-src': [CSP.SELF, 'data:', 'blob:', 'https://tile.openstreetmap.org'],
     'font-src': [CSP.SELF],
     'connect-src': [CSP.SELF],
     'object-src': [CSP.NONE],
@@ -251,6 +258,14 @@ SECURE_CSP = {
 # Ces réglages supposent que le site est servi en HTTPS.
 # Ils sont ajustables dans le .env du serveur.
 CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[])
+
+# Erreur CSRF : réponse JSON lisible par l'application (et page Django
+# habituelle pour /admin/)
+CSRF_FAILURE_VIEW = 'api.outils.echec_csrf'
+
+if DEBUG:
+    # Serveur de développement Angular (npm start), qui transmet /api/ à Django
+    CSRF_TRUSTED_ORIGINS += ['http://localhost:4200', 'http://127.0.0.1:4200']
 
 if not DEBUG:
     SECURE_SSL_REDIRECT = env.bool('SECURE_SSL_REDIRECT', default=True)

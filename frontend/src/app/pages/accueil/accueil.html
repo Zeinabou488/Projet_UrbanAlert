@@ -1,0 +1,177 @@
+@let d = donnees();
+
+<section class="vitrine" aria-labelledby="titre-accueil">
+  <ua-carte class="vitrine-carte" [points]="points()" [interactive]="false" [animer]="true" [marges]="marges()"
+    libelle="Carte des signalements à Conakry" />
+  <div class="conteneur vitrine-contenu">
+    <div class="plaque vitrine-plaque" uaPointeur>
+      <p class="direct">
+        <span class="point-direct" aria-hidden="true"></span>
+        @if (d) {
+          <ua-compteur [valeur]="d.chiffres.total" [duree]="1100" />
+          @if (d.chiffres.total === 1) { problème signalé à Conakry } @else { problèmes signalés à Conakry }
+        } @else {
+          Signalements en direct de Conakry
+        }
+      </p>
+      <h1 id="titre-accueil" class="titre-revele">
+        <span class="lecteur-seul">{{ titre }}</span>
+        @for (mot of motsTitre; track $index) {<span class="mot" aria-hidden="true" [style.--i]="$index"><span>{{ mot }}</span></span>{{ ' ' }}}
+      </h1>
+      <p class="accroche">
+        Une photo, la position, et c'est envoyé. Les équipes de la ville prennent le relais et vous suivez chaque étape jusqu'à la résolution.
+      </p>
+      <div class="vitrine-actions">
+        <a routerLink="/signaler" class="btn btn-encre btn-lg" uaAimant><ua-icone nom="plus" [epaisseur]="2.6" />Signaler un problème</a>
+        <a routerLink="/carte" class="btn btn-contour btn-lg plaque-secondaire" uaAimant><ua-icone nom="carte" />Explorer la carte</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+@if (erreur()) {
+  <div class="conteneur bloc"><ua-erreur [message]="erreur()" (reessayer)="charger()" /></div>
+}
+
+<section class="conteneur chiffres" aria-label="Chiffres clés" uaApparition="groupe">
+  <div class="chiffre" style="--i: 0">
+    <strong>@if (d) { <ua-compteur [valeur]="d.chiffres.total" /> } @else { – }</strong>
+    <span>signalements publiés</span>
+  </div>
+  <div class="chiffre resolu" style="--i: 1">
+    <strong>@if (d) { <ua-compteur [valeur]="d.chiffres.taux_resolution" [decimales]="d.chiffres.taux_resolution % 1 ? 1 : 0" suffixe=" %" /> } @else { – }</strong>
+    <span>résolus ({{ d ? nombre(d.chiffres.resolus) : '–' }})</span>
+  </div>
+  <div class="chiffre en-cours" style="--i: 2">
+    <strong>@if (d) { <ua-compteur [valeur]="d.chiffres.en_cours" /> } @else { – }</strong>
+    <span>en cours de traitement</span>
+  </div>
+  <div class="chiffre urgence" style="--i: 3">
+    <strong>@if (d) { <ua-compteur [valeur]="d.chiffres.urgences" /> } @else { – }</strong>
+    <span>urgences ouvertes</span>
+  </div>
+  <div class="chiffre" style="--i: 4">
+    <strong>@if (d) { <ua-compteur [valeur]="d.chiffres.ce_mois" /> } @else { – }</strong>
+    <span>signalés ces 30 derniers jours</span>
+  </div>
+</section>
+
+<section class="conteneur bloc" aria-labelledby="titre-une">
+  <div class="bloc-tete" uaApparition>
+    <div>
+      <h2 id="titre-une">Ce qui mobilise les habitants</h2>
+      <p class="texte-2">Les signalements ouverts que le plus de personnes ont confirmés.</p>
+    </div>
+    <a routerLink="/signalements" [queryParams]="{ tri: 'votes' }" class="btn btn-contour">Tous les signalements</a>
+  </div>
+
+  @if (d) {
+    @if (d.a_la_une.length) {
+      <div class="grille-affiches" uaApparition="groupe">
+        @for (s of d.a_la_une; track s.id) {
+          <ua-fiche-signalement [signalement]="s" variante="affiche" [style.--i]="$index" />
+        }
+      </div>
+    } @else {
+      <div class="premier panneau">
+        <ua-icone nom="megaphone" [taille]="28" />
+        <div>
+          <h3>Aucun signalement ouvert pour l'instant</h3>
+          <p class="texte-2">Vous avez repéré un problème ? Soyez le premier à le signaler.</p>
+        </div>
+        <a routerLink="/signaler" class="btn btn-signal">Signaler un problème</a>
+      </div>
+    }
+  } @else if (!erreur()) {
+    <div class="grille-affiches">
+      @for (i of [1, 2, 3]; track i) {
+        <div class="squelette affiche-vide"></div>
+      }
+    </div>
+  }
+</section>
+
+<section class="conteneur bloc deux-colonnes">
+  <div class="panneau panneau-pad" aria-labelledby="titre-categories" uaApparition="gauche">
+    <h2 id="titre-categories" class="titre-panneau">Les problèmes signalés</h2>
+    <p class="texte-2 petit">Par catégorie, depuis le lancement.</p>
+    <ul class="categories" uaApparition="groupe">
+      @for (c of d?.par_categorie ?? []; track c.id) {
+        <li [style.--i]="$index">
+          <a [routerLink]="['/signalements']" [queryParams]="{ categorie: c.id }" [style.--c]="c.couleur">
+            <span class="pastille"><ua-icone [nom]="iconeCat(c.icone)" [taille]="17" /></span>
+            <span class="nom">{{ c.nom }}</span>
+            <span class="barre" aria-hidden="true"><span [style.width.%]="(c.nb / maxCategorie()) * 100"></span></span>
+            <span class="nb"><ua-compteur [valeur]="c.nb" [duree]="1000" /></span>
+          </a>
+        </li>
+      }
+    </ul>
+  </div>
+
+  <div class="parcours" aria-labelledby="titre-parcours">
+    <h2 id="titre-parcours" class="titre-panneau" uaApparition>Du signalement à la résolution</h2>
+    <ol uaApparition="groupe">
+      <li style="--i: 0">
+        <span class="etape-icone"><ua-icone nom="photo" /></span>
+        <div>
+          <h3>Vous signalez</h3>
+          <p>Décrivez le problème, placez-le sur la carte et ajoutez des photos. Vous pouvez rester anonyme.</p>
+        </div>
+      </li>
+      <li style="--i: 1">
+        <span class="etape-icone"><ua-icone nom="main" /></span>
+        <div>
+          <h3>Les voisins confirment</h3>
+          <p>Chaque « moi aussi » fait remonter le signalement dans les priorités.</p>
+        </div>
+      </li>
+      <li style="--i: 2">
+        <span class="etape-icone"><ua-icone nom="chantier" /></span>
+        <div>
+          <h3>La ville intervient</h3>
+          <p>Les modérateurs transmettent et mettent à jour le statut à chaque étape.</p>
+        </div>
+      </li>
+      <li style="--i: 3">
+        <span class="etape-icone fin"><ua-icone nom="cercle-coche" /></span>
+        <div>
+          <h3>Vous suivez jusqu'au bout</h3>
+          <p>L'historique reste public : chacun voit ce qui a été fait, et quand.</p>
+        </div>
+      </li>
+    </ol>
+  </div>
+</section>
+
+@if (d?.derniers_resolus?.length) {
+  <section class="conteneur bloc" aria-labelledby="titre-resolus">
+    <div class="bloc-tete" uaApparition>
+      <div>
+        <h2 id="titre-resolus">Récemment résolus</h2>
+        <p class="texte-2">Des signalements devenus des réparations.</p>
+      </div>
+      <a routerLink="/signalements" [queryParams]="{ statut: 'resolu' }" class="btn btn-contour">Voir les résolus</a>
+    </div>
+    <div class="grille-lignes" uaApparition="groupe">
+      @for (s of d!.derniers_resolus; track s.id) {
+        <ua-fiche-signalement [signalement]="s" [style.--i]="$index" />
+      }
+    </div>
+  </section>
+}
+
+<section class="conteneur bloc">
+  <div class="appel" uaApparition="zoom" uaPointeur>
+    <div>
+      <h2>Un problème près de chez vous ?</h2>
+      <p>Plus il est signalé tôt, plus il est traité vite.</p>
+    </div>
+    <div class="appel-actions">
+      <a routerLink="/signaler" class="btn btn-signal btn-lg" uaAimant><ua-icone nom="plus" [epaisseur]="2.6" />Signaler un problème</a>
+      @if (!session.connecte()) {
+        <a routerLink="/inscription" class="btn btn-lg appel-secondaire" uaAimant>Créer un compte</a>
+      }
+    </div>
+  </div>
+</section>

@@ -1,0 +1,219 @@
+// ==========================================
+// ACTIONS DE TRAITEMENT D'UN SIGNALEMENT
+// Changer de statut (note obligatoire pour une réouverture), rejeter
+// ou supprimer (motif obligatoire, inscrit au journal de modération).
+// Compact : menu déroulant (liste) ; sinon : boutons (fiche).
+// ==========================================
+
+import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { firstValueFrom } from 'rxjs';
+
+import { Api } from '../../core/api';
+import { ActionsPossibles, DetailGestion, ErreurApi, Statut } from '../../core/modeles';
+import { Notifications } from '../../core/notifications';
+import { Dialogue } from '../../partage/elements';
+import { Icone } from '../../partage/icone';
+
+type Demande = { type: 'statut'; statut: Statut } | { type: 'rejet' } | { type: 'suppression' };
+
+const ICONES_STATUT: Record<string, string> = {
+  en_attente: 'sablier', en_cours: 'chantier', resolu: 'cercle-coche', rejete: 'interdit',
+};
+
+@Component({
+  selector: 'ua-traitement',
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, FormsModule, Dialogue, Icone],
+  template: `
+    @let a = actions();
+    @if (compact()) {
+      <button type="button" class="btn btn-contour btn-sm" [cdkMenuTriggerFor]="menu" [attr.aria-label]="'Traiter le signalement ' + id()">
+        Traiter<ua-icone nom="chevron-bas" [taille]="15" />
+      </button>
+      <ng-template #menu>
+        <div class="menu" cdkMenu>
+          @for (s of a.statuts_proposes; track s.code) {
+            <button cdkMenuItem type="button" (cdkMenuItemTriggered)="ouvrir({ type: 'statut', statut: s })">
+              <ua-icone [nom]="icone(s.code)" [taille]="17" />{{ libelleAction(s) }}
+            </button>
+          }
+          @if (a.rejet_possible) {
+            <button cdkMenuItem type="button" (cdkMenuItemTriggered)="ouvrir({ type: 'rejet' })"><ua-icone nom="interdit" [taille]="17" />Rejeter</button>
+          }
+          <hr />
+          <button cdkMenuItem type="button" class="danger" (cdkMenuItemTriggered)="ouvrir({ type: 'suppression' })"><ua-icone nom="poubelle" [taille]="17" />Supprimer</button>
+        </div>
+      </ng-template>
+    } @else {
+      <div class="boutons">
+        @for (s of a.statuts_proposes; track s.code) {
+          <button type="button" class="btn btn-bloc" [class.btn-succes]="s.code === 'resolu'" [class.btn-encre]="s.code === 'en_cours'"
+            [class.btn-contour]="s.code !== 'resolu' && s.code !== 'en_cours'" (click)="ouvrir({ type: 'statut', statut: s })">
+            <ua-icone [nom]="icone(s.code)" [taille]="18" />{{ libelleAction(s) }}
+          </button>
+        }
+        @if (!a.statuts_proposes.length) {
+          <p class="aide">Aucun changement de statut possible depuis l'état actuel.</p>
+        }
+        <div class="secondaires">
+          @if (a.rejet_possible) {
+            <button type="button" class="btn btn-fantome btn-sm" (click)="ouvrir({ type: 'rejet' })"><ua-icone nom="interdit" [taille]="16" />Rejeter</button>
+          }
+          <button type="button" class="btn btn-fantome btn-sm danger" (click)="ouvrir({ type: 'suppression' })"><ua-icone nom="poubelle" [taille]="16" />Supprimer</button>
+        </div>
+      </div>
+    }
+
+    <ua-dialogue [titre]="titreDialogue()" [ouvert]="!!demande()" (ouvertChange)="!$event && fermer()">
+      @if (demande(); as d) {
+        <form class="formulaire-dialogue" (ngSubmit)="confirmer()" novalidate>
+          <p class="texte-2">
+            @switch (d.type) {
+              @case ('statut') {
+                Le signalement <strong>« {{ titre() }} »</strong> passera au statut <strong>{{ d.statut.libelle.toLowerCase() }}</strong>.
+                L'étape et votre note seront visibles publiquement dans son suivi.
+              }
+              @case ('rejet') {
+                <strong>« {{ titre() }} »</strong> sera marqué comme rejeté et retiré des listes publiques. Le motif est inscrit au journal de modération.
+              }
+              @case ('suppression') {
+                <strong>« {{ titre() }} »</strong> disparaîtra du site. L'action est inscrite au journal de modération avec son motif.
+              }
+            }
+          </p>
+          <div class="champ">
+            <label class="etiquette" for="note-{{ id() }}">
+              {{ d.type === 'statut' ? 'Note' : 'Motif' }}
+              @if (!texteObligatoire()) { <span class="facultatif">(facultatif)</span> } @else { * }
+            </label>
+            <textarea id="note-{{ id() }}" class="controle" rows="3" maxlength="1000" name="texte" [(ngModel)]="texte"
+              [placeholder]="placeholder()" [attr.aria-invalid]="!!erreur()"></textarea>
+            @if (erreur()) { <p class="erreur-champ" role="alert">{{ erreur() }}</p> }
+          </div>
+          <div class="actions-dialogue">
+            <button type="button" class="btn btn-fantome" (click)="fermer()">Annuler</button>
+            <button type="submit" class="btn" [class.btn-danger]="d.type !== 'statut'" [class.btn-encre]="d.type === 'statut'"
+              [disabled]="envoi() || (texteObligatoire() && !texte().trim())">
+              @if (envoi()) { <span class="rouage"></span> }
+              {{ libelleConfirmation() }}
+            </button>
+          </div>
+        </form>
+      }
+    </ua-dialogue>
+  `,
+  styles: `
+    :host { display: block; }
+    .boutons { display: flex; flex-direction: column; gap: 0.5rem; }
+    .secondaires { display: flex; justify-content: space-between; gap: 0.5rem; margin-top: 0.25rem; }
+    .danger { color: var(--laterite-texte); }
+    .menu { min-width: 220px; margin-top: 6px; padding: 0.35rem; border: 1px solid var(--trait); border-radius: var(--r-m);
+      background: var(--surface); box-shadow: var(--ombre-3); animation: entree-fondu var(--d-court) var(--ease); }
+    .menu hr { margin: 0.3rem 0; }
+    .menu [cdkMenuItem] { display: flex; align-items: center; gap: 0.6rem; width: 100%; padding: 0.58rem 0.7rem 0.5rem; border: 0;
+      border-radius: var(--r-s); background: none; font-weight: 600; text-align: left; color: var(--texte); }
+    .menu [cdkMenuItem]:hover, .menu [cdkMenuItem]:focus { outline: none; background: var(--surface-2); }
+    .menu .danger { color: var(--laterite-texte); }
+    .formulaire-dialogue { display: flex; flex-direction: column; gap: 1rem; }
+    .formulaire-dialogue strong { color: var(--texte); }
+    .actions-dialogue { display: flex; justify-content: flex-end; gap: 0.5rem; flex-wrap: wrap; }
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class Traitement {
+  readonly id = input.required<number>();
+  readonly titre = input.required<string>();
+  readonly actions = input.required<ActionsPossibles>();
+  readonly compact = input(false);
+
+  readonly modifie = output<DetailGestion>();
+  readonly supprime = output<void>();
+
+  private readonly api = inject(Api);
+  private readonly notifications = inject(Notifications);
+
+  protected readonly demande = signal<Demande | null>(null);
+  protected readonly texte = signal('');
+  protected readonly envoi = signal(false);
+  protected readonly erreur = signal('');
+
+  protected readonly texteObligatoire = computed(() => {
+    const d = this.demande();
+    return !!d && (d.type !== 'statut' || this.actions().note_obligatoire);
+  });
+
+  protected readonly titreDialogue = computed(() => {
+    const d = this.demande();
+    if (!d) return '';
+    if (d.type === 'rejet') return 'Rejeter ce signalement ?';
+    if (d.type === 'suppression') return 'Supprimer ce signalement ?';
+    return this.libelleAction(d.statut);
+  });
+
+  protected readonly libelleConfirmation = computed(() => {
+    const d = this.demande();
+    if (!d) return '';
+    return d.type === 'rejet' ? 'Rejeter' : d.type === 'suppression' ? 'Supprimer' : 'Confirmer';
+  });
+
+  protected readonly placeholder = computed(() => {
+    const d = this.demande();
+    if (!d) return '';
+    if (d.type !== 'statut') return 'Ex. : doublon du signalement N° 42, hors du périmètre de la ville…';
+    if (d.statut.code === 'resolu') return 'Ex. : la canalisation a été réparée par la SEG le 12 mars.';
+    if (this.actions().note_obligatoire) return 'Expliquez pourquoi ce signalement est rouvert.';
+    return 'Ex. : transmis au service de voirie de la commune.';
+  });
+
+  protected icone(code: string) {
+    return ICONES_STATUT[code] ?? 'aide';
+  }
+
+  protected libelleAction(s: Statut): string {
+    return { en_attente: 'Remettre en attente', en_cours: 'Passer en cours', resolu: 'Marquer comme résolu', rejete: 'Rejeter' }[s.code] ?? s.libelle;
+  }
+
+  /** Ouvre la confirmation (appelable par le parent). */
+  ouvrir(d: Demande) {
+    this.texte.set('');
+    this.erreur.set('');
+    this.demande.set(d);
+  }
+
+  protected fermer() {
+    if (!this.envoi()) this.demande.set(null);
+  }
+
+  protected async confirmer() {
+    const d = this.demande();
+    if (!d || this.envoi()) return;
+    if (this.texteObligatoire() && !this.texte().trim()) {
+      this.erreur.set(d.type === 'statut' ? 'Une note est obligatoire pour rouvrir un signalement.' : 'Indiquez le motif.');
+      return;
+    }
+    this.envoi.set(true);
+    this.erreur.set('');
+    try {
+      if (d.type === 'statut') {
+        const r = await firstValueFrom(this.api.changerStatut(this.id(), d.statut.code, this.texte().trim()));
+        this.notifications.succes(`Statut mis à jour : ${d.statut.libelle.toLowerCase()}.`);
+        this.modifie.emit(r);
+      } else {
+        const r = await firstValueFrom(this.api.moderer(this.id(), d.type, this.texte().trim()));
+        if ('supprime' in r) {
+          this.notifications.succes('Signalement supprimé.');
+          this.supprime.emit();
+        } else {
+          this.notifications.succes('Signalement rejeté.');
+          this.modifie.emit(r);
+        }
+      }
+      this.demande.set(null);
+    } catch (e) {
+      this.erreur.set((e as ErreurApi).erreur);
+    } finally {
+      this.envoi.set(false);
+    }
+  }
+}

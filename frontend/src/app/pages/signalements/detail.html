@@ -1,0 +1,226 @@
+@if (erreur(); as e) {
+  <div class="conteneur-etroit vide-page">
+    @if (e.statut === 404) {
+      <ua-etat-vide icone="repere" titre="Ce signalement n'existe pas ou plus" texte="Il a peut-être été retiré par la modération, ou le lien est incomplet.">
+        <a routerLink="/signalements" class="btn btn-encre">Voir tous les signalements</a>
+      </ua-etat-vide>
+    } @else {
+      <ua-erreur [message]="e.erreur" (reessayer)="charger()" />
+    }
+  </div>
+} @else if (s(); as s) {
+  <article class="conteneur detail" animate.enter="entree-fondu">
+    <nav class="fil" aria-label="Fil d'Ariane">
+      <a routerLink="/signalements"><ua-icone nom="fleche-gauche" [taille]="17" />Signalements</a>
+      <span aria-hidden="true">/</span>
+      <span>N° {{ s.id }}</span>
+    </nav>
+
+    <header class="tete">
+      <div class="etiquettes">
+        <ua-categorie [categorie]="s.categorie" />
+        <span class="sous-cat">{{ s.sous_categorie.nom }}</span>
+      </div>
+      <h1>{{ s.titre }}</h1>
+      <div class="meta">
+        <ua-statut [statut]="s.statut" />
+        @if (s.urgence) { <ua-urgence /> }
+        <ua-priorite [priorite]="s.priorite" />
+        <span class="meta-item"><ua-icone nom="repere" [taille]="16" />{{ s.quartier.nom }}, {{ s.commune.nom }}</span>
+        <span class="meta-item"><ua-icone nom="horloge" [taille]="16" /><time [attr.datetime]="s.date_creation" [title]="s.date_creation | dateLongue: true">Signalé {{ s.date_creation | relatif }}</time></span>
+      </div>
+    </header>
+
+    <div class="grille">
+      <div class="principal">
+        @if (s.photos.length) {
+          <section class="galerie" aria-label="Photos">
+            <button type="button" class="photo-principale" (click)="ouvrirPhoto(photoActive())" aria-label="Agrandir la photo" uaPointeur>
+              <img [src]="s.photos[photoActive()].url" [alt]="'Photo ' + (photoActive() + 1) + ' du signalement'" />
+              @if (s.photos.length > 1) { <span class="compteur-photos">{{ photoActive() + 1 }} / {{ s.photos.length }}</span> }
+            </button>
+            @if (s.photos.length > 1) {
+              <div class="vignettes">
+                @for (p of s.photos; track p.id; let i = $index) {
+                  <button type="button" [class.active]="i === photoActive()" (click)="photoActive.set(i)" [attr.aria-label]="'Photo ' + (i + 1)">
+                    <img [src]="p.url" alt="" loading="lazy" />
+                  </button>
+                }
+              </div>
+            }
+          </section>
+        }
+
+        <section class="bloc bloc-description">
+          <h2 class="titre-bloc">Description</h2>
+          <p class="description">{{ s.description }}</p>
+          @if (s.adresse) {
+            <p class="adresse"><ua-icone nom="route" [taille]="17" />{{ s.adresse }}</p>
+          }
+          <p class="auteur">
+            @if (s.auteur; as a) {
+              <ua-avatar [photo]="a.photo" [initiales]="a.initiales" [taille]="28" />Signalé par <strong>{{ a.username }}</strong>
+            } @else {
+              <span class="anonyme"><ua-icone nom="oeil-barre" [taille]="15" /></span>Signalement anonyme
+            }
+          </p>
+        </section>
+
+        <section class="bloc bloc-discussion" aria-labelledby="titre-commentaires">
+          <h2 id="titre-commentaires" class="titre-bloc">
+            Discussion <span class="texte-3">({{ s.commentaires.length }})</span>
+          </h2>
+
+          @if (s.commentaires.length) {
+            <ol class="commentaires">
+              @for (c of s.commentaires; track c.id) {
+                <li animate.enter="entree-glisse">
+                  <ua-avatar [photo]="c.auteur.photo" [initiales]="c.auteur.initiales" [taille]="36" />
+                  <div class="bulle-commentaire">
+                    <div class="tete-commentaire">
+                      <strong>{{ c.auteur.username }}</strong>
+                      <time [attr.datetime]="c.date" [title]="c.date | dateLongue: true">{{ c.date | relatif }}</time>
+                      @if (c.est_a_moi) {
+                        <button type="button" class="supprimer" (click)="aSupprimer.set(c.id)" aria-label="Supprimer mon commentaire" title="Supprimer">
+                          <ua-icone nom="poubelle" [taille]="15" />
+                        </button>
+                      }
+                    </div>
+                    <p>{{ c.contenu }}</p>
+                  </div>
+                </li>
+              }
+            </ol>
+          } @else {
+            <p class="texte-2 sans-commentaire">Personne n'a encore commenté. Une précision sur le lieu, l'ampleur, depuis quand ?</p>
+          }
+
+          @if (session.utilisateur(); as u) {
+            <form class="nouveau-commentaire" (submit)="$event.preventDefault(); commenter()">
+              <ua-avatar [photo]="u.photo" [initiales]="u.initiales" [taille]="36" />
+              <div class="champ">
+                <label for="commentaire" class="lecteur-seul">Votre commentaire</label>
+                <textarea id="commentaire" class="controle" rows="3" maxlength="1000" placeholder="Ajoutez une précision utile…"
+                  [(ngModel)]="commentaire" name="contenu" [attr.aria-invalid]="!!erreurCommentaire()"></textarea>
+                @if (erreurCommentaire()) { <p class="erreur-champ">{{ erreurCommentaire() }}</p> }
+                <div class="envoi">
+                  <span class="aide">{{ commentaire().length }} / 1000</span>
+                  <button type="submit" class="btn btn-encre btn-sm" [disabled]="!commentaire().trim() || envoiCommentaire()">
+                    @if (envoiCommentaire()) { <span class="rouage"></span> } @else { <ua-icone nom="envoyer" [taille]="16" /> }
+                    Publier
+                  </button>
+                </div>
+              </div>
+            </form>
+          } @else {
+            <p class="invitation">
+              <a routerLink="/connexion" [queryParams]="{ suite: suite() }">Connectez-vous</a> pour participer à la discussion.
+            </p>
+          }
+        </section>
+      </div>
+
+      <aside class="cote">
+        <section class="panneau carte-vote">
+          <div class="vote-chiffre">
+            <strong class="chiffres" [class.bond]="bond() % 2 === 1" [class.bond-bis]="bond() > 0 && bond() % 2 === 0">
+              {{ s.nb_votes }}
+              @if (s.a_vote) { @for (b of [bond()]; track b) { @if (b) { <span class="plus-un" aria-hidden="true">+1</span> } } }
+            </strong>
+            <span>{{ s.nb_votes > 1 ? 'personnes ont' : 'personne a' }} constaté ce problème</span>
+          </div>
+          @if (s.est_auteur) {
+            <p class="vote-note"><ua-icone nom="info" [taille]="16" />Vous êtes l'auteur de ce signalement.</p>
+          } @else if (s.est_clos) {
+            <p class="vote-note"><ua-icone nom="cercle-coche" [taille]="16" />Ce signalement est clos.</p>
+          } @else {
+            <button type="button" class="btn btn-lg btn-bloc vote" [class.btn-signal]="!s.a_vote" [class.btn-encre]="s.a_vote"
+              [attr.aria-pressed]="s.a_vote" (click)="voter()" [disabled]="vote()" uaAimant="4">
+              <ua-icone [nom]="s.a_vote ? 'coche' : 'main'" [epaisseur]="2.4" />
+              @if (s.a_vote) {
+                @for (b of [bond()]; track b) {
+                  @if (b) {
+                    <span class="gerbe" aria-hidden="true">@for (r of rayons; track r) { <i [style.--a.deg]="r"></i> }</span>
+                  }
+                }
+              }
+              {{ s.a_vote ? 'Vous l’avez confirmé' : 'Moi aussi, je l’ai vu' }}
+            </button>
+            @if (s.a_vote) { <p class="aide centre">Cliquez à nouveau pour retirer votre confirmation.</p> }
+          }
+          <div class="partage">
+            <button type="button" class="btn btn-fantome btn-sm" (click)="partager()"><ua-icone nom="envoyer" [taille]="16" />Partager</button>
+            @if (s.peut_gerer) {
+              <a [routerLink]="['/gestion/signalements', s.id]" class="btn btn-contour btn-sm"><ua-icone nom="tableau" [taille]="16" />Traiter</a>
+            }
+          </div>
+        </section>
+
+        <section class="panneau suivi" aria-labelledby="titre-suivi">
+          <h2 id="titre-suivi" class="titre-bloc">Suivi</h2>
+          @if (s.date_resolution && s.delai_resolution_jours !== null) {
+            <p class="delai">
+              <ua-icone nom="cercle-coche" [taille]="18" />
+              Résolu en {{ s.delai_resolution_jours === 0 ? 'moins d’un jour' : (s.delai_resolution_jours | pluriel: 'jour') }}
+            </p>
+          }
+          <ol class="chronologie" uaApparition="groupe">
+            @for (e of etapes(); track e.id; let premier = $first; let i = $index) {
+              <li [class.actuel]="premier" [attr.data-statut]="e.nouveau.code" [style.--i]="i">
+                <span class="jalon" aria-hidden="true"></span>
+                <div>
+                  <strong>{{ e.ancien ? e.nouveau.libelle : 'Signalement publié' }}</strong>
+                  <time [attr.datetime]="e.date">{{ e.date | dateLongue: true }}</time>
+                  @if (e.note && e.ancien) { <p>{{ e.note }}</p> }
+                </div>
+              </li>
+            }
+          </ol>
+        </section>
+
+        @if (s.position) {
+          <section class="panneau localisation" aria-label="Localisation">
+            <ua-carte class="mini-carte" [position]="s.position" [zoom]="16" libelle="Position du signalement" />
+            <a class="itineraire" [href]="'https://www.openstreetmap.org/?mlat=' + s.position.lat + '&mlon=' + s.position.lng + '#map=18/' + s.position.lat + '/' + s.position.lng"
+              target="_blank" rel="noopener noreferrer">
+              <ua-icone nom="carte" [taille]="16" />Ouvrir dans OpenStreetMap
+            </a>
+          </section>
+        }
+      </aside>
+    </div>
+  </article>
+
+  <ua-dialogue titre="Photos du signalement" [(ouvert)]="visionneuse">
+    @if (s.photos.length) {
+      <div class="visionneuse">
+        <img [src]="s.photos[photoActive()].url" [alt]="'Photo ' + (photoActive() + 1)" />
+        @if (s.photos.length > 1) {
+          <div class="nav-photos">
+            <button type="button" class="btn btn-contour btn-icone" (click)="photoSuivante(-1)" aria-label="Photo précédente"><ua-icone nom="chevron-gauche" /></button>
+            <span class="chiffres">{{ photoActive() + 1 }} / {{ s.photos.length }}</span>
+            <button type="button" class="btn btn-contour btn-icone" (click)="photoSuivante(1)" aria-label="Photo suivante"><ua-icone nom="chevron-droite" /></button>
+          </div>
+        }
+      </div>
+    }
+  </ua-dialogue>
+
+  <ua-dialogue titre="Supprimer ce commentaire ?" [ouvert]="aSupprimer() !== null" (ouvertChange)="!$event && aSupprimer.set(null)">
+    <p class="texte-2">Le commentaire disparaîtra de la discussion. Cette action est définitive.</p>
+    <div class="actions-dialogue">
+      <button type="button" class="btn btn-fantome" (click)="aSupprimer.set(null)">Annuler</button>
+      <button type="button" class="btn btn-danger" (click)="supprimerCommentaire()"><ua-icone nom="poubelle" [taille]="18" />Supprimer</button>
+    </div>
+  </ua-dialogue>
+} @else {
+  <div class="conteneur detail">
+    <div class="squelette" style="height: 18px; width: 180px; margin-bottom: 1.5rem"></div>
+    <div class="squelette" style="height: 44px; width: min(620px, 90%); margin-bottom: 1rem"></div>
+    <div class="squelette" style="height: 22px; width: min(420px, 70%); margin-bottom: 2rem"></div>
+    <div class="grille">
+      <div class="squelette" style="aspect-ratio: 16 / 10; border-radius: var(--r-l)"></div>
+      <div class="squelette" style="height: 220px; border-radius: var(--r-l)"></div>
+    </div>
+  </div>
+}

@@ -1,0 +1,129 @@
+// Styles partagés des formulaires de compte
+.pile {
+  --espace: 1.1rem;
+  margin-top: 1.5rem;
+}
+
+.ligne-etiquette {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+}
+
+.mot-de-passe {
+  position: relative;
+
+  .controle { padding-right: 3rem; }
+}
+
+.voir {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: var(--r-s);
+  background: none;
+  color: var(--texte-3);
+
+  &:hover { color: var(--encre); background: var(--surface-2); }
+}
+
+.alerte {
+  // Petite secousse à l'apparition d'une erreur
+  animation: secousse 460ms var(--ease) 40ms;
+
+  display: flex;
+  gap: 0.65rem;
+  align-items: flex-start;
+  padding: 0.85rem 1rem;
+  border-radius: var(--r-m);
+  background: var(--laterite-pale);
+  color: var(--laterite-texte);
+  font-weight: 600;
+  font-size: var(--t-sm);
+
+  ua-icone { flex-shrink: 0; margin-top: 1px; }
+
+  a {
+    display: inline-block;
+    margin-top: 0.35rem;
+    color: inherit;
+    font-weight: 800;
+  }
+
+  &.info {
+    animation: none;
+    background: var(--lagune-pale);
+    color: var(--lagune-texte);
+  }
+
+  &.succes {
+    background: var(--mangrove-pale);
+    color: var(--mangrove-texte);
+  }
+}
+
+.deux {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+// Indicateur de robustesse du mot de passe
+.force {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-top: 0.2rem;
+
+  i {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--surface-3);
+    transition: background-color var(--d-moyen) var(--ease);
+  }
+
+  &[data-niveau='1'] i:nth-child(-n + 1) { background: var(--laterite); }
+  &[data-niveau='2'] i:nth-child(-n + 2) { background: var(--ambre); }
+  &[data-niveau='3'] i:nth-child(-n + 3) { background: var(--lagune); }
+  &[data-niveau='4'] i { background: var(--mangrove); }
+}
+
+.photo-choix {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+
+  label { cursor: pointer; }
+}
+
+.actions-centre {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 1.5rem;
+}
+
+.texte-compte {
+  margin-top: 1rem;
+  color: var(--texte-2);
+
+  strong { color: var(--texte); overflow-wrap: anywhere; }
+}
+
+@media (max-width: 520px) {
+  .deux { grid-template-columns: minmax(0, 1fr); }
+}
+
+@keyframes secousse {
+  20% { translate: -7px 0; }
+  40% { translate: 6px 0; }
+  60% { translate: -4px 0; }
+  80% { translate: 2px 0; }
+}

@@ -1,0 +1,165 @@
+# ==========================================
+# TESTS : ESPACE DE GESTION (API)
+# Rôles, workflow des statuts, modération, rapports PDF, comptes.
+# ==========================================
+
+from django.conf import settings
+
+from moderation.models import ActionModeration
+from rapports.models import RapportPDF
+from signalements.models import Signalement
+from utilisateurs.models import Utilisateur
+from .base import MOT_DE_PASSE, ApiTestCase
+
+
+class RolesTests(ApiTestCase):
+
+    def test_visiteur_et_citoyen_refuses(self):
+        self.assertEqual(self.client.get('/api/gestion/tableau-de-bord/').status_code, 401)
+        self.client.force_login(self.citoyen())
+        reponse = self.client.get('/api/gestion/tableau-de-bord/')
+        self.assertEqual(reponse.status_code, 403)
+        self.assertEqual(reponse.json()['code'], 'interdit')
+
+    def test_moderateur_gere_les_signalements_mais_pas_les_comptes(self):
+        self.client.force_login(self.moderateur())
+        self.assertEqual(self.client.get('/api/gestion/tableau-de-bord/').status_code, 200)
+        self.assertEqual(self.client.get('/api/gestion/statistiques/').status_code, 200)
+        self.assertEqual(self.client.get('/api/gestion/utilisateurs/').status_code, 403)
+
+    def test_administrateur_gere_les_comptes(self):
+        self.client.force_login(self.administrateur())
+        self.assertEqual(self.client.get('/api/gestion/utilisateurs/').status_code, 200)
+
+    def test_superutilisateur_protege(self):
+        chef = Utilisateur.objects.create_superuser('chef', 'chef@exemple.test', MOT_DE_PASSE)
+        self.client.force_login(self.administrateur())
+        reponse = self.post_json(f'/api/gestion/utilisateurs/{chef.pk}/activation/', {'actif': False})
+        self.assertEqual(reponse.status_code, 403)
+        chef.refresh_from_db()
+        self.assertTrue(chef.is_active)
+
+    def test_impossible_de_se_desactiver_soi_meme(self):
+        admin = self.administrateur()
+        self.client.force_login(admin)
+        reponse = self.post_json(f'/api/gestion/utilisateurs/{admin.pk}/activation/', {'actif': False})
+        self.assertEqual(reponse.status_code, 400)
+
+    def test_desactivation_puis_reactivation(self):
+        cible = self.citoyen('cible')
+        self.client.force_login(self.administrateur())
+        url = f'/api/gestion/utilisateurs/{cible.pk}/activation/'
+        self.assertFalse(self.post_json(url, {'actif': False}).json()['est_actif'])
+        self.assertTrue(self.post_json(url, {'actif': True}).json()['est_actif'])
+
+
+class WorkflowStatutTests(ApiTestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.moderateur())
+
+    def changer(self, signalement, statut, note=''):
+        return self.post_json(
+            f'/api/gestion/signalements/{signalement.pk}/statut/', {'statut': statut, 'note': note}
+        )
+
+    def test_progression_normale(self):
+        signalement = self.creer_signalement()
+        self.assertEqual(self.changer(signalement, 'en_cours').status_code, 200)
+        reponse = self.changer(signalement, 'resolu')
+        self.assertEqual(reponse.json()['statut']['code'], 'resolu')
+        signalement.refresh_from_db()
+        self.assertIsNotNone(signalement.date_resolution)
+
+    def test_meme_statut_refuse(self):
+        signalement = self.creer_signalement(statut='en_cours')
+        self.assertEqual(self.changer(signalement, 'en_cours').status_code, 400)
+
+    def test_reouverture_exige_une_note(self):
+        signalement = self.creer_signalement(statut='resolu')
+        self.assertEqual(self.changer(signalement, 'en_cours').status_code, 400)
+        self.assertEqual(self.changer(signalement, 'en_cours', 'Le trou est revenu').status_code, 200)
+
+    def test_resolu_ne_revient_pas_en_attente(self):
+        signalement = self.creer_signalement(statut='resolu')
+        self.assertEqual(self.changer(signalement, 'en_attente', 'note').status_code, 400)
+
+    def test_rejet_impossible_par_changement_de_statut(self):
+        signalement = self.creer_signalement()
+        self.assertEqual(self.changer(signalement, 'rejete').status_code, 400)
+
+    def test_actions_proposees_suivent_le_workflow(self):
+        self.creer_signalement(statut='resolu')
+        actions = self.client.get('/api/gestion/signalements/').json()['resultats'][0]['actions']
+        self.assertEqual([s['code'] for s in actions['statuts_proposes']], ['en_cours'])
+        self.assertTrue(actions['note_obligatoire'])
+        self.assertFalse(actions['rejet_possible'])
+
+
+class ModerationTests(ApiTestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.moderateur())
+        self.signalement = self.creer_signalement()
+        self.url = f'/api/gestion/signalements/{self.signalement.pk}/moderation/'
+
+    def test_motif_obligatoire(self):
+        self.assertEqual(self.post_json(self.url, {'action': 'rejet', 'motif': ' '}).status_code, 400)
+
+    def test_action_inconnue_refusee(self):
+        self.assertEqual(self.post_json(self.url, {'action': 'bannir', 'motif': 'x'}).status_code, 400)
+
+    def test_rejet_journalise(self):
+        reponse = self.post_json(self.url, {'action': 'rejet', 'motif': 'Doublon du n°3'})
+        self.assertEqual(reponse.json()['statut']['code'], 'rejete')
+        self.assertEqual(reponse.json()['journal'][0]['motif'], 'Doublon du n°3')
+
+    def test_resolu_ne_peut_pas_etre_rejete(self):
+        resolu = self.creer_signalement(statut='resolu')
+        reponse = self.post_json(
+            f'/api/gestion/signalements/{resolu.pk}/moderation/', {'action': 'rejet', 'motif': 'x'}
+        )
+        self.assertEqual(reponse.status_code, 400)
+
+    def test_suppression_douce_et_journal_conserve(self):
+        self.assertEqual(
+            self.post_json(self.url, {'action': 'suppression', 'motif': 'Faux signalement'}).json(),
+            {'supprime': True},
+        )
+        self.assertFalse(Signalement.objects.filter(pk=self.signalement.pk).exists())
+        self.assertTrue(Signalement.tous.filter(pk=self.signalement.pk).exists())
+        action = ActionModeration.objects.get()
+        self.assertEqual(action.signalement_numero, self.signalement.pk)
+
+
+class RapportsTests(ApiTestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.creer_signalement()
+
+    def tearDown(self):
+        # Ne pas laisser de fichier de test dans prive/rapports/
+        for rapport in RapportPDF.objects.all():
+            rapport.fichier_pdf.delete(save=False)
+
+    def test_generation_stockee_hors_de_media(self):
+        self.client.force_login(self.moderateur())
+        reponse = self.post_json('/api/gestion/rapports/', {'type_rapport': 'hebdomadaire'})
+        self.assertEqual(reponse.status_code, 201)
+        rapport = RapportPDF.objects.get()
+        self.assertTrue(rapport.fichier_pdf.path.startswith(str(settings.PRIVATE_MEDIA_ROOT)))
+
+        telechargement = self.client.get(f'/api/gestion/rapports/{rapport.pk}/pdf/')
+        self.assertEqual(telechargement['Content-Type'], 'application/pdf')
+        self.assertTrue(b''.join(telechargement.streaming_content).startswith(b'%PDF'))
+
+    def test_telechargement_refuse_aux_citoyens(self):
+        self.client.force_login(self.moderateur())
+        rapport_id = self.post_json('/api/gestion/rapports/', {'type_rapport': 'mensuel'}).json()['id']
+        self.client.logout()
+        self.assertEqual(self.client.get(f'/api/gestion/rapports/{rapport_id}/pdf/').status_code, 401)
+        self.client.force_login(self.citoyen())
+        self.assertEqual(self.client.get(f'/api/gestion/rapports/{rapport_id}/pdf/').status_code, 403)

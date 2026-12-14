@@ -1,0 +1,255 @@
+// ==========================================
+// SURFACES : panneaux, badges, squelettes, carte Leaflet
+// ==========================================
+
+.panneau {
+  background: var(--surface);
+  border: 1px solid var(--trait);
+  border-radius: var(--r-l);
+}
+
+.panneau-pad { padding: clamp(1rem, 0.6rem + 1.5vw, 1.6rem); }
+
+.panneau-titre {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--trait);
+
+  h2, h3 { font-size: var(--t-md); }
+}
+
+// Plaque jaune (élément signature, utilisé avec parcimonie)
+.plaque {
+  background: var(--signal);
+  color: var(--encre);
+  border: 2px solid var(--encre);
+  border-radius: var(--r-l);
+  box-shadow: 6px 6px 0 var(--encre);
+}
+
+// --- Badges d'état ---
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.6rem 0.16rem;
+  border-radius: var(--r-rond);
+  font-size: var(--t-xs);
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+  background: var(--gris-pale);
+  color: var(--gris-texte);
+
+  &::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+  }
+
+  &.sans-point::before { display: none; }
+}
+
+.statut-en_attente { background: var(--ambre-pale); color: var(--ambre-texte); }
+.statut-en_cours { background: var(--lagune-pale); color: var(--lagune-texte); }
+.statut-resolu { background: var(--mangrove-pale); color: var(--mangrove-texte); }
+.statut-rejete { background: var(--gris-pale); color: var(--gris-texte); }
+
+.badge-urgence {
+  background: var(--laterite);
+  color: #fff;
+
+  &::before {
+    background: #fff;
+    animation: pouls-point 1.6s var(--ease) infinite;
+  }
+}
+
+@keyframes pouls-point {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+// --- Squelettes de chargement ---
+
+.squelette {
+  border-radius: var(--r-s);
+  background: linear-gradient(100deg, var(--surface-2) 30%, var(--surface-3) 50%, var(--surface-2) 70%);
+  background-size: 300% 100%;
+  animation: miroitement 1.4s linear infinite;
+}
+
+@keyframes miroitement {
+  from { background-position: 100% 0; }
+  to { background-position: -50% 0; }
+}
+
+// --- Leaflet ---
+
+.leaflet-container {
+  font-family: var(--police);
+  background: #dfe6e9;
+  outline-offset: -3px;
+}
+
+// Fond OSM un peu adouci : les repères colorés restent la priorité visuelle
+.leaflet-tile-pane { filter: saturate(0.7) contrast(0.96) brightness(1.02); }
+
+.leaflet-control-zoom.leaflet-bar {
+  border: 1px solid var(--trait-fort);
+  border-radius: var(--r-s);
+  overflow: hidden;
+  box-shadow: var(--ombre-2);
+
+  a {
+    width: 38px;
+    height: 38px;
+    line-height: 38px;
+    color: var(--encre);
+    font-size: 20px;
+
+    &:hover { background: var(--surface-2); }
+  }
+}
+
+.leaflet-control-attribution {
+  font-size: 11px;
+  background: rgb(255 255 255 / 0.85) !important;
+  border-radius: var(--r-xs) 0 0 0;
+
+  a { color: var(--texte-2); }
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: var(--r-m);
+  box-shadow: var(--ombre-3);
+  padding: 0;
+}
+
+.leaflet-popup-content {
+  margin: 0;
+  width: 260px !important;
+  font-size: var(--t-sm);
+  line-height: 1.45;
+}
+
+.leaflet-popup-tip { box-shadow: none; }
+
+.leaflet-container a.leaflet-popup-close-button {
+  top: 6px;
+  right: 6px;
+  width: 28px;
+  height: 28px;
+  font-size: 20px;
+  color: var(--texte-2);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.9);
+}
+
+// Repère d'un signalement : pastille couleur de catégorie
+.repere {
+  background: none;
+  border: 0;
+}
+
+.repere-pastille {
+  --couleur: var(--encre);
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: var(--couleur);
+  border: 2.5px solid #fff;
+  box-shadow: 0 6px 14px -4px rgb(15 42 61 / 0.55);
+  transition: transform var(--d-moyen) var(--ease-ressort);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 30%;
+    border-radius: 50%;
+    background: #fff;
+  }
+
+  &.resolu { opacity: 0.55; filter: saturate(0.6); }
+
+  &.urgent::before {
+    content: '';
+    position: absolute;
+    inset: -9px;
+    border-radius: 50%;
+    border: 2px solid var(--laterite);
+    animation: onde 1.8s var(--ease) infinite;
+  }
+
+  &.actif {
+    transform: rotate(-45deg) scale(1.3);
+    box-shadow: 0 0 0 4px var(--signal), 0 10px 22px -6px rgb(15 42 61 / 0.6);
+  }
+}
+
+.repere-chute .repere-pastille {
+  animation: chute 560ms var(--ease-ressort) both;
+  animation-delay: var(--delai, 0ms);
+}
+
+@keyframes chute {
+  from { opacity: 0; transform: rotate(-45deg) translate(-26px, -26px) scale(0.6); }
+}
+
+@keyframes onde {
+  0% { transform: scale(0.6); opacity: 0.9; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+
+// Repère de position choisie dans le formulaire
+.repere-choix .repere-pastille {
+  --couleur: var(--signal);
+  border-color: var(--encre);
+
+  &::after { background: var(--encre); }
+}
+
+// Bulle d'un repère sur la carte
+.bulle {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.95rem 1rem 0.85rem;
+}
+
+.bulle-tete { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+
+.bulle-titre {
+  font-size: var(--t-base);
+  line-height: 1.25;
+  color: var(--encre);
+  padding-right: 1.4rem;
+}
+
+.bulle-lieu { color: var(--texte-2); }
+
+.bulle-pied {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--trait);
+}
+
+.bulle-votes { color: var(--texte-3); font-size: var(--t-xs); }
+
+.leaflet-container a.bulle-lien {
+  font-weight: 700;
+  color: var(--lagune-texte);
+}

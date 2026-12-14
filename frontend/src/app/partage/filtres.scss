@@ -1,0 +1,96 @@
+.filtres {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.ligne-recherche {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.recherche {
+  flex: 1;
+  display: block;
+}
+
+.basculer {
+  display: none;
+
+  .compteur {
+    display: grid;
+    place-items: center;
+    min-width: 22px;
+    height: 22px;
+    padding-inline: 6px;
+    border-radius: 11px;
+    background: var(--encre);
+    color: #fff;
+    font-size: var(--t-xs);
+  }
+}
+
+.detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.champ-filtre {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+
+  select { width: auto; max-width: 15rem; }
+
+  select.actif {
+    border-color: var(--encre);
+    background-color: var(--signal-pale);
+    font-weight: 700;
+  }
+}
+
+.mini {
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--texte-2);
+}
+
+// « Du … au … » reste d'un bloc quand la barre passe à la ligne
+.periode { display: inline-flex; align-items: center; gap: 0.4rem; }
+.date input { width: 9.5rem; }
+
+.tri { margin-left: auto; }
+
+.urgence[aria-pressed='true'] {
+  background: var(--laterite);
+  border-color: var(--laterite);
+}
+
+.effacer { color: var(--texte-2); }
+
+@media (max-width: 760px) {
+  .basculer { display: inline-flex; }
+
+  .detail {
+    display: none;
+    padding: 0.75rem;
+    border: 1px solid var(--trait);
+    border-radius: var(--r-m);
+    background: var(--surface);
+
+    &.ouvert {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      animation: entree-glisse var(--d-moyen) var(--ease);
+    }
+  }
+
+  .champ-filtre select,
+  .champ-filtre input { width: 100%; max-width: none; }
+
+  .champ-filtre { width: 100%; }
+
+  .tri { margin-left: 0; }
+}
