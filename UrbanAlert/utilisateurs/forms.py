@@ -1,34 +1,19 @@
 # ==========================================
-# IMPORTATION FORMS DJANGO
+# FORMULAIRES : MODULE UTILISATEURS
+# Validation côté serveur des comptes (l'affichage est géré par Angular).
 # ==========================================
 
 from django import forms
-
-
-# ==========================================
-# IMPORTATION FORMULAIRE DJANGO
-# ==========================================
-
 from django.contrib.auth.forms import UserCreationForm
 
-
-# ==========================================
-# IMPORTATION MODELE UTILISATEUR
-# ==========================================
-
+from signalements.models import CategorieProbleme
 from UrbanAlert.images import valider_et_optimiser_image
-from .models import Utilisateur, valider_telephone
+from .models import ROLE_AGENT, Role, Utilisateur, valider_telephone
 
 
-# Photo de profil : 2 Mo maximum, réduite à 400 px
 TAILLE_MAX_PHOTO_PROFIL_MO = 2
 DIMENSION_PHOTO_PROFIL = 400
 
-
-
-# ==========================================
-# VALIDATIONS COMMUNES AUX FORMULAIRES DE COMPTE
-# ==========================================
 
 class ValidationCompteMixin:
     """
@@ -61,307 +46,110 @@ class ValidationCompteMixin:
         )
 
 
-
-# ==========================================
-# FORMULAIRE INSCRIPTION
-# ==========================================
-
 class InscriptionForm(ValidationCompteMixin, UserCreationForm):
-
-    """
-    Formulaire inscription utilisateur
-    """
-
-    # ======================================
-    # EMAIL OBLIGATOIRE
-    # ======================================
-
-    email = forms.EmailField(
-
-        required=True,
-
-        label='Email'
-    )
-
-    # ======================================
-    # TELEPHONE OBLIGATOIRE
-    # ======================================
-
-    telephone = forms.CharField(
-
-        required=True,
-
-        label='Téléphone'
-    )
-
-    # ======================================
-    # PHOTO NON OBLIGATOIRE
-    # ======================================
-
-    photo_profil = forms.ImageField(
-
-        required=False,
-
-        label='Photo de profil'
-    )
-
-    # ======================================
-    # CONFIGURATION FORMULAIRE
-    # ======================================
+    email = forms.EmailField(required=True)
+    telephone = forms.CharField(required=True)
+    photo_profil = forms.ImageField(required=False)
 
     class Meta:
-
-        # Modèle utilisé
         model = Utilisateur
+        fields = ['username', 'email', 'telephone', 'photo_profil', 'password1', 'password2']
 
-        # Champs affichés
-        fields = [
-
-            'username',
-            'email',
-            'telephone',
-            'photo_profil',
-            'password1',
-            'password2',
-        ]
-
-    # ======================================
-    # PERSONNALISATION FORMULAIRE
-    # ======================================
-
-    def __init__(self, *args, **kwargs):
-
-        """
-        Personnalisation formulaire
-        """
-
-        super().__init__(*args, **kwargs)
-
-        # ==================================
-        # SUPPRESSION AIDES DJANGO
-        # ==================================
-
-        for field in self.fields.values():
-
-            field.help_text = ''
-
-        # ==================================
-        # LABELS PROPRES
-        # ==================================
-
-        self.fields['username'].label = 'Nom utilisateur'
-
-        self.fields['password1'].label = 'Mot de passe'
-
-        self.fields['password2'].label = 'Confirmation mot de passe'
-
-        # ==================================
-        # PLACEHOLDERS
-        # ==================================
-
-        self.fields['username'].widget.attrs.update({
-
-            'placeholder': 'Nom utilisateur',
-
-            'class': 'form-input'
-        })
-
-        self.fields['email'].widget.attrs.update({
-
-            'placeholder': 'Email',
-
-            'class': 'form-input'
-        })
-
-        self.fields['telephone'].widget.attrs.update({
-
-            'placeholder': 'Téléphone',
-
-            'class': 'form-input'
-        })
-
-        self.fields['password1'].widget.attrs.update({
-
-            'placeholder': 'Mot de passe',
-
-            'class': 'form-input'
-        })
-
-        self.fields['password2'].widget.attrs.update({
-
-            'placeholder': 'Confirmer mot de passe',
-
-            'class': 'form-input'
-        })
-
-        # ==================================
-        # INPUT FILE
-        # ==================================
-
-        self.fields['photo_profil'].widget.attrs.update({
-
-            'class': 'file-input'
-        })
-
-
-
-# ==========================================
-# FORMULAIRE CONNEXION
-# ==========================================
 
 class ConnexionForm(forms.Form):
+    username = forms.CharField(max_length=150)
+    password = forms.CharField()
 
-    """
-    Formulaire connexion utilisateur
-    """
-
-    # ======================================
-    # USERNAME
-    # ======================================
-
-    username = forms.CharField(
-
-        required=True,
-
-        label='Nom utilisateur',
-
-        max_length=150,
-
-        widget=forms.TextInput(
-
-            attrs={
-
-                'placeholder': 'Nom utilisateur',
-
-                'class': 'form-input'
-            }
-        )
-    )
-
-    # ======================================
-    # PASSWORD
-    # ======================================
-
-    password = forms.CharField(
-
-        required=True,
-
-        label='Mot de passe',
-
-        widget=forms.PasswordInput(
-
-            attrs={
-
-                'placeholder': 'Mot de passe',
-
-                'class': 'form-input'
-            }
-        )
-    )
-
-# ==========================================
-# FORMULAIRE PROFIL (auto-modification)
-# ==========================================
 
 class ProfilForm(ValidationCompteMixin, forms.ModelForm):
-    """Formulaire de modification du profil par le citoyen lui-même."""
+    """
+    Modification du profil par l'utilisateur lui-même.
+    Une nouvelle adresse email n'est PAS enregistrée tout de suite : elle
+    est mise de côté (nouvel_email) jusqu'au clic sur le lien envoyé à
+    cette adresse. `email_a_confirmer` indique s'il faut envoyer ce lien.
+    """
+
+    # Coché pour retirer la photo actuelle
+    retirer_photo = forms.BooleanField(required=False)
 
     class Meta:
         model = Utilisateur
-        fields = ['username', 'email', 'telephone', 'photo_profil']
+        fields = ['username', 'email', 'telephone', 'photo_profil', 'recevoir_emails']
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        for field in self.fields.values():
-            field.help_text = ''
-            if hasattr(field.widget, 'attrs'):
-                field.widget.attrs['class'] = 'form-control'
+        self.email_actuel = self.instance.email
+        self.email_a_confirmer = None
+        # Préférence absente de l'envoi : elle reste inchangée
+        if 'recevoir_emails' not in self.data:
+            del self.fields['recevoir_emails']
+
+    def save(self, commit=True):
+        utilisateur = super().save(commit=False)
+        if self.cleaned_data.get('retirer_photo') and not self.files.get('photo_profil'):
+            utilisateur.photo_profil = None
+        demande = self.cleaned_data.get('email', '')
+        if demande and demande.lower() != (self.email_actuel or '').lower():
+            utilisateur.nouvel_email = demande
+            utilisateur.email = self.email_actuel
+            self.email_a_confirmer = demande
+        if commit:
+            utilisateur.save()
+        return utilisateur
 
 
-# ==========================================
-# FORMULAIRE ADMIN MODIFICATION UTILISATEUR
-# ==========================================
+class ServiceAgentMixin:
+    """Un agent de service doit être rattaché à une catégorie ; les autres non."""
 
-class ModifierUtilisateurForm(ValidationCompteMixin, forms.ModelForm):
+    def clean(self):
+        donnees = super().clean()
+        role = donnees.get('role')
+        if role is not None and role.nom == ROLE_AGENT:
+            if not donnees.get('service'):
+                self.add_error('service', "Choisissez le service de cet agent.")
+        else:
+            donnees['service'] = None
+        return donnees
 
+
+class CreationCompteForm(ServiceAgentMixin, ValidationCompteMixin, UserCreationForm):
     """
-    Formulaire modification utilisateur
+    Création d'un compte par l'administrateur général (agents de service,
+    administrateurs, citoyens). L'adresse est considérée comme confirmée.
     """
+
+    email = forms.EmailField(required=True)
+    telephone = forms.CharField(required=False)
+    role = forms.ModelChoiceField(queryset=Role.objects.all())
+    service = forms.ModelChoiceField(queryset=CategorieProbleme.objects.all(), required=False)
 
     class Meta:
-
-        # ----------------------------------
-        # MODELE UTILISATEUR
-        # ----------------------------------
-
         model = Utilisateur
+        fields = ['username', 'email', 'telephone', 'role', 'service', 'password1', 'password2']
 
-        # ----------------------------------
-        # CHAMPS MODIFIABLES
-        # ----------------------------------
-
-        fields = [
-
-            'username',
-
-            'email',
-
-            'telephone',
-
-            'photo_profil',
-
-            'role',
-        ]
+    def save(self, commit=True):
+        utilisateur = super().save(commit=False)
+        utilisateur.service = self.cleaned_data.get('service')
+        utilisateur.email_verifie = True
+        if commit:
+            utilisateur.save()
+        return utilisateur
 
 
-    # ======================================
-    # PERSONNALISATION FORMULAIRE
-    # ======================================
+class ModifierUtilisateurForm(ServiceAgentMixin, ValidationCompteMixin, forms.ModelForm):
+    """Modification d'un compte par l'administrateur général."""
 
-    def __init__(self, *args, **kwargs):
+    class Meta:
+        model = Utilisateur
+        fields = ['username', 'email', 'telephone', 'photo_profil', 'role', 'service']
 
-        super().__init__(*args, **kwargs)
+    def save(self, commit=True):
+        utilisateur = super().save(commit=False)
+        utilisateur.service = self.cleaned_data.get('service')
+        if commit:
+            utilisateur.save()
+        return utilisateur
 
-        # ----------------------------------
-        # PLACEHOLDERS
-        # ----------------------------------
-
-        self.fields['username'].widget.attrs.update({
-
-            'placeholder': 'Nom utilisateur'
-        })
-
-        self.fields['email'].widget.attrs.update({
-
-            'placeholder': 'Adresse email'
-        })
-
-        self.fields['telephone'].widget.attrs.update({
-
-            'placeholder': 'Téléphone'
-        })
-
-        # ----------------------------------
-        # SUPPRESSION HELP TEXT
-        # ----------------------------------
-
-        for field in self.fields.values():
-
-            field.help_text = ''
-
-
-
-# ==========================================
-# FORMULAIRE RENVOI DU LIEN D'ACTIVATION
-# ==========================================
 
 class RenvoiActivationForm(forms.Form):
-
-    """
-    Permet de redemander l'email de confirmation de compte.
-    """
-
-    email = forms.EmailField(
-        label='Adresse email utilisée à l\'inscription',
-        widget=forms.EmailInput(attrs={'class': 'form-input', 'placeholder': 'Email'})
-    )
+    email = forms.EmailField()

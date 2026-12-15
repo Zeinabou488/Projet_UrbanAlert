@@ -1,0 +1,323 @@
+// ==========================================
+// SIGNALER UN PROBLÈME : assistant en 4 étapes
+// Quoi → Où → Détails → Vérification. Le brouillon (sans les photos)
+// est gardé dans l'onglet : un rechargement ne fait rien perdre.
+// ==========================================
+
+import { HttpEventType } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+
+import { Api, SignalementEnvoye } from '../../core/api';
+import { ErreurApi, Position, SignalementProche } from '../../core/modeles';
+import { Notifications } from '../../core/notifications';
+import { ReferentielStore } from '../../core/referentiel';
+import { Session } from '../../core/session';
+import { Carte } from '../../partage/carte';
+import { DepotPhotos } from '../../partage/depot-photos';
+import { Pointeur } from '../../partage/animations';
+import { BadgeStatut } from '../../partage/badges';
+import { Icone, iconeCategorie } from '../../partage/icone';
+import { DateLonguePipe, NomServicePipe } from '../../partage/outils';
+
+const CLE_BROUILLON = 'urbanalert-brouillon';
+
+interface Brouillon {
+  categorie: number | null;
+  sousCategorie: number | null;
+  titre: string;
+  description: string;
+  commune: number | null;
+  quartier: number | null;
+  adresse: string;
+  position: Position | null;
+  anonyme: boolean;
+}
+
+// La gravité et l'urgence ne sont plus choisies par le citoyen :
+// le service les fixe après examen.
+const VIDE: Brouillon = {
+  categorie: null, sousCategorie: null, titre: '', description: '', commune: null, quartier: null,
+  adresse: '', position: null, anonyme: false,
+};
+
+const DESCRIPTION_MIN = 15;
+
+/** Champ du serveur → étape où il se corrige. */
+const ETAPE_DU_CHAMP: Record<string, number> = {
+  sous_categorie: 0, titre: 0, description: 0, quartier: 1, latitude: 1, longitude: 1, adresse_manuelle: 1, __all__: 1,
+  photos: 2, est_anonyme: 2,
+};
+
+@Component({
+  selector: 'ua-page-signaler',
+  imports: [NomServicePipe, RouterLink, FormsModule, Carte, DepotPhotos, Icone, Pointeur, BadgeStatut, DateLonguePipe],
+  templateUrl: './signaler.html',
+  styleUrl: './signaler.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class PageSignaler {
+  private readonly api = inject(Api);
+  private readonly notifications = inject(Notifications);
+  protected readonly referentiel = inject(ReferentielStore);
+  protected readonly session = inject(Session);
+  private readonly haut = viewChild<ElementRef<HTMLElement>>('haut');
+
+  protected readonly etapes = ['Le problème', 'Le lieu', 'Les détails', 'Vérification'];
+  protected readonly etape = signal(0);
+  /** 1 quand on avance, -1 quand on revient : sens du glissement de l'étape. */
+  protected readonly sens = signal(1);
+
+  /** Confettis de l'écran de réussite (positions tirées une fois pour toutes). */
+  protected readonly confettis = Array.from({ length: 42 }, (_, i) => ({
+    x: Math.round((Math.random() - 0.5) * 640),
+    y: Math.round(50 + Math.random() * 110),
+    chute: Math.round(240 + Math.random() * 240),
+    r: Math.round((Math.random() - 0.5) * 1080),
+    d: Math.round(Math.random() * 180),
+    c: ['#ffc21a', '#12805c', '#d2401e', '#2563c9', '#0f2a3d'][i % 5],
+    rond: i % 3 === 0,
+  }));
+  protected readonly f = signal<Brouillon>(this.lireBrouillon());
+  protected readonly photos = signal<File[]>([]);
+  protected readonly siteWeb = signal('');
+
+  protected readonly erreurs = signal<Record<string, string>>({});
+  protected readonly erreurGenerale = signal('');
+  protected readonly envoi = signal(false);
+  protected readonly progression = signal(0);
+  protected readonly cree = signal<SignalementEnvoye | null>(null);
+  /** Signalements ouverts à moins de 100 m, même catégorie : doublons possibles. */
+  protected readonly proches = signal<SignalementProche[]>([]);
+  private requeteProches = 0;
+  protected readonly descriptionMin = DESCRIPTION_MIN;
+  protected readonly descriptionMax = computed(() => this.referentiel.donnees()?.description_max ?? 3000);
+  protected readonly localisation = signal<'inactif' | 'recherche' | 'refus'>('inactif');
+
+  protected readonly iconeCat = iconeCategorie;
+
+  protected readonly categorie = computed(() => this.referentiel.categorie(this.f().categorie));
+  protected readonly sousCategories = computed(() => this.categorie()?.sous_categories ?? []);
+  protected readonly quartiers = computed(() => this.referentiel.quartiers(this.f().commune));
+  protected readonly sousCategorie = computed(() => this.sousCategories().find((s) => s.id === this.f().sousCategorie) ?? null);
+  protected readonly nomSousCategorie = computed(() => this.sousCategorie()?.nom ?? '');
+  protected readonly nomCommune = computed(() => this.referentiel.communes().find((c) => c.id === this.f().commune)?.nom ?? '');
+  protected readonly nomQuartier = computed(() => this.quartiers().find((q) => q.id === this.f().quartier)?.nom ?? '');
+  constructor() {
+    // Dès que le repère est posé : déjà signalé tout près ?
+    effect(() => {
+      const { position, categorie } = this.f();
+      untracked(() => this.chercherProches(position, categorie));
+    });
+    effect(() => {
+      try {
+        sessionStorage.setItem(CLE_BROUILLON, JSON.stringify(this.f()));
+      } catch {
+        /* stockage indisponible (navigation privée) */
+      }
+    });
+  }
+
+  // --- Brouillon ---
+
+  private lireBrouillon(): Brouillon {
+    try {
+      const brut = sessionStorage.getItem(CLE_BROUILLON);
+      return brut ? { ...VIDE, ...JSON.parse(brut) } : { ...VIDE };
+    } catch {
+      return { ...VIDE };
+    }
+  }
+
+  protected maj<K extends keyof Brouillon>(cle: K, valeur: Brouillon[K]) {
+    this.f.update((f) => ({ ...f, [cle]: valeur }));
+    if (this.erreurs()[cle as string]) this.erreurs.update((e) => ({ ...e, [cle]: '' }));
+  }
+
+  protected choisirCategorie(id: number) {
+    if (this.f().categorie === id) return;
+    this.f.update((f) => ({ ...f, categorie: id, sousCategorie: null }));
+    this.erreurs.update((e) => ({ ...e, categorie: '' }));
+  }
+
+  protected choisirCommune(id: string) {
+    this.f.update((f) => ({ ...f, commune: id ? Number(id) : null, quartier: null }));
+  }
+
+  // --- Localisation ---
+
+  protected placer(position: Position) {
+    this.maj('position', position);
+    this.erreurs.update((e) => ({ ...e, position: '' }));
+  }
+
+  protected horsZone() {
+    this.erreurs.update((e) => ({ ...e, position: 'Ce point est en dehors de Conakry. Placez le repère sur le lieu du problème.' }));
+  }
+
+  protected maPosition() {
+    if (!navigator.geolocation) {
+      this.localisation.set('refus');
+      return;
+    }
+    this.localisation.set('recherche');
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        this.localisation.set('inactif');
+        const zone = this.referentiel.donnees()?.zone;
+        const { latitude: lat, longitude: lng } = p.coords;
+        if (zone && (lat < zone.sud_ouest[0] || lat > zone.nord_est[0] || lng < zone.sud_ouest[1] || lng > zone.nord_est[1])) {
+          this.erreurs.update((e) => ({
+            ...e,
+            position: 'Votre position actuelle est en dehors de Conakry. Placez le repère à la main sur la carte.',
+          }));
+          return;
+        }
+        this.placer({ lat: +lat.toFixed(6), lng: +lng.toFixed(6) });
+      },
+      () => this.localisation.set('refus'),
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 },
+    );
+  }
+
+  // --- Doublons possibles ---
+
+  private async chercherProches(position: Position | null, categorie: number | null) {
+    const numero = ++this.requeteProches;
+    if (!position) {
+      this.proches.set([]);
+      return;
+    }
+    try {
+      const r = await firstValueFrom(this.api.proches(position.lat, position.lng, categorie));
+      if (numero === this.requeteProches) this.proches.set(r.resultats);
+    } catch {
+      if (numero === this.requeteProches) this.proches.set([]);
+    }
+  }
+
+  /** « Moi aussi » sur un signalement existant au lieu d'en créer un nouveau. */
+  protected async soutenir(s: SignalementProche) {
+    if (s.a_vote || s.est_auteur || !this.session.connecte()) return;
+    try {
+      const r = await firstValueFrom(this.api.voter(s.id));
+      this.proches.update((l) => l.map((x) => (x.id === s.id ? { ...x, a_vote: r.a_vote, nb_votes: r.nb_votes } : x)));
+      this.notifications.succes('Merci, votre soutien est compté. Inutile d’envoyer un nouveau signalement pour le même problème.');
+    } catch (e) {
+      this.notifications.erreur((e as ErreurApi).erreur);
+    }
+  }
+
+  // --- Navigation entre étapes ---
+
+  private verifier(etape: number): boolean {
+    const f = this.f();
+    const e: Record<string, string> = {};
+    if (etape === 0) {
+      if (!f.categorie) e['categorie'] = 'Choisissez le type de problème.';
+      else if (!f.sousCategorie) e['sousCategorie'] = 'Précisez le problème.';
+      if (f.titre.trim().length < 5) e['titre'] = "Donnez un titre d'au moins 5 caractères.";
+      if (f.description.trim().length < DESCRIPTION_MIN) e['description'] = `Décrivez le problème en ${DESCRIPTION_MIN} caractères minimum.`;
+      else if (f.description.length > this.descriptionMax()) e['description'] = `${this.descriptionMax()} caractères au maximum.`;
+    }
+    if (etape === 1) {
+      if (!f.commune) e['commune'] = 'Choisissez la commune.';
+      if (!f.quartier) e['quartier'] = 'Choisissez le quartier.';
+    }
+    this.erreurs.set(e);
+    if (Object.keys(e).length) {
+      queueMicrotask(() => document.querySelector<HTMLElement>('[aria-invalid="true"], .erreur-champ')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+      return false;
+    }
+    return true;
+  }
+
+  protected suivant() {
+    if (!this.verifier(this.etape())) return;
+    this.aller(this.etape() + 1);
+  }
+
+  protected aller(etape: number) {
+    // On ne saute pas une étape incomplète
+    for (let i = 0; i < etape; i++) {
+      if (!this.verifier(i)) {
+        this.sens.set(i >= this.etape() ? 1 : -1);
+        this.etape.set(i);
+        return;
+      }
+    }
+    this.erreurGenerale.set('');
+    this.sens.set(etape >= this.etape() ? 1 : -1);
+    this.etape.set(etape);
+    this.haut()?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // --- Envoi ---
+
+  protected envoyer() {
+    if (this.envoi()) return;
+    for (let i = 0; i < 3; i++) {
+      if (!this.verifier(i)) {
+        this.etape.set(i);
+        return;
+      }
+    }
+    const f = this.f();
+    const donnees = new FormData();
+    donnees.append('titre', f.titre.trim());
+    donnees.append('description', f.description.trim());
+    donnees.append('sous_categorie', String(f.sousCategorie));
+    donnees.append('quartier', String(f.quartier));
+    donnees.append('adresse_manuelle', f.adresse.trim());
+    if (f.anonyme) donnees.append('est_anonyme', 'on');
+    if (f.position) {
+      donnees.append('latitude', String(f.position.lat));
+      donnees.append('longitude', String(f.position.lng));
+    }
+    donnees.append('site_web', this.siteWeb());
+    for (const photo of this.photos()) donnees.append('photos', photo, photo.name);
+
+    this.envoi.set(true);
+    this.progression.set(0);
+    this.erreurGenerale.set('');
+    this.api.soumettre(donnees).subscribe({
+      next: (ev) => {
+        if (ev.type === HttpEventType.UploadProgress && ev.total) {
+          this.progression.set(Math.round((ev.loaded / ev.total) * 100));
+        }
+        if (ev.type === HttpEventType.Response && ev.body) {
+          this.envoi.set(false);
+          this.cree.set(ev.body);
+          sessionStorage.removeItem(CLE_BROUILLON);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      },
+      error: (e: ErreurApi) => {
+        this.envoi.set(false);
+        this.erreurGenerale.set(e.erreur);
+        if (e.champs) {
+          const erreurs: Record<string, string> = {};
+          let premiere = 3;
+          for (const [champ, messages] of Object.entries(e.champs)) {
+            const cle = { sous_categorie: 'sousCategorie', adresse_manuelle: 'adresse', __all__: 'position', latitude: 'position', longitude: 'position' }[champ] ?? champ;
+            erreurs[cle] = messages[0];
+            premiere = Math.min(premiere, ETAPE_DU_CHAMP[champ] ?? 3);
+          }
+          this.erreurs.set(erreurs);
+          if (premiere < 3) this.etape.set(premiere);
+        }
+      },
+    });
+  }
+
+  protected recommencer() {
+    this.f.set({ ...VIDE });
+    this.photos.set([]);
+    this.cree.set(null);
+    this.proches.set([]);
+    this.etape.set(0);
+    this.erreurs.set({});
+  }
+}

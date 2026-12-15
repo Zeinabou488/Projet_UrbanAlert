@@ -1,0 +1,584 @@
+# ==========================================
+# API : PARTIE PUBLIQUE ET CITOYENNE
+# Référentiels, accueil, liste/carte/détail des signalements,
+# soumission, doublons, votes, commentaires, « mes signalements »,
+# transparence (résultats par commune et par service).
+# ==========================================
+
+import math
+from collections import defaultdict
+from datetime import timedelta
+
+from django.db import IntegrityError, transaction
+from django.db.models import Avg, Count, F, Prefetch, Q
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from django.views.decorators.csrf import ensure_csrf_cookie
+
+from interactions.models import Commentaire, Vote
+from localisation.models import Commune
+from moderation.models import ActionModeration
+from notifications.models import Notification
+from notifications.services import notifier
+from signalements.forms import FiltreSignalementForm, SignalementForm, PHOTOS_MAX
+from signalements.models import (
+    CONAKRY_LATITUDE_MAX,
+    CONAKRY_LATITUDE_MIN,
+    CONAKRY_LONGITUDE_MAX,
+    CONAKRY_LONGITUDE_MIN,
+    DESCRIPTION_LONGUEUR_MAX,
+    STATUT_EN_ATTENTE,
+    STATUT_EN_COURS,
+    STATUT_REJETE,
+    STATUT_RESOLU,
+    TRANSITIONS_STATUT,
+    CategorieProbleme,
+    Signalement,
+    SousCategorie,
+    StatutSignalement,
+    taux_resolution,
+)
+from signalements.services import (
+    SoumissionRefusee,
+    creer_signalement,
+    signalements_proches,
+    verifier_limite,
+)
+from UrbanAlert.limitation import compter, limite_atteinte
+from utilisateurs.models import Role
+from . import serialiseurs as ser
+from .outils import RequeteInvalide, api, donnees, erreur, erreurs_formulaire, paginer
+
+
+SIGNALEMENTS_PAR_PAGE = 12
+LONGUEUR_MAX_COMMENTAIRE = 1000
+COMMENTAIRES_MAX_PAR_10_MIN = 10
+VOTES_MAX_PAR_MINUTE = 30
+
+
+def avec_details(signalements):
+    """Jointures et compteurs nécessaires à resume_signalement()."""
+    return signalements.select_related(
+        'sous_categorie__categorie', 'quartier__commune', 'statut', 'utilisateur'
+    ).prefetch_related('photos').annotate(
+        nb_votes=Count('votes', distinct=True),
+        nb_commentaires=Count(
+            'commentaires', filter=Q(commentaires__est_modere=False), distinct=True
+        ),
+    )
+
+
+def voit_identites(utilisateur):
+    """Seul l'administrateur général voit l'auteur d'un signalement anonyme."""
+    return utilisateur.is_authenticated and utilisateur.est_administrateur
+
+
+# ==========================================
+# SESSION ET RÉFÉRENTIELS
+# ==========================================
+
+@ensure_csrf_cookie
+@api('GET')
+def session(request):
+    """Compte connecté (ou null). Dépose aussi le cookie CSRF."""
+    utilisateur = request.user
+    return JsonResponse({
+        'utilisateur': ser.utilisateur_session(utilisateur) if utilisateur.is_authenticated else None,
+    })
+
+
+@api('GET')
+def referentiel(request):
+    """Listes de référence, chargées une fois au démarrage de l'application."""
+    communes = Commune.objects.prefetch_related('quartiers')
+    categories = CategorieProbleme.objects.prefetch_related(
+        Prefetch('sous_categories', queryset=SousCategorie.objects.order_by('ordre', 'nom'))
+    )
+    return JsonResponse({
+        'communes': [
+            {
+                'id': c.pk,
+                'nom': c.nom,
+                'quartiers': [{'id': q.pk, 'nom': q.nom} for q in c.quartiers.all()],
+            }
+            for c in communes
+        ],
+        'categories': [
+            {
+                **ser.categorie(c),
+                'description': c.description or '',
+                'sous_categories': [ser.sous_categorie(s) for s in c.sous_categories.all()],
+            }
+            for c in categories
+        ],
+        'statuts': [ser.statut(s) for s in StatutSignalement.objects.all()],
+        'priorites': [ser.priorite(code) for code, _ in Signalement.PRIORITE_CHOICES],
+        'transitions': {code: list(suivants) for code, suivants in TRANSITIONS_STATUT.items()},
+        'roles': [{'id': r.pk, 'nom': r.nom} for r in Role.objects.order_by('nom')],
+        'zone': {
+            'sud_ouest': [float(CONAKRY_LATITUDE_MIN), float(CONAKRY_LONGITUDE_MIN)],
+            'nord_est': [float(CONAKRY_LATITUDE_MAX), float(CONAKRY_LONGITUDE_MAX)],
+        },
+        'photos_max': PHOTOS_MAX,
+        'description_max': DESCRIPTION_LONGUEUR_MAX,
+    })
+
+
+# ==========================================
+# ACCUEIL
+# ==========================================
+
+@api('GET')
+def accueil(request):
+    publics = Signalement.objects.publics()
+    compteurs = publics.aggregate(
+        total=Count('id'),
+        resolus=Count('id', filter=Signalement.filtre_statut(STATUT_RESOLU)),
+        en_cours=Count('id', filter=Signalement.filtre_statut(STATUT_EN_COURS)),
+        quartiers=Count('quartier', distinct=True),
+    )
+    il_y_a_30_jours = timezone.now() - timedelta(days=30)
+
+    a_la_une = avec_details(publics).order_by('-est_urgence', '-nb_votes', '-date_creation')[:6]
+    resolus = avec_details(publics.filter(statut__code=STATUT_RESOLU)).order_by(
+        '-date_resolution'
+    )[:3]
+    par_categorie = CategorieProbleme.objects.annotate(
+        nb=Count(
+            'sous_categories__signalements',
+            filter=Q(sous_categories__signalements__date_suppression__isnull=True)
+            & Q(sous_categories__sensible=False)
+            & ~Q(sous_categories__signalements__statut__code=STATUT_REJETE),
+        )
+    ).order_by('-nb', 'ordre')
+
+    return JsonResponse({
+        'chiffres': {
+            'total': compteurs['total'],
+            'resolus': compteurs['resolus'],
+            'en_cours': compteurs['en_cours'],
+            'urgences': publics.urgences_ouvertes().count(),
+            'quartiers': compteurs['quartiers'],
+            'taux_resolution': taux_resolution(compteurs['resolus'], compteurs['total']),
+            'ce_mois': publics.filter(date_creation__gte=il_y_a_30_jours).count(),
+        },
+        'a_la_une': [ser.resume_signalement(s) for s in a_la_une],
+        'derniers_resolus': [ser.resume_signalement(s) for s in resolus],
+        'par_categorie': [{**ser.categorie(c), 'nb': c.nb} for c in par_categorie],
+    })
+
+
+# ==========================================
+# SIGNALEMENTS : LISTE, CARTE, DÉTAIL, SOUMISSION
+# ==========================================
+
+def filtrer_publics(request):
+    """Signalements publics filtrés selon ?commune=&categorie=... (ou erreur 400)."""
+    form = FiltreSignalementForm(request.GET, public=True)
+    if not form.is_valid():
+        return None, erreurs_formulaire(form, "Un des filtres est invalide.")
+    return form, form.filtrer(Signalement.objects.publics())
+
+
+@api('GET', 'POST')
+def signalements(request):
+    if request.method == 'POST':
+        return soumettre(request)
+
+    form, resultats = filtrer_publics(request)
+    if form is None:
+        return resultats
+    resultats = form.ordonner(avec_details(resultats))
+    page, pagination = paginer(request, resultats, SIGNALEMENTS_PAR_PAGE)
+    return JsonResponse({
+        'resultats': [ser.resume_signalement(s) for s in page],
+        'pagination': pagination,
+    })
+
+
+def soumettre(request):
+    """Nouveau signalement (citoyen connecté ou visiteur anonyme)."""
+    form = SignalementForm(request.POST, request.FILES)
+    try:
+        verifier_limite(request)
+    except SoumissionRefusee as e:
+        return erreur(str(e), e.statut_http, 'limite')
+    if not form.is_valid():
+        return erreurs_formulaire(form)
+    try:
+        signalement = creer_signalement(request, form)
+    except SoumissionRefusee as e:
+        return erreur(str(e), e.statut_http)
+    return JsonResponse({
+        'id': signalement.pk,
+        'publie': not signalement.sous_categorie.sensible,
+        'service': signalement.sous_categorie.categorie.service,
+        'echeance': ser.date_iso(signalement.date_echeance),
+    }, status=201)
+
+
+# ------------------------------------------
+# Carte : seulement la zone affichée, points proches regroupés
+# ------------------------------------------
+
+POINTS_SANS_REGROUPEMENT = 300   # en dessous : tous les points, sans groupes
+ZOOM_SANS_REGROUPEMENT = 17      # à ce zoom (rue), plus de groupes
+POINTS_PAR_CASE = 3              # case de la grille avec plus de points → un groupe
+POINTS_MAX = 1500
+
+
+def lire_nombre(request, nom, defaut, minimum, maximum):
+    valeur = request.GET.get(nom)
+    if valeur in (None, ''):
+        return defaut
+    try:
+        nombre = float(valeur)
+    except ValueError:
+        raise RequeteInvalide(f"Paramètre « {nom} » invalide.")
+    if math.isnan(nombre) or math.isinf(nombre):
+        raise RequeteInvalide(f"Paramètre « {nom} » invalide.")
+    return min(max(nombre, minimum), maximum)
+
+
+@api('GET')
+def carte(request):
+    """
+    Signalements publics géolocalisés de la zone affichée
+    (?sud=&ouest=&nord=&est=&zoom=, filtres optionnels ;
+    ?categories=1,4,7 : seulement ces catégories, 0 = aucune).
+    Avec beaucoup de signalements, les points proches sont regroupés sur
+    une grille dont la taille dépend du zoom : la carte reste rapide
+    même avec des dizaines de milliers de signalements.
+    """
+    form, resultats = filtrer_publics(request)
+    if form is None:
+        return resultats
+    sud = lire_nombre(request, 'sud', float(CONAKRY_LATITUDE_MIN), -90, 90)
+    nord = lire_nombre(request, 'nord', float(CONAKRY_LATITUDE_MAX), -90, 90)
+    ouest = lire_nombre(request, 'ouest', float(CONAKRY_LONGITUDE_MIN), -180, 180)
+    est = lire_nombre(request, 'est', float(CONAKRY_LONGITUDE_MAX), -180, 180)
+    zoom = int(lire_nombre(request, 'zoom', 12, 1, 20))
+
+    dans_la_zone = resultats.exclude(latitude=None).filter(
+        latitude__gte=sud, latitude__lte=nord, longitude__gte=ouest, longitude__lte=est
+    )
+    # Nombre par catégorie dans la zone (cases à cocher de la carte)
+    par_categorie = dict(
+        dans_la_zone.values_list('sous_categorie__categorie').annotate(nb=Count('id')).order_by()
+    )
+    categories = request.GET.get('categories', '')
+    if categories:
+        ids = [int(c) for c in categories.split(',')[:20] if c.isdigit()]
+        dans_la_zone = dans_la_zone.filter(sous_categorie__categorie__in=ids)
+    positions = list(dans_la_zone.values_list('id', 'latitude', 'longitude'))
+    total = len(positions)
+
+    groupes, ids_points = [], []
+    if total <= POINTS_SANS_REGROUPEMENT or zoom >= ZOOM_SANS_REGROUPEMENT:
+        ids_points = [p[0] for p in positions]
+    else:
+        # Case de la grille : un quart de tuile de carte à ce zoom
+        taille = 360 / (2 ** zoom) / 4
+        cases = defaultdict(list)
+        for pk, lat, lng in positions:
+            cases[(math.floor(float(lat) / taille), math.floor(float(lng) / taille))].append(
+                (pk, float(lat), float(lng))
+            )
+        for contenu in cases.values():
+            if len(contenu) <= POINTS_PAR_CASE:
+                ids_points.extend(pk for pk, _, _ in contenu)
+            else:
+                groupes.append({
+                    'lat': round(sum(c[1] for c in contenu) / len(contenu), 6),
+                    'lng': round(sum(c[2] for c in contenu) / len(contenu), 6),
+                    'nb': len(contenu),
+                })
+
+    points = Signalement.objects.filter(pk__in=ids_points[:POINTS_MAX]).select_related(
+        'sous_categorie__categorie', 'quartier__commune', 'statut'
+    ).annotate(nb_votes=Count('votes'))
+    return JsonResponse({
+        'points': [ser.point_carte(s) for s in points],
+        'groupes': groupes,
+        'total': total,
+        'par_categorie': {str(k): v for k, v in par_categorie.items()},
+    })
+
+
+@api('GET')
+def proches(request):
+    """
+    Signalements ouverts à moins de 100 m du point choisi, dans la même
+    catégorie : proposés avant l'envoi pour éviter les doublons.
+    """
+    latitude = lire_nombre(request, 'lat', None, -90, 90)
+    longitude = lire_nombre(request, 'lng', None, -180, 180)
+    if latitude is None or longitude is None:
+        return erreur("Position manquante.", 400)
+    categorie = request.GET.get('categorie') or None
+    if categorie is not None and not str(categorie).isdigit():
+        return erreur("Catégorie invalide.", 400)
+
+    trouves = signalements_proches(latitude, longitude, categorie)
+    details = {s.pk: s for s in avec_details(Signalement.objects.filter(pk__in=[s.pk for s in trouves]))}
+    utilisateur = request.user
+    deja_votes = set()
+    if utilisateur.is_authenticated:
+        deja_votes = set(Vote.objects.filter(
+            utilisateur=utilisateur, signalement_id__in=details
+        ).values_list('signalement_id', flat=True))
+    return JsonResponse({
+        'resultats': [
+            {
+                **ser.resume_signalement(details[s.pk]),
+                'distance_m': s.distance_m,
+                'a_vote': s.pk in deja_votes,
+                'est_auteur': utilisateur.is_authenticated and s.utilisateur_id == utilisateur.pk,
+            }
+            for s in trouves if s.pk in details
+        ],
+    })
+
+
+@api('GET')
+def detail(request, pk):
+    # Rejetés et sensibles : visibles seulement par l'auteur, le service et l'administration
+    utilisateur = request.user
+    signalement = get_object_or_404(
+        avec_details(Signalement.objects.visibles_par(utilisateur)), pk=pk
+    )
+    est_auteur = utilisateur.is_authenticated and signalement.utilisateur_id == utilisateur.pk
+    a_vote = utilisateur.is_authenticated and Vote.objects.filter(
+        utilisateur=utilisateur, signalement=signalement
+    ).exists()
+    peut_gerer = utilisateur.is_authenticated and utilisateur.peut_gerer(signalement)
+    return JsonResponse({
+        **ser.detail_signalement(
+            signalement, utilisateur, gestion=peut_gerer, identite=voit_identites(utilisateur)
+        ),
+        'est_auteur': est_auteur,
+        'a_vote': a_vote,
+        # L'auteur ne peut pas soutenir son propre signalement
+        'peut_voter': (
+            utilisateur.is_authenticated and not est_auteur
+            and signalement.statut.code != STATUT_REJETE
+            and not signalement.sous_categorie.sensible
+        ),
+        'peut_gerer': peut_gerer,
+    })
+
+
+# ==========================================
+# INTERACTIONS : VOTES ET COMMENTAIRES
+# ==========================================
+
+@api('POST', acces='connecte')
+def voter(request, pk):
+    """
+    Ajoute ou retire le soutien (« moi aussi ») du citoyen.
+    Un double clic ou deux onglets ne provoquent plus d'erreur serveur :
+    le vote en double est refusé par la base et traité comme déjà fait.
+    """
+    signalement = get_object_or_404(Signalement.objects.publics(), pk=pk)
+    if limite_atteinte('votes', request.user.pk, VOTES_MAX_PAR_MINUTE):
+        return erreur("Trop de votes en peu de temps. Réessayez dans une minute.", 429, 'limite')
+    compter('votes', request.user.pk, 60)
+
+    supprimes, _ = Vote.objects.filter(utilisateur=request.user, signalement=signalement).delete()
+    if supprimes:
+        a_vote = False
+    elif signalement.utilisateur_id == request.user.pk:
+        return erreur(
+            "Vous ne pouvez pas soutenir votre propre signalement.", 403, 'auteur'
+        )
+    else:
+        try:
+            with transaction.atomic():
+                Vote.objects.create(utilisateur=request.user, signalement=signalement)
+        except IntegrityError:
+            pass  # une requête simultanée a déjà enregistré ce vote
+        a_vote = True
+
+    return JsonResponse({'a_vote': a_vote, 'nb_votes': signalement.votes.count()})
+
+
+@api('POST', acces='connecte')
+def commenter(request, pk):
+    signalement = get_object_or_404(
+        Signalement.objects.visibles_par(request.user).select_related('utilisateur'), pk=pk
+    )
+    contenu = str(donnees(request).get('contenu', '')).strip()
+
+    if limite_atteinte('commentaires', request.user.pk, COMMENTAIRES_MAX_PAR_10_MIN):
+        return erreur("Vous commentez trop vite. Réessayez dans quelques minutes.", 429, 'limite')
+    if not contenu:
+        return erreur("Le commentaire est vide.", 400, champs={'contenu': ["Écrivez un message."]})
+    if len(contenu) > LONGUEUR_MAX_COMMENTAIRE:
+        message = f"{LONGUEUR_MAX_COMMENTAIRE} caractères au maximum."
+        return erreur(f"Le commentaire est trop long ({message})", 400, champs={'contenu': [message]})
+
+    compter('commentaires', request.user.pk, 10 * 60)
+    with transaction.atomic():
+        nouveau = Commentaire.objects.create(
+            utilisateur=request.user, signalement=signalement, contenu=contenu
+        )
+        # L'auteur du signalement est prévenu dans le site (pas d'email)
+        if signalement.utilisateur_id:
+            notifier(
+                [signalement.utilisateur], Notification.COMMENTAIRE,
+                f"Nouveau commentaire sur « {signalement.titre[:80]} »",
+                message=contenu[:200], signalement=signalement, email=False,
+                sauf=request.user,
+            )
+    return JsonResponse(
+        ser.commentaire(nouveau, request.user, signalement, identite=voit_identites(request.user)),
+        status=201,
+    )
+
+
+@api('DELETE', acces='connecte')
+def supprimer_commentaire(request, pk):
+    # Seul l'auteur peut supprimer son commentaire
+    commentaire = get_object_or_404(Commentaire, pk=pk, utilisateur=request.user)
+    commentaire.delete()
+    return JsonResponse({'supprime': True})
+
+
+# ==========================================
+# ESPACE CITOYEN
+# ==========================================
+
+@api('GET', acces='connecte')
+def mes_signalements(request):
+    """
+    Signalements du citoyen, y compris ceux retirés du site par un
+    service : il voit pourquoi au lieu de les voir disparaître.
+    """
+    mes = Signalement.tous.filter(utilisateur=request.user)
+    actifs = mes.filter(date_suppression__isnull=True)
+    compteurs = actifs.aggregate(
+        total=Count('id'),
+        en_attente=Count('id', filter=Signalement.filtre_statut(STATUT_EN_ATTENTE)),
+        en_cours=Count('id', filter=Signalement.filtre_statut(STATUT_EN_COURS)),
+        resolus=Count('id', filter=Signalement.filtre_statut(STATUT_RESOLU)),
+        rejetes=Count('id', filter=Signalement.filtre_statut(STATUT_REJETE)),
+    )
+    votes_recus = Vote.objects.filter(signalement__in=actifs).count()
+    motifs = dict(
+        ActionModeration.objects.filter(
+            signalement__in=mes.filter(date_suppression__isnull=False), type_action='suppression'
+        ).order_by('date_action').values_list('signalement_id', 'motif')
+    )
+    liste = avec_details(mes).order_by('-date_creation')
+    return JsonResponse({
+        'compteurs': {
+            **compteurs,
+            'votes_recus': votes_recus,
+            'supprimes': mes.filter(date_suppression__isnull=False).count(),
+        },
+        'resultats': [
+            {
+                **ser.resume_signalement(s, identite=True),
+                'supprime': s.date_suppression is not None,
+                'motif_suppression': motifs.get(s.pk) or '' if s.date_suppression else '',
+            }
+            for s in liste
+        ],
+    })
+
+
+# ==========================================
+# TRANSPARENCE : résultats par commune et par service
+# ==========================================
+
+PERIODES_TRANSPARENCE = {'30': 30, '90': 90, '365': 365}
+
+
+def mesures():
+    """Compteurs, taux, délais et retards (expressions d'agrégation)."""
+    maintenant = timezone.now()
+    return dict(
+        total=Count('id'),
+        resolus=Count('id', filter=Q(statut__code=STATUT_RESOLU)),
+        en_cours=Count('id', filter=Q(statut__code=STATUT_EN_COURS)),
+        en_attente=Count('id', filter=Q(statut__code=STATUT_EN_ATTENTE)),
+        dans_les_delais=Count('id', filter=Q(
+            statut__code=STATUT_RESOLU, date_resolution__lte=F('date_echeance')
+        )),
+        resolus_avec_echeance=Count('id', filter=Q(
+            statut__code=STATUT_RESOLU, date_echeance__isnull=False
+        )),
+        en_retard=Count('id', filter=Q(
+            statut__code__in=(STATUT_EN_ATTENTE, STATUT_EN_COURS), date_echeance__lt=maintenant
+        )),
+        delai_moyen=Avg(
+            F('date_resolution') - F('date_creation'), filter=Q(statut__code=STATUT_RESOLU)
+        ),
+    )
+
+
+def mise_en_forme(ligne):
+    delai = ligne['delai_moyen']
+    return {
+        'total': ligne['total'],
+        'resolus': ligne['resolus'],
+        'en_cours': ligne['en_cours'],
+        'en_attente': ligne['en_attente'],
+        'en_retard': ligne['en_retard'],
+        'taux_resolution': taux_resolution(ligne['resolus'], ligne['total']),
+        'delai_moyen_jours': round(delai.total_seconds() / 86400, 1) if delai else None,
+        'respect_des_delais': (
+            round(ligne['dans_les_delais'] / ligne['resolus_avec_echeance'] * 100)
+            if ligne['resolus_avec_echeance'] else None
+        ),
+    }
+
+
+def indicateurs(groupe_par, signalements):
+    """Indicateurs regroupés par `groupe_par` (commune, catégorie...)."""
+    return {
+        ligne[groupe_par]: mise_en_forme(ligne)
+        for ligne in signalements.values(groupe_par).annotate(**mesures()).order_by()
+    }
+
+
+VIDE = {
+    'total': 0, 'resolus': 0, 'en_cours': 0, 'en_attente': 0, 'en_retard': 0,
+    'taux_resolution': 0, 'delai_moyen_jours': None, 'respect_des_delais': None,
+}
+
+
+@api('GET')
+def transparence(request):
+    """
+    Page publique « Transparence » : ce que fait chaque service et ce qui
+    se passe dans chaque commune. Les signalements rejetés ne comptent pas.
+    Les signalements sensibles comptent dans les totaux (jamais détaillés).
+    """
+    periode = request.GET.get('periode', '')
+    valides = Signalement.objects.exclude(statut__code=STATUT_REJETE)
+    if periode in PERIODES_TRANSPARENCE:
+        valides = valides.filter(
+            date_creation__gte=timezone.now() - timedelta(days=PERIODES_TRANSPARENCE[periode])
+        )
+
+    global_ = mise_en_forme(valides.aggregate(**mesures()))
+    par_commune = indicateurs('quartier__commune', valides)
+    par_service = indicateurs('sous_categorie__categorie', valides)
+
+    return JsonResponse({
+        'periode': periode if periode in PERIODES_TRANSPARENCE else 'tout',
+        'global': global_,
+        'communes': sorted(
+            [
+                {'id': c.pk, 'nom': c.nom, **par_commune.get(c.pk, VIDE)}
+                for c in Commune.objects.all()
+            ],
+            key=lambda c: (-c['total'], c['nom']),
+        ),
+        'services': [
+            {**ser.categorie(c), **par_service.get(c.pk, VIDE)}
+            for c in CategorieProbleme.objects.all()
+        ],
+    })

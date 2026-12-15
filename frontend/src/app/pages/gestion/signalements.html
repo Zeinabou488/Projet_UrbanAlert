@@ -1,0 +1,107 @@
+@let f = filtres();
+
+<header class="tete-gestion">
+  <div>
+    <h1>Signalements</h1>
+    <p class="texte-2">
+      @if (session.service(); as service) {
+        File de traitement du {{ service | service }}. Les autres services sont en lecture seule.
+      } @else {
+        Tous les signalements des 9 services.
+      }
+    </p>
+  </div>
+  @if (session.agent()) {
+    <div class="perimetre" role="group" aria-label="Signalements affichés">
+      <button type="button" class="puce" [attr.aria-pressed]="f.perimetre !== 'tous'" (click)="changer({ perimetre: null, page: 1 })">Mon service</button>
+      <button type="button" class="puce" [attr.aria-pressed]="f.perimetre === 'tous'" (click)="changer({ perimetre: 'tous', page: 1 })">Tous les services</button>
+    </div>
+  }
+</header>
+
+<div class="onglets-statut" role="tablist" aria-label="Statut">
+  @for (o of onglets; track o.cle) {
+    <button type="button" role="tab" [attr.aria-selected]="(f.statut ?? null) === o.code" [attr.data-statut]="o.code"
+      (click)="changer({ statut: o.code, page: 1 })">
+      {{ o.libelle }}<span class="chiffres">{{ compte(o.cle) }}</span>
+    </button>
+  }
+</div>
+
+<div class="panneau tableau-cadre">
+  <div class="barre-outils">
+    <ua-filtres [filtres]="f" [gestion]="true" (changer)="changer($event)" />
+  </div>
+
+  @if (erreur()) {
+    <div class="panneau-pad"><ua-erreur [message]="erreur()" (reessayer)="actualiser()" /></div>
+  } @else if (!chargement() && !resultats().length) {
+    <ua-etat-vide icone="boite" titre="Aucun signalement" texte="Aucun signalement ne correspond à ces critères." />
+  } @else {
+    <div class="defilement" [class.estompe]="chargement()" [attr.aria-busy]="chargement()">
+      <table class="tableau">
+        <thead>
+          <tr>
+            <th scope="col" class="col-num">N°</th>
+            <th scope="col">Signalement</th>
+            <th scope="col">Statut</th>
+            <th scope="col" class="col-masquable">Priorité</th>
+            <th scope="col" class="col-num col-masquable" title="Confirmations">
+              <ua-icone nom="main" [taille]="15" /><span class="lecteur-seul">Confirmations</span>
+            </th>
+            <th scope="col" class="col-masquable">Échéance</th>
+            <th scope="col" class="col-masquable">Signalé</th>
+            <th scope="col"><span class="lecteur-seul">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (s of resultats(); track s.id) {
+            <tr class="entree-liste" [style.--i]="$index" [class.ligne-urgente]="s.urgence">
+              <td class="col-num texte-3 chiffres">{{ s.id }}</td>
+              <td class="col-titre">
+                <a [routerLink]="['/gestion/signalements', s.id]" class="titre-lien">{{ s.titre }}</a>
+                <div class="sous-ligne">
+                  <ua-categorie [categorie]="s.categorie" [compact]="true" />
+                  <span>{{ s.sous_categorie.nom }}</span>
+                  <span class="texte-3">· {{ s.quartier.nom }}, {{ s.commune.nom }}</span>
+                  @if (s.urgence) { <ua-urgence /> }
+                </div>
+              </td>
+              <td class="col-statut"><ua-statut [statut]="s.statut" /></td>
+              <td class="col-masquable"><ua-priorite [priorite]="s.priorite" /></td>
+              <td class="col-num chiffres col-masquable">{{ s.nb_votes }}</td>
+              <td class="col-masquable date" [class.retard]="s.en_retard">
+                @if (s.statut.code === 'resolu' || s.statut.code === 'rejete') {
+                  <span class="texte-3">–</span>
+                } @else if (s.echeance) {
+                  <time [attr.datetime]="s.echeance" [title]="s.echeance | dateLongue">{{ s.echeance | relatif }}</time>
+                  @if (s.en_retard) { <span class="tres-petit">en retard</span> }
+                }
+              </td>
+              <td class="col-masquable texte-2 date">
+                <time [attr.datetime]="s.date_creation" [title]="s.date_creation | dateLongue: true">{{ s.date_creation | relatif }}</time>
+                <span class="texte-3 tres-petit">{{ s.auteur ? s.auteur.username : 'Anonyme' }}{{ s.anonyme && s.auteur ? ' (anonyme)' : '' }}</span>
+              </td>
+              <td class="col-actions">
+                @if (s.actions; as actions) {
+                  <ua-traitement [id]="s.id" [titre]="s.titre" [actions]="actions" [compact]="true" (modifie)="actualiser()" (supprime)="actualiser()" />
+                } @else {
+                  <a [routerLink]="['/gestion/signalements', s.id]" class="lecture-seule" [title]="'Lecture seule, traité par le ' + (s.categorie | service)"
+                    [attr.aria-label]="'Consulter le N° ' + s.id + ' en lecture seule'">
+                    <ua-icone nom="oeil" [taille]="17" />
+                  </a>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (pagination(); as p) {
+      <div class="pied-tableau">
+        <span class="texte-2 petit">{{ p.total | pluriel: 'signalement' }}</span>
+        <ua-pagination [page]="p.page" [pages]="p.pages" (changer)="changer({ page: $event })" />
+      </div>
+    }
+  }
+</div>

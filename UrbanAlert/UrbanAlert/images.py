@@ -10,12 +10,21 @@ from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from PIL import Image, ImageOps
 
-FORMATS_ACCEPTES = {'JPEG', 'PNG'}
+FORMATS_ACCEPTES = {'JPEG', 'PNG', 'WEBP'}
+
+# Image piégée (« bombe de décompression ») : un PNG de 500 Ko peut
+# annoncer 13 000 × 13 000 pixels et occuper 1,5 Go une fois décodé.
+# Les dimensions sont lues dans l'en-tête, AVANT de décoder l'image :
+# au-delà de 40 millions de pixels (une photo de téléphone en fait 12 à
+# 50), le fichier est refusé sans être chargé en mémoire.
+PIXELS_MAX = 40_000_000
+Image.MAX_IMAGE_PIXELS = PIXELS_MAX
 
 
 def valider_et_optimiser_image(fichier, taille_max_mo, dimension_max):
     """
-    1. Refuse les fichiers trop lourds ou qui ne sont pas de vrais JPG/PNG.
+    1. Refuse les fichiers trop lourds ou qui ne sont pas de vrais JPG/PNG/WebP
+       (un WebP est converti en JPG).
     2. Redresse l'image selon son orientation EXIF puis supprime toutes les
        métadonnées (dont la position GPS de l'appareil photo).
     3. Réduit l'image à `dimension_max` pixels de côté et la recompresse :
@@ -36,16 +45,31 @@ def valider_et_optimiser_image(fichier, taille_max_mo, dimension_max):
             f"Taille maximale : {taille_max_mo} Mo."
         )
 
+    trop_grande = (
+        "Image trop grande ({}). "
+        "Envoyez une photo prise avec un téléphone ou un appareil photo."
+    )
     try:
         fichier.seek(0)
         image = Image.open(fichier)
         format_origine = image.format
+        largeur, hauteur = image.size
+    except Image.DecompressionBombError:
+        # Pillow refuse lui-même au-delà de 2 × PIXELS_MAX
+        raise ValidationError(trop_grande.format("plus de 80 millions de pixels"))
+    except Exception:
+        raise ValidationError("Ce fichier n'est pas une image valide.")
+
+    if largeur * hauteur > PIXELS_MAX:
+        raise ValidationError(trop_grande.format(f"{largeur} × {hauteur} pixels"))
+
+    try:
         image.load()
     except Exception:
         raise ValidationError("Ce fichier n'est pas une image valide.")
 
     if format_origine not in FORMATS_ACCEPTES:
-        raise ValidationError("Formats acceptés : JPG et PNG uniquement.")
+        raise ValidationError("Formats acceptés : JPG, PNG ou WebP.")
 
     garder_png = format_origine == 'PNG' and image.mode in ('RGBA', 'LA', 'P')
     contenu = reduire_image(image, 'PNG' if garder_png else 'JPEG', dimension_max)

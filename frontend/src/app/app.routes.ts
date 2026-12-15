@@ -1,0 +1,153 @@
+// ==========================================
+// ROUTES DE L'APPLICATION
+// Chaque page est chargée à la demande (code découpé).
+// ==========================================
+
+import { Routes } from '@angular/router';
+
+import { administrateur, connecte, gestionnaire, invite } from './core/gardes';
+import { prechargerSignalement } from './core/resolveurs';
+
+export const routes: Routes = [
+  {
+    path: '',
+    loadComponent: () => import('./coque/coque-publique').then((m) => m.CoquePublique),
+    children: [
+      { path: '', title: '', loadComponent: () => import('./pages/accueil/accueil').then((m) => m.PageAccueil) },
+      {
+        path: 'signalements',
+        title: 'Signalements',
+        loadComponent: () => import('./pages/signalements/explorateur').then((m) => m.PageExplorateur),
+      },
+      {
+        path: 'signalements/:id',
+        title: 'Signalement',
+        resolve: { precharge: prechargerSignalement },
+        loadComponent: () => import('./pages/signalements/detail').then((m) => m.PageDetail),
+      },
+      {
+        path: 'signaler',
+        title: 'Signaler un problème',
+        loadComponent: () => import('./pages/signalements/signaler').then((m) => m.PageSignaler),
+      },
+      { path: 'carte', title: 'Carte', loadComponent: () => import('./pages/carte/carte').then((m) => m.PageCarte) },
+      {
+        path: 'transparence',
+        title: 'Transparence',
+        loadComponent: () => import('./pages/transparence/transparence').then((m) => m.PageTransparence),
+      },
+      {
+        path: 'notifications',
+        title: 'Notifications',
+        canActivate: [connecte],
+        loadComponent: () => import('./pages/compte/notifications').then((m) => m.PageNotifications),
+      },
+      {
+        path: 'mes-signalements',
+        title: 'Mes signalements',
+        canActivate: [connecte],
+        loadComponent: () => import('./pages/compte/mes-signalements').then((m) => m.PageMesSignalements),
+      },
+      {
+        path: 'profil',
+        title: 'Mon profil',
+        canActivate: [connecte],
+        loadComponent: () => import('./pages/compte/profil').then((m) => m.PageProfil),
+      },
+      {
+        path: 'connexion',
+        title: 'Connexion',
+        canActivate: [invite],
+        loadComponent: () => import('./pages/compte/connexion').then((m) => m.PageConnexion),
+      },
+      {
+        path: 'inscription',
+        title: 'Créer un compte',
+        canActivate: [invite],
+        loadComponent: () => import('./pages/compte/inscription').then((m) => m.PageInscription),
+      },
+      {
+        path: 'compte/activation/:uid/:jeton',
+        title: 'Confirmation du compte',
+        loadComponent: () => import('./pages/compte/liens-email').then((m) => m.PageActivation),
+      },
+      {
+        path: 'compte/renvoyer-confirmation',
+        title: 'Nouveau lien de confirmation',
+        loadComponent: () => import('./pages/compte/liens-email').then((m) => m.PageRenvoiActivation),
+      },
+      {
+        path: 'compte/email/:jeton',
+        title: 'Confirmation de l’adresse email',
+        loadComponent: () => import('./pages/compte/liens-email').then((m) => m.PageConfirmationEmail),
+      },
+      {
+        path: 'mot-de-passe-oublie',
+        title: 'Mot de passe oublié',
+        loadComponent: () => import('./pages/compte/liens-email').then((m) => m.PageMotDePasseOublie),
+      },
+      {
+        path: 'compte/mot-de-passe/nouveau/:uid/:jeton',
+        title: 'Nouveau mot de passe',
+        loadComponent: () => import('./pages/compte/liens-email').then((m) => m.PageNouveauMotDePasse),
+      },
+    ],
+  },
+  {
+    path: 'gestion',
+    canActivate: [gestionnaire],
+    loadComponent: () => import('./coque/coque-gestion').then((m) => m.CoqueGestion),
+    children: [
+      {
+        path: '',
+        title: 'Tableau de bord',
+        loadComponent: () => import('./pages/gestion/tableau-de-bord').then((m) => m.PageTableauDeBord),
+      },
+      {
+        path: 'signalements',
+        title: 'Traitement des signalements',
+        loadComponent: () => import('./pages/gestion/signalements').then((m) => m.PageGestionSignalements),
+      },
+      {
+        path: 'signalements/:id',
+        title: 'Traiter un signalement',
+        loadComponent: () => import('./pages/gestion/signalement').then((m) => m.PageGestionSignalement),
+      },
+      {
+        path: 'statistiques',
+        title: 'Statistiques',
+        loadComponent: () => import('./pages/gestion/statistiques').then((m) => m.PageStatistiques),
+      },
+      {
+        path: 'delais',
+        title: 'Délais de traitement',
+        loadComponent: () => import('./pages/gestion/delais').then((m) => m.PageDelais),
+      },
+      {
+        path: 'notifications',
+        title: 'Notifications',
+        loadComponent: () => import('./pages/compte/notifications').then((m) => m.PageNotifications),
+      },
+      {
+        path: 'rapports',
+        title: 'Rapports PDF',
+        loadComponent: () => import('./pages/gestion/rapports').then((m) => m.PageRapports),
+      },
+      {
+        path: 'utilisateurs',
+        title: 'Comptes',
+        canActivate: [administrateur],
+        loadComponent: () => import('./pages/gestion/utilisateurs').then((m) => m.PageUtilisateurs),
+      },
+    ],
+  },
+  // Anciennes adresses du site Django
+  { path: 'dashboard-admin', redirectTo: 'gestion' },
+  { path: 'mot-de-passe-oublie/envoye', redirectTo: 'mot-de-passe-oublie' },
+  {
+    path: '**',
+    title: 'Page introuvable',
+    loadComponent: () => import('./coque/coque-publique').then((m) => m.CoquePublique),
+    children: [{ path: '', loadComponent: () => import('./pages/introuvable/introuvable').then((m) => m.PageIntrouvable) }],
+  },
+];

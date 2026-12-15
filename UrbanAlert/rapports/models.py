@@ -64,6 +64,16 @@ class RapportPDF(models.Model):
     # Date de génération automatique
     date_generation = models.DateTimeField(auto_now_add=True)
 
+    # Rapport d'un service (sa catégorie seulement) ; vide = rapport
+    # général de l'administrateur, toutes catégories confondues
+    categorie = models.ForeignKey(
+        'signalements.CategorieProbleme',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='rapports'
+    )
+
     class Meta:
         verbose_name = "Rapport PDF"
         verbose_name_plural = "Rapports PDF"

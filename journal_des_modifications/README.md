@@ -1,20 +1,60 @@
 # Journal des modifications — UrbanAlert
 
-Ce dossier garde la trace de **toutes les modifications** apportées au projet,
+Ce dossier décrit **l'état actuel du projet et tout ce qui a été modifié**,
 pour que chaque membre du binôme sache ce qui a changé, pourquoi, et ce qu'il
-doit faire de son côté après un `git pull`.
+doit faire après un `git pull`.
 
-## Règles
+## Règle de ce dossier
 
-- Une fiche par session de travail, nommée `AAAA-MM-JJ_sujet.md`.
-- Chaque fiche indique : la branche, les commits, ce qui a changé et pourquoi,
-  **les actions à faire après le pull**, et ce qui reste à faire.
-- On ajoute la fiche dans le même push que les modifications.
+- Une fiche **par thème**, jamais par date.
+- À chaque série de modifications, les fiches concernées sont **réécrites** :
+  elles décrivent les anciennes et les nouvelles modifications ensemble.
+  Il n'y a pas de fiches « ce que j'ai fait le 12 » qui s'empilent.
+- Les fiches sont modifiées dans le même push que le code.
 
-## Index
+## Les fiches
 
-| Date | Fiche | Branche | Résumé |
-|---|---|---|---|
-| 2026-12-09 | [Correctifs de l'audit : sécurité, bugs, design](2026-12-09_correctifs-audit.md) | `correctifs-critiques` | XSS, secrets, PDF privés, rôles, CSRF, brute-force, anti-spam, journal de modération, pagination, CSP, librairies locales, design mobile, 36 tests |
-| 2026-12-09 | [Règles de la base de données (section 1 de l'audit)](2026-12-09_regles-base-de-donnees.md) | `correctifs-critiques` | Workflow des statuts, GPS limité à Conakry, pas d'auto-vote, priorités, corbeille, date de modification, index en double, nettoyage des données, utilisateur PostgreSQL dédié, 52 tests |
-| 2026-12-09 | [Fusion, nettoyage des données et du code](2026-12-09_nettoyage.md) | `nettoyage-code-inutile` | PR #2 fusionnée, compte en double supprimé, auto-votes supprimés, photo compressée, fichiers et code inutiles supprimés |
+| Fiche | Contenu |
+|---|---|
+| [installation.md](installation.md) | **À lire après un `git pull`.** Prérequis (Python, PostgreSQL, Node), `.env`, migrations, construction de l'interface, lancement, tests |
+| [frontend-angular.md](frontend-angular.md) | La nouvelle interface Angular : organisation, design, **animations**, pages, carte, accessibilité, bugs trouvés en test |
+| [api.md](api.md) | L'API JSON de Django utilisée par Angular : routes, connexion, erreurs, tests |
+| [securite.md](securite.md) | Failles corrigées, rôles, CSRF, CSP, limites anti-spam, photos, production |
+| [base-de-donnees.md](base-de-donnees.md) | Règles en base : statuts, GPS à Conakry, votes, priorités, corbeille, **échéances, retards, doublons, les 8 nouvelles migrations**, utilisateur PostgreSQL dédié, commande `nettoyer_donnees` |
+| [categories-et-services.md](categories-et-services.md) | **Référence validée :** 9 catégories, 102 sous-catégories avec délais, un service par catégorie, rôles, droits de chacun, création des comptes d'agents, parcours d'un signalement, transparence |
+| [bilan-et-audit.md](bilan-et-audit.md) | **Bilan du projet, pen test (toutes les failles corrigées), logique métier, design, fonctionnalités faites et à faire** |
+| [donnees-locales.md](donnees-locales.md) | Nettoyage des données, des fichiers et du code (ce qui a été supprimé et pourquoi) |
+
+## Où en est le projet
+
+| Étape | Branche | État |
+|---|---|---|
+| Audit : sécurité, bugs, design | `correctifs-critiques` | Fusionné dans `main` (pull request #2) |
+| Règles de la base de données | `correctifs-critiques` | Fusionné dans `main` (pull request #2) |
+| Nettoyage des données et du code | `main` | Fait (commit `fd48c9e`) |
+| Interface refaite en Angular | `refonte-angular` | Poussée sur GitHub, **à fusionner dans `main`** |
+| **Services, délais, notifications, doublons, transparence, failles du pen test** | `refonte-angular` | Faits, testés, vérifiés dans le navigateur, poussés sur GitHub ; base `alert` d'Ibrahima migrée. **À fusionner dans `main`** |
+| Proposition « plateforme nationale » | `maquettes/` (hors git) | En attente de décision |
+
+## Tests automatiques
+
+| Partie | Commande | Résultat |
+|---|---|---|
+| Django (API, règles métier, sécurité, services) | `cd UrbanAlert && python manage.py test` | 95 tests, OK |
+| Angular (gardes de navigation) | `cd frontend && npx ng test --watch=false` | 6 tests, OK |
+
+## En résumé, après le `git pull` de la refonte
+
+```bash
+pip install -r requirements.txt
+mkdir -p sauvegardes && pg_dump -Fc -U postgres -f sauvegardes/alert-$(date +%F).dump alert
+cd UrbanAlert && python manage.py migrate && cd ..
+cd frontend && npm install && npm run build && cd ..
+cd UrbanAlert && python manage.py runserver
+```
+
+Puis ouvrir http://127.0.0.1:8000/. Le détail (dont le mode développement
+avec rechargement automatique et l'alerte quotidienne des retards) est dans
+[installation.md](installation.md). Les comptes des 9 services se créent
+ensuite depuis le site : **Gestion › Tableau de bord › Les services ›
+Créer son compte**.

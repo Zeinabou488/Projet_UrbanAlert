@@ -1,0 +1,438 @@
+// ==========================================
+// TYPES DES DONNÉES ÉCHANGÉES AVEC L'API DJANGO
+// (miroir de UrbanAlert/api/serialiseurs.py)
+// ==========================================
+
+export type CodeStatut = 'en_attente' | 'en_cours' | 'resolu' | 'rejete';
+export type CodePriorite = 'faible' | 'moyen' | 'eleve';
+export type NomRole = 'Citoyen' | 'Agent de service' | 'Administrateur';
+
+export interface Statut {
+  code: CodeStatut;
+  libelle: string;
+}
+
+export interface Priorite {
+  code: CodePriorite;
+  libelle: string;
+}
+
+/** Catégorie = un service de la ville (Routes et voirie, Eau potable...). */
+export interface Categorie {
+  id: number;
+  nom: string;
+  couleur: string;
+  icone: string;
+  /** Nom du service qui traite cette catégorie */
+  service: string;
+}
+
+export interface SousCategorie {
+  id: number;
+  nom: string;
+  description: string;
+  /** Délai cible de traitement, en jours */
+  delai_jours: number;
+  priorite_defaut: CodePriorite;
+  /** Jamais publiée (cas de maladie, racket...) */
+  sensible: boolean;
+}
+
+export interface Lieu {
+  id: number;
+  nom: string;
+}
+
+export interface Position {
+  lat: number;
+  lng: number;
+}
+
+export interface AuteurPublic {
+  username: string;
+  initiales: string;
+  photo: string | null;
+}
+
+export interface Utilisateur {
+  id: number;
+  username: string;
+  email: string;
+  telephone: string;
+  photo: string | null;
+  initiales: string;
+  role: NomRole;
+  est_agent: boolean;
+  est_administrateur: boolean;
+  est_superutilisateur: boolean;
+  /** Service de l'agent (null pour un citoyen ou l'administrateur général) */
+  service: Categorie | null;
+  date_creation: string;
+}
+
+/** Le compte connecté, tel qu'il se voit lui-même. */
+export interface UtilisateurSession extends Utilisateur {
+  /** Agent d'un service ou administrateur : accès à l'espace de gestion */
+  est_gestionnaire: boolean;
+  /** Nouvelle adresse en attente de confirmation par lien */
+  nouvel_email: string;
+  recevoir_emails: boolean;
+  notifications_non_lues: number;
+}
+
+export interface UtilisateurGestion extends Utilisateur {
+  role_id: number | null;
+  est_actif: boolean;
+  email_verifie: boolean;
+  derniere_connexion: string | null;
+  nb_signalements: number | null;
+}
+
+// --- Référentiel ---
+
+export interface Referentiel {
+  communes: (Lieu & { quartiers: Lieu[] })[];
+  categories: (Categorie & { description: string; sous_categories: SousCategorie[] })[];
+  statuts: Statut[];
+  priorites: Priorite[];
+  transitions: Record<CodeStatut, CodeStatut[]>;
+  roles: Lieu[];
+  zone: { sud_ouest: [number, number]; nord_est: [number, number] };
+  photos_max: number;
+  description_max: number;
+}
+
+// --- Signalements ---
+
+export interface ResumeSignalement {
+  id: number;
+  titre: string;
+  extrait: string;
+  statut: Statut;
+  priorite: Priorite;
+  urgence: boolean;
+  categorie: Categorie;
+  sous_categorie: Lieu & { sensible: boolean };
+  commune: Lieu;
+  quartier: Lieu;
+  adresse: string;
+  position: Position | null;
+  nb_votes: number;
+  nb_commentaires: number;
+  photo: string | null;
+  /** Résolu avec une photo des travaux terminés */
+  resolu_avec_photo: boolean;
+  anonyme: boolean;
+  auteur: AuteurPublic | null;
+  /** Date limite de traitement fixée à la réception */
+  echeance: string | null;
+  en_retard: boolean;
+  date_creation: string;
+  date_modification: string;
+  date_resolution: string | null;
+}
+
+export interface EtapeHistorique {
+  id: number;
+  date: string;
+  ancien: Statut | null;
+  nouveau: Statut;
+  note: string;
+  par: string | null;
+}
+
+export interface Commentaire {
+  id: number;
+  auteur: AuteurPublic;
+  /** Écrit par l'auteur du signalement */
+  de_l_auteur: boolean;
+  contenu: string;
+  date: string;
+  est_a_moi: boolean;
+  masque?: boolean;
+}
+
+export interface Photo {
+  id: number;
+  url: string;
+  moment: 'avant' | 'apres';
+  date: string;
+}
+
+export interface DetailSignalement extends ResumeSignalement {
+  description: string;
+  est_clos: boolean;
+  delai_resolution_jours: number | null;
+  delai_cible_jours: number;
+  /** Photos envoyées avec le signalement */
+  photos: Photo[];
+  /** Photos des travaux terminés, ajoutées par le service */
+  photos_apres: Photo[];
+  doublon_de: { id: number; titre: string } | null;
+  historique: EtapeHistorique[];
+  commentaires: Commentaire[];
+}
+
+export interface DetailPublic extends DetailSignalement {
+  est_auteur: boolean;
+  a_vote: boolean;
+  peut_voter: boolean;
+  peut_gerer: boolean;
+}
+
+export interface ActionsPossibles {
+  statuts_proposes: Statut[];
+  note_obligatoire: boolean;
+  rejet_possible: boolean;
+  /** Pas encore de photo « après » : à joindre pour passer à « résolu » */
+  photo_apres_requise: boolean;
+  modifiable: boolean;
+}
+
+export interface EntreeJournal {
+  id: number;
+  type: string;
+  libelle: string;
+  signalement_id: number | null;
+  signalement_numero: number | null;
+  signalement_titre: string;
+  motif: string;
+  par: string | null;
+  date: string;
+}
+
+export interface DetailGestion extends DetailSignalement {
+  /** Ce compte traite ce signalement (sinon : lecture seule) */
+  peut_agir: boolean;
+  contact: { username: string; email: string; telephone: string } | null;
+  actions: ActionsPossibles | null;
+  journal: EntreeJournal[];
+}
+
+export interface PointCarte {
+  id: number;
+  titre: string;
+  statut: CodeStatut;
+  urgence: boolean;
+  categorie_id: number;
+  couleur: string;
+  commune: string;
+  quartier: string;
+  nb_votes: number;
+  date_creation: string;
+  lat: number;
+  lng: number;
+}
+
+export interface GroupeCarte {
+  lat: number;
+  lng: number;
+  nb: number;
+}
+
+export interface Carte {
+  points: PointCarte[];
+  /** Points proches regroupés (beaucoup de signalements dans la zone) */
+  groupes: GroupeCarte[];
+  total: number;
+  /** Nombre de signalements par catégorie dans la zone */
+  par_categorie: Record<string, number>;
+}
+
+export interface ZoneCarte {
+  sud: number;
+  ouest: number;
+  nord: number;
+  est: number;
+  zoom: number;
+}
+
+export interface SignalementProche extends ResumeSignalement {
+  distance_m: number;
+  a_vote: boolean;
+  est_auteur: boolean;
+}
+
+export interface Pagination {
+  page: number;
+  pages: number;
+  total: number;
+  par_page: number;
+}
+
+export interface Page<T> {
+  resultats: T[];
+  pagination: Pagination;
+}
+
+export interface Filtres {
+  commune?: string | number | null;
+  categorie?: string | number | null;
+  statut?: string | null;
+  priorite?: string | null;
+  urgence?: boolean | null;
+  retard?: boolean | null;
+  sous_categorie?: string | number | null;
+  perimetre?: 'service' | 'tous' | null;
+  date_debut?: string | null;
+  date_fin?: string | null;
+  recherche?: string | null;
+  tri?: string | null;
+  page?: number | null;
+}
+
+// --- Écrans ---
+
+export interface Accueil {
+  chiffres: {
+    total: number;
+    resolus: number;
+    en_cours: number;
+    urgences: number;
+    quartiers: number;
+    taux_resolution: number;
+    ce_mois: number;
+  };
+  a_la_une: ResumeSignalement[];
+  derniers_resolus: ResumeSignalement[];
+  par_categorie: (Categorie & { nb: number })[];
+}
+
+export interface CompteursStatuts {
+  total: number;
+  en_attente: number;
+  en_cours: number;
+  resolus: number;
+  rejetes: number;
+}
+
+export interface MonSignalement extends ResumeSignalement {
+  /** Retiré du site par un service */
+  supprime: boolean;
+  motif_suppression: string;
+}
+
+export interface MesSignalements {
+  compteurs: CompteursStatuts & { votes_recus: number; supprimes: number };
+  resultats: MonSignalement[];
+}
+
+/** Indicateurs d'un service ou d'une commune (page Transparence). */
+export interface Indicateurs {
+  total: number;
+  resolus: number;
+  en_cours: number;
+  en_attente: number;
+  en_retard: number;
+  taux_resolution: number;
+  delai_moyen_jours: number | null;
+  /** % des problèmes résolus avant leur échéance */
+  respect_des_delais: number | null;
+}
+
+export interface Transparence {
+  periode: '30' | '90' | '365' | 'tout';
+  global: Indicateurs;
+  communes: (Lieu & Indicateurs)[];
+  services: (Categorie & Indicateurs)[];
+}
+
+export interface CompteursGestion extends CompteursStatuts {
+  en_retard: number;
+}
+
+export interface TableauDeBord {
+  /** Service de l'agent (null : administrateur général) */
+  service: Categorie | null;
+  compteurs: CompteursGestion & {
+    aujourd_hui: number;
+    urgences: number;
+    echeance_7_jours: number;
+    taux_resolution: number;
+    utilisateurs_actifs: number | null;
+    a_traiter: number;
+  };
+  quatorze_jours: { date: string; nb: number }[];
+  urgences: SignalementGestion[];
+  retards: SignalementGestion[];
+  derniers: SignalementGestion[];
+  par_commune: (Lieu & { nb: number })[];
+  journal: EntreeJournal[];
+  /** Administrateur général : les 9 services */
+  services?: (Categorie & Indicateurs & { agents: number })[];
+}
+
+export interface SignalementGestion extends ResumeSignalement {
+  peut_agir: boolean;
+  actions?: ActionsPossibles | null;
+}
+
+export interface SousCategorieDelai extends SousCategorie {
+  ouverts: number;
+  en_retard: number;
+}
+
+export interface Delais {
+  peut_changer_sensible: boolean;
+  categories: (Categorie & { sous_categories: SousCategorieDelai[] })[];
+}
+
+export interface NotificationSite {
+  id: number;
+  type: 'nouveau' | 'statut' | 'rejet' | 'suppression' | 'transfert' | 'doublon' | 'commentaire' | 'retard';
+  titre: string;
+  message: string;
+  lien: string;
+  lue: boolean;
+  date: string;
+}
+
+export interface PageNotifications extends Page<NotificationSite> {
+  non_lues: number;
+}
+
+export interface PageGestion extends Page<SignalementGestion> {
+  compteurs: CompteursGestion;
+}
+
+export interface Statistiques {
+  service: Categorie | null;
+  compteurs: CompteursGestion & {
+    taux_resolution: number;
+    delai_moyen_jours: number | null;
+    respect_des_delais: number | null;
+    urgences: number;
+  };
+  /** Par catégorie (administrateur) ou par sous-catégorie (service) */
+  repartition_par: 'categorie' | 'sous_categorie';
+  par_categorie: (Categorie & { nb: number })[];
+  par_commune: (Lieu & { nb: number; resolus: number; taux_resolution: number; en_retard: number })[];
+  par_priorite: (Priorite & { nb: number })[];
+  mensuel: { mois: string; libelle: string; nb: number; resolus: number }[];
+  plus_confirmes: ResumeSignalement[];
+}
+
+export interface Rapport {
+  id: number;
+  type: 'hebdomadaire' | 'mensuel';
+  libelle: string;
+  periode_debut: string;
+  periode_fin: string;
+  service: Categorie | null;
+  genere_par: string | null;
+  date_generation: string;
+  disponible: boolean;
+}
+
+export interface PageUtilisateurs extends Page<UtilisateurGestion> {
+  compteurs: { total: number; actifs: number; agents: number; non_confirmes: number };
+}
+
+// --- Erreurs ---
+
+export interface ErreurApi {
+  erreur: string;
+  code?: string;
+  champs?: Record<string, string[]>;
+  statut: number;
+}

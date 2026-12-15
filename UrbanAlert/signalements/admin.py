@@ -35,15 +35,15 @@ class HistoriqueInline(admin.TabularInline):
 
 @admin.register(CategorieProbleme)
 class CategorieProblemeAdmin(admin.ModelAdmin):
-    list_display = ['nom', 'couleur', 'icone']
+    list_display = ['nom', 'service', 'ordre', 'couleur', 'icone']
     search_fields = ['nom']
     inlines = [SousCategorieInline]
 
 
 @admin.register(SousCategorie)
 class SousCategorieAdmin(admin.ModelAdmin):
-    list_display = ['nom', 'categorie']
-    list_filter = ['categorie']
+    list_display = ['nom', 'categorie', 'delai_jours', 'priorite_defaut', 'sensible']
+    list_filter = ['categorie', 'sensible', 'priorite_defaut']
     search_fields = ['nom', 'categorie__nom']
 
 
@@ -97,7 +97,7 @@ class SignalementAdmin(admin.ModelAdmin):
 
 @admin.register(PhotoSignalement)
 class PhotoSignalementAdmin(admin.ModelAdmin):
-    list_display = ['id', 'signalement', 'date_upload']
+    list_display = ['id', 'signalement', 'moment', 'date_upload']
     readonly_fields = ['date_upload']
 
 

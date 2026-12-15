@@ -1,0 +1,103 @@
+.filtres-comptes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+
+  .recherche {
+    display: block;
+    flex: 1;
+    min-width: 14rem;
+  }
+
+  select { width: auto; }
+}
+
+.compte {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+}
+
+.vous {
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: var(--r-rond);
+  background: var(--signal);
+  font-size: var(--t-xs);
+  font-weight: 800;
+}
+
+.role {
+  display: inline-block;
+  padding: 0.15rem 0.6rem 0.1rem;
+  border-radius: var(--r-rond);
+  background: var(--surface-2);
+  font-size: var(--t-xs);
+  font-weight: 800;
+  white-space: nowrap;
+
+  &[data-role='Agent de service'] { background: var(--lagune-pale); color: var(--lagune-texte); }
+  &[data-role='Administrateur'] { background: var(--signal-pale); color: var(--encre); }
+}
+
+tr.inactif td { color: var(--texte-3); }
+
+tr.inactif ua-avatar { opacity: 0.5; }
+
+.actions-ligne {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+
+.edition { --espace: 1rem; }
+
+.actions-dialogue {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 0.5rem;
+}
+
+// Petit écran (la mise en carte vient de signalements.scss) :
+// le compte sur toute la largeur, puis rôle, état et actions sur une ligne
+@media (max-width: 560px) {
+  .tableau tbody tr { grid-template-columns: auto 1fr auto; }
+  .col-compte { grid-column: 1 / -1; min-width: 0; }
+  .col-role { grid-column: 1; }
+  .col-etat { grid-column: 2; }
+  .col-actions { grid-column: 3; }
+  .compte strong, .compte .petit { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+.service-compte {
+  display: block;
+  margin-top: 0.25rem;
+  padding-left: 0.5rem;
+  border-left: 3px solid var(--c);
+  color: var(--texte-2);
+  font-size: var(--t-xs);
+  font-weight: 600;
+}
+
+.deux-colonnes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+
+  @media (max-width: 560px) { grid-template-columns: minmax(0, 1fr); }
+}
+
+.ligne-mdp {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}

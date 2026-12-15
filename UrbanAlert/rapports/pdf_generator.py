@@ -15,10 +15,11 @@ from reportlab.platypus import (
 )
 from reportlab.lib.enums import TA_CENTER, TA_LEFT
 
-from django.db.models import Count
+from django.db.models import Count, F
+from django.utils import timezone
 from signalements.models import (
     STATUT_EN_ATTENTE, STATUT_EN_COURS, STATUT_REJETE, STATUT_RESOLU,
-    CategorieProbleme, Signalement, compter_signalements, taux_resolution,
+    CategorieProbleme, Signalement, SousCategorie, compter_signalements, taux_resolution,
 )
 from localisation.models import Commune
 
@@ -33,7 +34,7 @@ ROUGE = colors.HexColor('#e74c3c')
 ORANGE = colors.HexColor('#f39c12')
 
 
-def generer_pdf_rapport(type_rapport: str, debut: date, fin: date) -> bytes:
+def generer_pdf_rapport(type_rapport: str, debut: date, fin: date, categorie=None) -> bytes:
     """
     Génère le contenu binaire d'un rapport PDF UrbanAlert.
 
@@ -41,6 +42,8 @@ def generer_pdf_rapport(type_rapport: str, debut: date, fin: date) -> bytes:
         type_rapport: 'hebdomadaire' ou 'mensuel'
         debut: date de début de la période
         fin: date de fin de la période
+        categorie: catégorie d'un service (rapport limité à ce service),
+                   ou None pour le rapport général
 
     Returns:
         bytes : contenu du PDF
@@ -99,6 +102,10 @@ def generer_pdf_rapport(type_rapport: str, debut: date, fin: date) -> bytes:
     # ======================
 
     elements.append(Paragraph("UrbanAlert", style_titre))
+    if categorie is not None:
+        elements.append(Paragraph(
+            f"{categorie.service or categorie.nom} — {categorie.nom}", style_sous_titre
+        ))
     elements.append(Paragraph(
         f"Rapport {type_rapport.capitalize()} — "
         f"Du {debut.strftime('%d/%m/%Y')} au {fin.strftime('%d/%m/%Y')}",
@@ -120,6 +127,10 @@ def generer_pdf_rapport(type_rapport: str, debut: date, fin: date) -> bytes:
         date_creation__date__gte=debut,
         date_creation__date__lte=fin
     )
+    filtre_service = {}
+    if categorie is not None:
+        signalements_periode = signalements_periode.filter(sous_categorie__categorie=categorie)
+        filtre_service = {'sous_categorie__categorie': categorie}
 
     total = signalements_periode.count()
     en_attente = signalements_periode.filter(statut__code=STATUT_EN_ATTENTE).count()
@@ -127,6 +138,10 @@ def generer_pdf_rapport(type_rapport: str, debut: date, fin: date) -> bytes:
     resolus = signalements_periode.filter(statut__code=STATUT_RESOLU).count()
     rejetes = signalements_periode.filter(statut__code=STATUT_REJETE).count()
     urgences = signalements_periode.filter(est_urgence=True).count()
+    en_retard = signalements_periode.en_retard(timezone.now()).count()
+    dans_les_delais = signalements_periode.filter(
+        statut__code=STATUT_RESOLU, date_resolution__lte=F('date_echeance')
+    ).count()
 
     # Taux calculé sans les signalements rejetés
     taux = taux_resolution(resolus, total - rejetes)
@@ -145,6 +160,8 @@ def generer_pdf_rapport(type_rapport: str, debut: date, fin: date) -> bytes:
         ['Résolus', str(resolus)],
         ['Rejetés', str(rejetes)],
         ['Signalements d\'urgence', str(urgences)],
+        ['En retard (délai cible dépassé)', str(en_retard)],
+        ['Résolus dans les délais', f"{dans_les_delais} sur {resolus}"],
         ['Taux de résolution', f"{taux} %"],
     ]
 
@@ -172,22 +189,35 @@ def generer_pdf_rapport(type_rapport: str, debut: date, fin: date) -> bytes:
     # SECTION 2 : PAR CATÉGORIE
     # ======================
 
-    elements.append(Paragraph("2. Signalements par catégorie", style_section))
+    if categorie is not None:
+        elements.append(Paragraph("2. Signalements par sous-catégorie", style_section))
+        par_cat = (
+            SousCategorie.objects.filter(categorie=categorie)
+            .annotate(nb=compter_signalements(
+                'signalements',
+                date_creation__date__gte=debut,
+                date_creation__date__lte=fin,
+            ))
+            .filter(nb__gt=0)
+            .order_by('-nb', 'ordre')
+        )
+        cat_data = [['Sous-catégorie', 'Nombre de signalements', 'Pourcentage']]
+    else:
+        elements.append(Paragraph("2. Signalements par catégorie", style_section))
+        par_cat = (
+            CategorieProbleme.objects
+            .annotate(nb=compter_signalements(
+                'sous_categories__signalements',
+                date_creation__date__gte=debut,
+                date_creation__date__lte=fin,
+            ))
+            .order_by('-nb', 'ordre')
+        )
+        cat_data = [['Catégorie', 'Nombre de signalements', 'Pourcentage']]
 
-    par_cat = (
-        CategorieProbleme.objects
-        .annotate(nb=compter_signalements(
-            'sous_categories__signalements',
-            date_creation__date__gte=debut,
-            date_creation__date__lte=fin,
-        ))
-        .order_by('-nb')
-    )
-
-    cat_data = [['Catégorie', 'Nombre de signalements', 'Pourcentage']]
     for cat in par_cat:
         pct = round((cat.nb / total * 100) if total > 0 else 0, 1)
-        cat_data.append([cat.nom, str(cat.nb), f"{pct} %"])
+        cat_data.append([cat.nom[:60], str(cat.nb), f"{pct} %"])
 
     table_cat = Table(cat_data, colWidths=[9 * cm, 4 * cm, 3 * cm])
     table_cat.setStyle(TableStyle([
@@ -219,6 +249,7 @@ def generer_pdf_rapport(type_rapport: str, debut: date, fin: date) -> bytes:
             'quartiers__signalements',
             date_creation__date__gte=debut,
             date_creation__date__lte=fin,
+            **filtre_service,
         ))
         .order_by('-nb')
     )

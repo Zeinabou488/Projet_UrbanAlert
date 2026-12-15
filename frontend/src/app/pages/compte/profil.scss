@@ -1,0 +1,72 @@
+.profil {
+  padding-block: 2rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.carte-identite {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  margin-bottom: 0.5rem;
+
+  p {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 0.35rem;
+  }
+}
+
+.role {
+  padding: 0.15rem 0.6rem 0.1rem;
+  border-radius: var(--r-rond);
+  background: var(--surface-2);
+  color: var(--encre);
+  font-size: var(--t-xs);
+  font-weight: 800;
+
+  &[data-role='Agent de service'] { background: var(--lagune-pale); color: var(--lagune-texte); }
+  &[data-role='Administrateur'] { background: var(--signal); }
+}
+
+.section {
+  padding: clamp(1.25rem, 0.9rem + 1.5vw, 1.9rem);
+
+  h2 { font-size: var(--t-lg); }
+
+  .pile { margin-top: 1.1rem; }
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+}
+
+.email-attente {
+  display: flex;
+  gap: 0.45rem;
+  align-items: flex-start;
+  margin-top: 0.45rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: var(--r-s);
+  background: var(--signal-pale);
+  color: var(--ambre-texte);
+  font-size: var(--t-sm);
+
+  ua-icone { margin-top: 0.15rem; }
+}
+
+.preference {
+  align-items: flex-start;
+  margin-top: 0.5rem;
+  padding: 0.9rem 1rem;
+  border: 1.5px solid var(--trait);
+  border-radius: var(--r-m);
+
+  > span { display: flex; flex-direction: column; gap: 0.15rem; }
+}

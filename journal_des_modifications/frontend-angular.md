@@ -1,0 +1,243 @@
+# Interface Angular
+
+Tout le site a été refait en **Angular 22** dans le dossier `frontend/`. Les
+pages HTML de Django (Bootstrap) ont été supprimées. Django ne sert plus que
+l'API JSON, l'administration technique (`/console-django/`) et l'interface
+construite.
+
+- **Branche :** `refonte-angular`
+- **Lancer, construire, tester :** voir [installation.md](installation.md)
+- **API utilisée :** voir [api.md](api.md)
+
+---
+
+## 1. Choix techniques
+
+| Choix | Pourquoi |
+|---|---|
+| Composants autonomes (*standalone*), sans `NgModule` | Moins de code, chaque fichier déclare ce qu'il utilise |
+| Signaux (`signal`, `computed`) et détection *zoneless* | Mises à jour ciblées, application plus légère |
+| Syntaxe `@if` / `@for` / `@let` | Gabarits plus lisibles |
+| Pages chargées à la demande (`loadComponent`) | Le premier chargement ne pèse que **100 Ko** (compressé), animations comprises ; la carte, les graphiques ou l'espace de gestion se téléchargent seulement quand on les ouvre |
+| Transitions de page (View Transitions) | Passage fluide d'une page à l'autre ; la photo d'une fiche « voyage » jusqu'à la page de détail. Désactivé si l'utilisateur a demandé moins d'animations |
+| Animations sans bibliothèque | Directives maison + CSS : rien à télécharger en plus, et aucun cycle Angular à chaque mouvement de souris (voir § 4) |
+| Filtres dans l'adresse (`?commune=3&urgence=1`) | Une recherche se partage par lien et survit au bouton « retour » |
+| Angular CDK (menus) | Menus accessibles au clavier sans réinventer la roue |
+
+Bibliothèques : Leaflet (carte), Chart.js (graphiques), Lucide (icônes),
+police Overpass. Toutes incluses dans le build : aucun CDN.
+
+## 2. Organisation du code (`frontend/src/app/`)
+
+| Dossier | Contenu |
+|---|---|
+| `core/` | Services partagés : `api.ts` (tous les appels à Django), `session.ts` (utilisateur connecté, son service, notifications non lues), `referentiel.ts` (catégories, communes…), `notifications.ts`, `gardes.ts` (pages réservées : `connecte`, `gestionnaire`, `administrateur`, `invite`), `resolveurs.ts` (détail chargé avant d'ouvrir la page), `titre.ts` (titre de l'onglet), `modeles.ts` (types des données de l'API) |
+| `coque/` | Les deux « coques » : `coque-publique` (en-tête, menu mobile, pied de page) et `coque-gestion` (barre latérale de l'espace de gestion) |
+| `partage/` | Composants réutilisés : carte (avec regroupement), fiche de signalement, badges, filtres, dépôt de photos, graphique, boîte de dialogue, pagination, icônes, logo, **`cloche.ts`** (notifications), `outils.ts` (pipes de dates, pluriels, nom de service), **`animations.ts`** (apparitions, compteurs, inclinaison, boutons aimantés, pastille de menu) |
+| `pages/` | Une page par dossier : `accueil`, `signalements` (liste, détail, formulaire), `carte`, `transparence`, `compte` (dont notifications), `gestion` (dont délais), `introuvable` |
+| `../styles/` | Styles globaux : `_jetons.scss` (couleurs, tailles, ombres, durées), `_base.scss`, `_controles.scss` (boutons, champs), `_surfaces.scss` (panneaux, badges, carte), `_mouvement.scss` (apparitions, reflets, contour lumineux, transitions de page) |
+
+## 3. Design « Panneau »
+
+L'identité s'inspire des **panneaux de signalisation** : le jaune sert à agir,
+l'encre à lire, et les couleurs d'état ne servent qu'aux états.
+
+| Couleur | Code | Usage |
+|---|---|---|
+| Encre | `#0f2a3d` | Texte, boutons secondaires, barre de gestion |
+| Papier | `#f4f5f1` | Fond des pages |
+| Jaune signal | `#ffc21a` | Bouton « Signaler », logo, éléments actifs |
+| Mangrove | `#12805c` | Résolu |
+| Latérite | `#d2401e` | Urgence, erreurs |
+| Lagune | `#2563c9` | En cours |
+| Ambre | — | En attente |
+
+- **Police Overpass**, dessinée d'après la signalisation routière ; échelle de
+  tailles régulière (rapport 1,25).
+- Le logo est un losange jaune « ! » ; la page 404 reprend ce panneau.
+- Les animations sont décrites au § 4. Elles sont toutes coupées si le
+  système demande moins d'animations.
+
+## 4. Animations
+
+### La lampe torche, retirée
+
+Une première version éclairait l'élément visé par la souris et assombrissait
+le reste de la page. Trop fatigante pour les yeux : elle a été **retirée**
+(fichiers `partage/torche.ts` et `torche.spec.ts` supprimés, bouton « lampe »
+enlevé de l'en-tête et de la barre de gestion).
+
+### Outils d'animation (`partage/animations.ts`)
+
+| Outil | Effet | Utilisé sur |
+|---|---|---|
+| `uaApparition` | L'élément apparaît en entrant dans l'écran (variantes : monte, gauche, droite, zoom, `groupe` = les enfants arrivent un à un) | Blocs de l'accueil, indicateurs, chronologie du suivi |
+| `ua-compteur` | Le nombre défile jusqu'à sa valeur quand il devient visible (format français : « 33,3 % ») ; les lecteurs d'écran lisent directement la valeur finale | Chiffres de l'accueil, tableau de bord, statistiques |
+| `uaPointeur` | Donne au CSS la position du curseur sur l'élément | Inclinaison 3D, reflet, contour lumineux, loupe |
+| `uaAimant` | Le bouton glisse de quelques pixels vers le curseur | Boutons principaux de l'accueil, « Moi aussi » |
+| `uaPastille` | Une pastille glisse sous le lien survolé d'un menu | Menu de l'en-tête, barre latérale de gestion |
+
+### Où les voir
+
+- **Accueil** : titre dévoilé mot par mot, panneau jaune qui s'incline vers le
+  curseur (son ombre glisse à l'opposé), carte en parallaxe au défilement,
+  chiffres qui défilent, barres des catégories qui poussent, pointillés du
+  parcours qui se tracent et coche finale dessinée, lueur jaune qui suit la
+  souris dans le bloc final et ruban de chantier qui défile au survol.
+- **Fiches de signalement** : contour jaune qui s'allume côté curseur, reflet,
+  photo qui grossit ; les fiches de l'accueil s'inclinent en 3D.
+- **Passage au détail** : la photo et le titre de la fiche cliquée glissent
+  jusqu'à leur place dans la page de détail. Pour cela, le détail est chargé
+  **avant** de changer de page (`core/resolveurs.ts`).
+- **Détail** : loupe qui suit la souris sur la photo, chronologie qui se
+  déroule, gerbe d'étincelles et « +1 » quand on confirme un problème.
+- **Formulaire « Signaler »** : les étapes glissent dans le sens de la marche
+  (vers la gauche en avançant, vers la droite en revenant), tuiles de catégorie
+  qui arrivent une à une, **pluie de confettis** aux couleurs du site à
+  l'envoi.
+- **Connexion / inscription** : le petit panneau arrive en se balançant ; un
+  message d'erreur fait une petite secousse.
+- **Espace de gestion** : indicateurs qui s'inclinent et dont le trait
+  d'accent se dessine, compteurs, graphiques dessinés quand ils entrent dans
+  l'écran (barres et points un à un), lignes des tableaux qui arrivent en
+  cascade.
+- **Partout** : boutons pleins traversés par un trait de lumière au survol,
+  barre jaune de progression de lecture sous l'en-tête, en-tête et barre
+  latérale qui restent immobiles pendant les changements de page.
+
+## 5. Pages
+
+### Public
+
+| Adresse | Page |
+|---|---|
+| `/` | Accueil : carte de Conakry en fond, panneau jaune « Signalez ce qui ne va pas dans votre quartier », chiffres clés, problèmes les plus confirmés, répartition par catégorie, les 4 étapes du traitement, derniers problèmes résolus |
+| `/signalements` | Liste + carte côte à côte (une seule à la fois sur téléphone, bouton Liste / Carte), filtres, survol synchronisé liste ↔ carte, pagination |
+| `/signalements/:id` | Détail : photos avec agrandissement, **avant / après** une fois résolu, service chargé et échéance (badge « En retard »), bandeau « doublon de… », « Moi aussi, je l'ai vu » (pas pour l'auteur), partage, suivi des étapes, mini-carte, discussion |
+| `/signaler` | Formulaire en 4 étapes (le problème, le lieu, les détails, vérification) : 9 catégories puis le type précis, **service destinataire et délai affichés**, **signalements semblables à moins de 100 m proposés** (bouton « Moi aussi »), avertissement pour les sujets sensibles non publiés ; plus de choix de priorité ni d'urgence ; description de 15 à 3 000 caractères ; brouillon conservé si on recharge la page, géolocalisation, jusqu'à 4 photos, barre de progression |
+| `/carte` | Carte plein écran avec filtres (statuts, urgences, catégories avec leur nombre) ; ne charge que la zone affichée et **regroupe les points** quand ils sont nombreux (pastille chiffrée, un clic zoome dessus) |
+| `/transparence` | Chiffres publics par service et par commune (30 jours, 3 mois, 12 mois, depuis le début), en cartes sur téléphone |
+| `/notifications` | Notifications du compte (aussi par la cloche de l'en-tête, rafraîchie chaque minute) |
+| `/compte/email/:jeton` | Confirmation d'une nouvelle adresse email |
+| `/connexion`, `/inscription` | Comptes ; lien pour renvoyer l'email d'activation si besoin |
+| `/compte/activation/...`, `/mot-de-passe-oublie`, `/compte/mot-de-passe/nouveau/...` | Liens reçus par email |
+| `/mes-signalements`, `/profil` | Suivi de ses signalements (onglet « Retirés » avec le motif) ; profil, mot de passe, nouvelle adresse « en attente de confirmation », interrupteur des emails de notification |
+
+Les anciennes adresses `/dashboard-admin` redirigent vers `/gestion`.
+
+### Espace de gestion (`/gestion`, agents de service et administrateur général)
+
+Chaque agent voit le nom de son service en haut du menu ; tout est limité à
+sa catégorie. L'administrateur général voit les 9 services.
+
+| Adresse | Page |
+|---|---|
+| `/gestion` | Tableau de bord : compteurs (dont **en retard**), nouveaux signalements sur 14 jours, urgences, **retards**, répartition par commune, journal des actions ; pour l'administrateur, **tableau des 9 services** (ouverts, retards, résolus, dans les délais, agents) avec un lien **« Créer son compte »** pour un service sans agent |
+| `/gestion/signalements` | **« Mon service / Tous les services »** (agents), onglets par statut, filtres, puce « En retard », tri « Échéance la plus proche », colonne échéance ; menu « Traiter » sur les lignes de son service, œil « lecture seule » sur les autres |
+| `/gestion/signalements/:id` | Fiche : traitement (photo « après » exigée pour « résolu »), **priorité et urgence**, **transférer à un autre service**, **marquer comme doublon** (signalements proches proposés), contact de l'auteur, historique, journal, masquage des commentaires avec motif ; bandeau « lecture seule » pour un autre service |
+| `/gestion/delais` | **Délai cible et priorité de départ** de chaque type de problème ; case « sensible » pour l'administrateur |
+| `/gestion/notifications` | Nouveaux signalements, retards, transferts du service |
+| `/gestion/statistiques` | Évolution mensuelle, catégories (types de problème pour un agent), priorités, communes avec retards, **part résolue dans les délais** |
+| `/gestion/rapports` | Rapports PDF (limités au service pour un agent) |
+| `/gestion/utilisateurs` | Comptes **(administrateur général)** : **créer un compte** (rôle, service, mot de passe initial généré), modifier rôle et service, filtres par rôle et service |
+
+Le menu « Traiter » ne propose que les étapes autorisées par le workflow
+(voir [base-de-donnees.md](base-de-donnees.md)) ; une note est demandée quand
+elle est obligatoire, un motif pour un rejet ou une suppression, une photo
+des travaux pour « résolu ».
+
+## 6. Carte
+
+- Fond **OpenStreetMap** (`tile.openstreetmap.org`), gratuit et sans clé.
+  Les fonds CARTO utilisés au début de la refonte exigent maintenant une clé
+  (« API KEY REQUIRED »), d'où le changement.
+- OpenStreetMap refuse les tuiles sans en-tête « Referer » : Django envoie
+  donc `strict-origin-when-cross-origin` (voir [securite.md](securite.md)).
+  Mention obligatoire « © les contributeurs d'OpenStreetMap » sur la carte et
+  dans le pied de page.
+- La carte ne sort pas de la zone de Conakry. La molette ne zoome qu'après un
+  clic sur la carte, pour ne pas bloquer le défilement de la page.
+- Repères colorés par statut ; les urgences ouvertes pulsent ; les résolus
+  sont estompés.
+- **Chargement par zone** : à chaque déplacement (après 250 ms d'arrêt), la
+  carte demande seulement les signalements de la zone visible. Au-delà de
+  300 points (sous le zoom 17), le serveur les regroupe par cases : une
+  pastille indique le nombre, un clic zoome de deux niveaux dessus.
+
+## 7. Accessibilité et confort
+
+- Lien « Aller au contenu », titres d'onglet explicites (« Carte · UrbanAlert »),
+  focus visible, menus et boîtes de dialogue utilisables au clavier.
+- Boutons icône avec un nom lisible par les lecteurs d'écran (y compris le
+  bouton « + » de l'en-tête sur téléphone et l'œil « lecture seule »).
+- Le titre animé de l'accueil est lu une seule fois (les mots animés sont
+  masqués aux lecteurs d'écran).
+- Liens du pied de page d'au moins 28 px de haut (cible tactile).
+- `/signalements` : un titre de niveau 2 (« Résultats ») avant les fiches.
+- Testé sur ordinateur (1280 et 1440 px) et téléphone (375 px) : aucune page
+  ne déborde horizontalement.
+- Réglage système « réduire les animations » respecté : apparitions,
+  compteurs, transitions de page et inclinaisons sont coupés.
+
+## 8. Tests
+
+- `frontend/src/app/core/gardes.spec.ts` : 6 tests des gardes de navigation
+  (Vitest). Ils échouent si le bug de la page blanche (ci-dessous) revient.
+- Animations vérifiées dans le navigateur, sur ordinateur et téléphone, en
+  visiteur, citoyen (vote, envoi d'un signalement) et administrateur, sur une
+  base temporaire supprimée ensuite.
+- Parcours complet vérifié dans le navigateur, sur une base temporaire :
+  inscription et activation par email, connexion (et message d'erreur),
+  signalement complet avec photo, commentaire, vote refusé à l'auteur,
+  changement de statut, masquage de commentaire, rapport PDF, changement de
+  rôle, accès refusé à un citoyen.
+- **Refonte des services, vérifiée le 15 décembre** sur une copie temporaire
+  de la base (supprimée ensuite) avec des comptes d'essai : tableau de bord
+  de l'administrateur, création d'un agent par « Créer son compte »,
+  changement de son service, tableau de bord de l'agent, résolution avec
+  photo « après », file « Tous les services » et lecture seule, transfert
+  vers un autre service, transparence, formulaire (service destinataire,
+  signalements proches), en-tête et file de gestion sur téléphone.
+
+## 9. Bugs trouvés pendant ces tests, et corrigés
+
+| Bug | Cause | Correction |
+|---|---|---|
+| **Page blanche** quand un citoyen ouvrait `/gestion` | `inject()` appelé après un `await` dans les gardes (erreur Angular NG0203) | Tous les `inject()` avant le premier `await` (`core/gardes.ts`) + tests |
+| Carte vide (« API KEY REQUIRED ») | Les fonds CARTO demandent maintenant une clé | Passage aux tuiles OpenStreetMap |
+| Le point « · » collé au mot suivant (« Infrastructure ·Routes ») | Dans la police Overpass, ce caractère a une largeur nulle | Ce seul caractère est dessiné par une police système (`_jetons.scss`) |
+| Texte des boîtes de dialogue aligné à droite dans les tableaux | Le `<dialog>` héritait de l'alignement de la cellule | Alignement remis à gauche dans le composant `Dialogue` |
+| Page de 540 px de large sur un téléphone de 375 px (statistiques, tableau de bord) | Une colonne de grille `1fr` s'élargit pour un graphique | `minmax(0, 1fr)` partout |
+| Tableaux de gestion illisibles sur téléphone, bouton « Traiter » hors écran | Tableau trop large | Sous 560 px, chaque ligne devient une carte (titre, puis statut et actions) |
+| Panneaux de la fiche moins larges que la photo sur téléphone | `align-items: start` hérité de la grille ordinateur | `stretch` en une colonne |
+| Ombre grise sur le bord gauche de l'espace de gestion (téléphone) | Le tiroir fermé gardait son ombre et restait atteignable au clavier | Ombre et visibilité seulement à l'ouverture |
+| Barre de défilement parasite à côté des onglets de statut | Le soulignement de l'onglet actif dépassait | Trait du bas dessiné à l'intérieur |
+| « Du … » et « au … » des dates séparés sur deux lignes | Retour à la ligne entre les deux champs | Les deux champs forment un seul bloc |
+| Liste des rôles : « Citoyen (par défaut) » et « Citoyen », dans l'ordre alphabétique | Option vide en plus des vrais rôles | Trois rôles dans l'ordre hiérarchique, Citoyen présélectionné |
+| « Traiter les 1 en attente », « 1 signalements au total », « 0 résolus », « – j » | Pluriels et unité non gérés | Accords corrects, pas d'unité quand il n'y a pas de délai |
+| Nom de catégorie qui poussait le badge de statut hors de la fiche | Le badge pouvait rétrécir | Le nom de catégorie se raccourcit en premier |
+| « 33.3 % » (point anglais) sur l'accueil et dans la gestion | Nombre affiché tel quel | Format français partout : « 33,3 % » |
+| « 1 problèmes signalés à Conakry » | Pluriel non géré | « 1 problème signalé » / « 6 problèmes signalés » |
+| Titre dédoublé pendant le passage fiche → détail | Ancien et nouveau titre visibles en même temps | L'ancien s'efface vite, le nouveau apparaît en fin de trajet |
+| Confettis coupés en haut de l'écran de réussite | Section en `overflow: clip` | Confettis moins hauts, seul le débordement horizontal est coupé |
+| « transmis au service Service de la voirie » | Les noms de service commencent déjà par « Service » | Pipe `service` : « transmis au service de la voirie » |
+| Onglets de la file à « Tous 2 » alors que la liste « Tous les services » en montrait 7 | Compteurs calculés sur le seul service | Compteurs du périmètre affiché (serveur) + test |
+| Dernière colonne de la file coupée à 1280 px | Libellé « Consulter » et titre trop large | Œil seul (avec nom accessible), colonne titre à 14 rem minimum |
+| Bouton menu ☰ coupé sur téléphone | Logo, +, cloche, avatar et menu ne tenaient pas en 375 px | Avatar masqué sous 520 px (le menu ☰ reprend ses liens) |
+| « Urgencedanger pour les personnes » | Angular supprime l'espace entre deux balises | Aide sur sa propre ligne |
+| Formulaire de création rouvert à chaque rechargement | `?nouveau=` restait dans l'adresse | Paramètre retiré après ouverture |
+| « 0 j » de délai moyen | Résolu le jour même | « moins d'1 j » |
+
+## 10. Limites connues
+
+- Avec un seul signalement, la carte de l'accueil zoome jusqu'au niveau de la
+  rue (zoom plafonné à 15). C'est voulu : le repère reste lisible.
+- Le serveur de tuiles d'OpenStreetMap est fait pour un usage modéré. Si le
+  site reçoit beaucoup de visites, prévoir un fournisseur de tuiles (avec
+  clé) ou son propre serveur.
+- La parallaxe de l'accueil et la barre de progression de lecture utilisent
+  les animations liées au défilement (`animation-timeline`) : visibles dans
+  Chrome, Edge et Safari récents ; ailleurs elles sont simplement absentes,
+  sans rien casser.
+- Dans un onglet en arrière-plan, le navigateur met les animations en pause :
+  les compteurs finissent leur course quand on revient sur l'onglet.

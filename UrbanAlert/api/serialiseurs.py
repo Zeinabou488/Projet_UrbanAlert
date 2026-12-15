@@ -1,0 +1,286 @@
+# ==========================================
+# SÉRIALISATION : modèles → dictionnaires JSON
+# Une seule source pour la forme des données envoyées à Angular.
+# Règle d'anonymat : l'auteur d'un signalement anonyme n'est jamais
+# envoyé, ni au public ni aux agents des services. Seul l'administrateur
+# général peut le voir (traitement des abus) : paramètre `identite`.
+# Cela vaut aussi pour ses commentaires sur son propre signalement.
+# ==========================================
+
+from signalements.models import PhotoSignalement, Signalement
+
+LIBELLES_PRIORITE = dict(Signalement.PRIORITE_CHOICES)
+
+AUTEUR_MASQUE = {'username': "Auteur du signalement", 'initiales': 'AS', 'photo': None}
+
+
+def date_iso(valeur):
+    return valeur.isoformat() if valeur else None
+
+
+def url_fichier(fichier):
+    return fichier.url if fichier else None
+
+
+def initiales(nom):
+    morceaux = [m for m in nom.replace('_', ' ').replace('.', ' ').split() if m]
+    if not morceaux:
+        return '?'
+    if len(morceaux) == 1:
+        return morceaux[0][:2].upper()
+    return (morceaux[0][0] + morceaux[1][0]).upper()
+
+
+# ------------------------------------------
+# Comptes
+# ------------------------------------------
+
+def role_de(utilisateur):
+    if utilisateur.is_superuser:
+        return 'Administrateur'
+    return utilisateur.role.nom if utilisateur.role_id else 'Citoyen'
+
+
+def service_de(utilisateur):
+    """Service d'un agent (catégorie qu'il traite), sinon None."""
+    if not utilisateur.service_id:
+        return None
+    return categorie(utilisateur.service)
+
+
+def utilisateur_public(utilisateur):
+    """Ce que tout le monde peut voir d'un compte (commentaires...)."""
+    return {
+        'username': utilisateur.username,
+        'initiales': initiales(utilisateur.username),
+        'photo': url_fichier(utilisateur.photo_profil),
+    }
+
+
+def utilisateur_session(utilisateur):
+    """Le compte connecté, tel qu'il se voit lui-même."""
+    return {
+        'id': utilisateur.pk,
+        'username': utilisateur.username,
+        'email': utilisateur.email,
+        'nouvel_email': utilisateur.nouvel_email or '',
+        'telephone': utilisateur.telephone or '',
+        'photo': url_fichier(utilisateur.photo_profil),
+        'initiales': initiales(utilisateur.username),
+        'role': role_de(utilisateur),
+        'est_gestionnaire': utilisateur.est_gestionnaire,
+        'est_agent': utilisateur.est_agent,
+        'est_administrateur': utilisateur.est_administrateur,
+        'est_superutilisateur': utilisateur.is_superuser,
+        'service': service_de(utilisateur),
+        'recevoir_emails': utilisateur.recevoir_emails,
+        'notifications_non_lues': utilisateur.notifications.filter(lue=False).count(),
+        'date_creation': date_iso(utilisateur.date_creation),
+    }
+
+
+def utilisateur_gestion(utilisateur):
+    """Fiche d'un compte dans l'espace d'administration."""
+    return {
+        'id': utilisateur.pk,
+        'username': utilisateur.username,
+        'email': utilisateur.email,
+        'telephone': utilisateur.telephone or '',
+        'photo': url_fichier(utilisateur.photo_profil),
+        'initiales': initiales(utilisateur.username),
+        'role': role_de(utilisateur),
+        'role_id': utilisateur.role_id,
+        'service': service_de(utilisateur),
+        'est_agent': utilisateur.est_agent,
+        'est_administrateur': utilisateur.est_administrateur,
+        'est_superutilisateur': utilisateur.is_superuser,
+        'est_actif': utilisateur.is_active,
+        'email_verifie': utilisateur.email_verifie,
+        'date_creation': date_iso(utilisateur.date_creation),
+        'derniere_connexion': date_iso(utilisateur.last_login),
+        'nb_signalements': getattr(utilisateur, 'nb_signalements', None),
+    }
+
+
+# ------------------------------------------
+# Référentiels
+# ------------------------------------------
+
+def statut(s):
+    return {'code': s.code, 'libelle': s.nom_statut} if s else None
+
+
+def priorite(code):
+    return {'code': code, 'libelle': LIBELLES_PRIORITE.get(code, code)}
+
+
+def categorie(c):
+    return {
+        'id': c.pk, 'nom': c.nom, 'couleur': c.couleur, 'icone': c.icone,
+        'service': c.service,
+    }
+
+
+def sous_categorie(sc):
+    return {
+        'id': sc.pk,
+        'nom': sc.nom,
+        'description': sc.description or '',
+        'delai_jours': sc.delai_jours,
+        'priorite_defaut': sc.priorite_defaut,
+        'sensible': sc.sensible,
+    }
+
+
+# ------------------------------------------
+# Signalements
+# ------------------------------------------
+
+def photos_du(signalement, moment=None):
+    # photos préchargées (prefetch_related) : aucune requête en plus
+    photos = list(signalement.photos.all())
+    if moment:
+        photos = [p for p in photos if p.moment == moment]
+    return photos
+
+
+def premiere_photo(signalement):
+    photos = photos_du(signalement, PhotoSignalement.MOMENT_AVANT) or photos_du(signalement)
+    return photos[0].fichier.url if photos else None
+
+
+def auteur(signalement, identite):
+    """Auteur affiché : jamais celui d'un signalement anonyme (sauf `identite`)."""
+    if signalement.utilisateur_id is None:
+        return None
+    if signalement.est_anonyme and not identite:
+        return None
+    return utilisateur_public(signalement.utilisateur)
+
+
+def resume_signalement(s, identite=False):
+    """Carte d'un signalement dans une liste."""
+    sous_cat = s.sous_categorie
+    return {
+        'id': s.pk,
+        'titre': s.titre,
+        'extrait': s.description[:180],
+        'statut': statut(s.statut),
+        'priorite': priorite(s.priorite),
+        # Le badge urgence ne reste affiché que tant que le problème est ouvert
+        'urgence': s.urgence_active,
+        'categorie': categorie(sous_cat.categorie),
+        'sous_categorie': {'id': sous_cat.pk, 'nom': sous_cat.nom, 'sensible': sous_cat.sensible},
+        'commune': {'id': s.quartier.commune_id, 'nom': s.quartier.commune.nom},
+        'quartier': {'id': s.quartier_id, 'nom': s.quartier.nom},
+        'adresse': s.adresse_manuelle or '',
+        'position': (
+            {'lat': float(s.latitude), 'lng': float(s.longitude)}
+            if s.latitude is not None else None
+        ),
+        'nb_votes': getattr(s, 'nb_votes', 0),
+        'nb_commentaires': getattr(s, 'nb_commentaires', 0),
+        'photo': premiere_photo(s),
+        'resolu_avec_photo': bool(photos_du(s, PhotoSignalement.MOMENT_APRES)),
+        'anonyme': s.est_anonyme or s.utilisateur_id is None,
+        'auteur': auteur(s, identite),
+        'echeance': date_iso(s.date_echeance),
+        'en_retard': s.en_retard,
+        'date_creation': date_iso(s.date_creation),
+        'date_modification': date_iso(s.date_modification),
+        'date_resolution': date_iso(s.date_resolution),
+    }
+
+
+def point_carte(s):
+    """Version légère pour la carte (des centaines de points)."""
+    return {
+        'id': s.pk,
+        'titre': s.titre,
+        'statut': s.statut.code,
+        'urgence': s.urgence_active,
+        'categorie_id': s.sous_categorie.categorie_id,
+        'couleur': s.sous_categorie.categorie.couleur,
+        'commune': s.quartier.commune.nom,
+        'quartier': s.quartier.nom,
+        'nb_votes': getattr(s, 'nb_votes', 0),
+        'date_creation': date_iso(s.date_creation),
+        'lat': float(s.latitude),
+        'lng': float(s.longitude),
+    }
+
+
+def etape_historique(h, gestion=False):
+    return {
+        'id': h.pk,
+        'date': date_iso(h.date_changement),
+        'ancien': statut(h.ancien_statut),
+        'nouveau': statut(h.nouveau_statut),
+        'note': h.commentaire_admin or '',
+        # Le public voit le service, pas le nom de l'agent
+        'par': (h.admin.username if h.admin_id else None) if gestion else None,
+    }
+
+
+def commentaire(c, utilisateur, signalement=None, gestion=False, identite=False):
+    """
+    Commentaire. Si l'auteur d'un signalement anonyme le commente, il
+    apparaît comme « Auteur du signalement » : son nom ne doit pas
+    trahir son anonymat.
+    """
+    signalement = signalement or c.signalement
+    de_l_auteur = c.utilisateur_id == signalement.utilisateur_id
+    if de_l_auteur and signalement.est_anonyme and not identite:
+        auteur_affiche = AUTEUR_MASQUE
+    else:
+        auteur_affiche = utilisateur_public(c.utilisateur)
+    donnees = {
+        'id': c.pk,
+        'auteur': auteur_affiche,
+        'de_l_auteur': de_l_auteur,
+        'contenu': c.contenu,
+        'date': date_iso(c.date_commentaire),
+        'est_a_moi': utilisateur.is_authenticated and c.utilisateur_id == utilisateur.pk,
+    }
+    if gestion:
+        donnees['masque'] = c.est_modere
+    return donnees
+
+
+def photo(p):
+    return {'id': p.pk, 'url': p.fichier.url, 'moment': p.moment, 'date': date_iso(p.date_upload)}
+
+
+def detail_signalement(s, utilisateur, gestion=False, identite=False):
+    """
+    Page complète d'un signalement.
+    - gestion : le compte traite ce signalement (commentaires masqués visibles,
+      nom des agents dans l'historique)
+    - identite : l'administrateur général voit l'auteur d'un signalement anonyme
+    """
+    commentaires = s.commentaires.select_related('utilisateur').order_by('date_commentaire')
+    if not gestion:
+        commentaires = commentaires.filter(est_modere=False)
+    historique = s.historiques.select_related(
+        'ancien_statut', 'nouveau_statut', 'admin'
+    ).order_by('date_changement')
+
+    delai = None
+    if s.date_resolution:
+        delai = max((s.date_resolution - s.date_creation).days, 0)
+
+    original = s.doublon_de
+    return {
+        **resume_signalement(s, identite),
+        'description': s.description,
+        'est_clos': s.est_clos,
+        'delai_resolution_jours': delai,
+        'delai_cible_jours': s.sous_categorie.delai_jours,
+        'photos': [photo(p) for p in photos_du(s, PhotoSignalement.MOMENT_AVANT)],
+        'photos_apres': [photo(p) for p in photos_du(s, PhotoSignalement.MOMENT_APRES)],
+        'doublon_de': {'id': original.pk, 'titre': original.titre} if original else None,
+        'historique': [etape_historique(h, gestion) for h in historique],
+        'commentaires': [
+            commentaire(c, utilisateur, s, gestion, identite) for c in commentaires
+        ],
+    }

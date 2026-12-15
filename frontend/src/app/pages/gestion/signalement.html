@@ -1,0 +1,301 @@
+@if (erreur(); as e) {
+  @if (e.statut === 404) {
+    <ua-etat-vide icone="repere" titre="Signalement introuvable" texte="Il a peut-être été supprimé, ou il relève d'un autre service et n'est pas public.">
+      <a routerLink="/gestion/signalements" class="btn btn-encre">Retour à la liste</a>
+    </ua-etat-vide>
+  } @else {
+    <ua-erreur [message]="e.erreur" (reessayer)="charger()" />
+  }
+} @else if (s(); as s) {
+  <nav class="fil" aria-label="Fil d'Ariane">
+    <a routerLink="/gestion/signalements"><ua-icone nom="fleche-gauche" [taille]="17" />Signalements</a>
+    <span aria-hidden="true">/</span>
+    <span>N° {{ s.id }}</span>
+  </nav>
+
+  @if (!s.peut_agir) {
+    <p class="bandeau lecture">
+      <ua-icone nom="oeil" [taille]="18" />
+      <span>Ce signalement relève du <strong>{{ s.categorie | service }}</strong> : vous le consultez en lecture seule.</span>
+    </p>
+  }
+  @if (s.doublon_de; as original) {
+    <p class="bandeau">
+      <ua-icone nom="doublon" [taille]="18" />
+      <span>Doublon de <a [routerLink]="['/gestion/signalements', original.id]">N° {{ original.id }} « {{ original.titre }} »</a>.</span>
+    </p>
+  }
+  @if (s.sous_categorie.sensible) {
+    <p class="bandeau sensible">
+      <ua-icone nom="cadenas" [taille]="18" />
+      <span>Sujet sensible : jamais publié. Seuls l'auteur, le service et l'administration le voient.</span>
+    </p>
+  }
+
+  <header class="tete-fiche">
+    <div class="etiquettes">
+      <ua-categorie [categorie]="s.categorie" />
+      <span class="texte-3 petit">{{ s.sous_categorie.nom }}</span>
+    </div>
+    <h1>{{ s.titre }}</h1>
+    <div class="meta">
+      <ua-statut [statut]="s.statut" />
+      @if (s.urgence) { <ua-urgence /> }
+      <ua-priorite [priorite]="s.priorite" />
+      @if (s.echeance && !s.est_clos) {
+        <span class="meta-item" [class.retard]="s.en_retard">
+          <ua-icone nom="echeance" [taille]="16" />
+          @if (s.en_retard) { En retard depuis le {{ s.echeance | dateLongue }} } @else { À traiter avant le {{ s.echeance | dateLongue }} }
+        </span>
+      }
+      <span class="meta-item"><ua-icone nom="repere" [taille]="16" />{{ s.quartier.nom }}, {{ s.commune.nom }}</span>
+      <span class="meta-item"><ua-icone nom="main" [taille]="16" />{{ s.nb_votes }} confirmation{{ s.nb_votes > 1 ? 's' : '' }}</span>
+      <span class="meta-item"><ua-icone nom="horloge" [taille]="16" />{{ s.date_creation | dateLongue: true }}</span>
+    </div>
+  </header>
+
+  <div class="grille-fiche">
+    <div class="colonne">
+      @if (s.photos.length) {
+        <section class="panneau galerie" aria-label="Photos envoyées par l'habitant">
+          <img [src]="s.photos[photo()].url" [alt]="'Photo ' + (photo() + 1) + ' envoyée avec le signalement'" class="grande" />
+          @if (s.photos.length > 1) {
+            <div class="vignettes">
+              @for (p of s.photos; track p.id; let i = $index) {
+                <button type="button" [class.active]="i === photo()" (click)="photo.set(i)" [attr.aria-label]="'Photo ' + (i + 1)"><img [src]="p.url" alt="" /></button>
+              }
+            </div>
+          }
+        </section>
+      }
+
+      @if (s.photos_apres.length) {
+        <section class="panneau panneau-pad apres" aria-labelledby="titre-apres">
+          <h2 id="titre-apres" class="titre-section"><ua-icone nom="cercle-coche" [taille]="18" />Après les travaux</h2>
+          <div class="photos-apres">
+            @for (p of s.photos_apres; track p.id) {
+              <figure><img [src]="p.url" alt="Photo des travaux terminés" loading="lazy" /><figcaption>{{ p.date | dateLongue: true }}</figcaption></figure>
+            }
+          </div>
+        </section>
+      }
+
+      <section class="panneau panneau-pad">
+        <h2 class="titre-section">Description</h2>
+        <p class="description">{{ s.description }}</p>
+        @if (s.adresse) { <p class="adresse"><ua-icone nom="route" [taille]="16" />{{ s.adresse }}</p> }
+      </section>
+
+      @if (s.position) {
+        <section class="panneau localisation">
+          <ua-carte class="carte-fiche" [position]="s.position" [zoom]="16" libelle="Position du signalement" />
+        </section>
+      }
+
+      <section class="panneau" aria-labelledby="titre-discussion">
+        <div class="panneau-titre"><h2 id="titre-discussion">Commentaires ({{ s.commentaires.length }})</h2></div>
+        @if (s.commentaires.length) {
+          <ol class="commentaires">
+            @for (c of s.commentaires; track c.id) {
+              <li [class.masque]="c.masque">
+                <ua-avatar [photo]="c.auteur.photo" [initiales]="c.auteur.initiales" [taille]="32" />
+                <div class="corps">
+                  <div class="tete-commentaire">
+                    <strong>{{ c.auteur.username }}</strong>
+                    <time class="texte-3" [attr.datetime]="c.date">{{ c.date | relatif }}</time>
+                    @if (c.masque) { <span class="badge sans-point">Masqué au public</span> }
+                  </div>
+                  <p>{{ c.contenu }}</p>
+                </div>
+                @if (s.peut_agir) {
+                  <button type="button" class="btn btn-fantome btn-sm" (click)="basculerCommentaire(c)" [disabled]="masquage() === c.id">
+                    <ua-icone [nom]="c.masque ? 'oeil' : 'oeil-barre'" [taille]="16" />{{ c.masque ? 'Rétablir' : 'Masquer' }}
+                  </button>
+                }
+              </li>
+            }
+          </ol>
+        } @else {
+          <p class="panneau-pad texte-2">Aucun commentaire.</p>
+        }
+      </section>
+    </div>
+
+    <aside class="colonne cote">
+      @if (s.actions; as actions) {
+        <section class="panneau panneau-pad">
+          <h2 class="titre-section">Traitement</h2>
+          <ua-traitement [id]="s.id" [titre]="s.titre" [actions]="actions" (modifie)="miseAJour($event)" (supprime)="apresSuppression()" />
+        </section>
+
+        @if (actions.modifiable) {
+          <section class="panneau panneau-pad" aria-labelledby="titre-priorite">
+            <h2 id="titre-priorite" class="titre-section">Priorité</h2>
+            <form class="pile-priorite" (ngSubmit)="enregistrerPriorite()">
+              <div class="choix-priorite" role="radiogroup" aria-labelledby="titre-priorite">
+                @for (p of referentiel.priorites(); track p.code) {
+                  <label [attr.data-niveau]="p.code">
+                    <input type="radio" name="priorite" [value]="p.code" [checked]="priorite() === p.code" (change)="priorite.set(p.code)" />
+                    <span>{{ p.libelle }}</span>
+                  </label>
+                }
+              </div>
+              <label class="interrupteur">
+                <input type="checkbox" name="urgence" [checked]="urgence()" (change)="urgence.set($any($event.target).checked)" />
+                <span class="libelle-urgence"><strong>Urgence</strong><span class="aide">Danger immédiat pour les personnes</span></span>
+              </label>
+              <button type="submit" class="btn btn-encre btn-sm" [disabled]="!prioriteModifiee() || envoiPriorite()">
+                @if (envoiPriorite()) { <span class="rouage"></span> } Enregistrer
+              </button>
+            </form>
+          </section>
+
+          <section class="panneau panneau-pad">
+            <h2 class="titre-section">Orientation</h2>
+            <div class="orientation">
+              <button type="button" class="btn btn-contour btn-bloc" (click)="ouvrir('transfert')"><ua-icone nom="transfert" [taille]="17" />Transférer à un autre service</button>
+              <button type="button" class="btn btn-contour btn-bloc" (click)="ouvrir('doublon')"><ua-icone nom="doublon" [taille]="17" />Marquer comme doublon</button>
+            </div>
+          </section>
+        }
+      }
+
+      <section class="panneau panneau-pad">
+        <h2 class="titre-section">Auteur</h2>
+        @if (s.contact; as c) {
+          <div class="contact">
+            <p><ua-icone nom="utilisateur" [taille]="16" /><strong>{{ c.username }}</strong>
+              @if (s.anonyme) { <span class="badge sans-point">publié anonymement</span> }</p>
+            @if (c.email) { <p><ua-icone nom="mail" [taille]="16" /><a [href]="'mailto:' + c.email">{{ c.email }}</a></p> }
+            @if (c.telephone) { <p><ua-icone nom="telephone" [taille]="16" /><a [href]="'tel:' + c.telephone">{{ c.telephone }}</a></p> }
+          </div>
+        } @else if (s.anonyme && s.peut_agir) {
+          <p class="texte-2">Publié anonymement : ses coordonnées sont réservées à l'administration générale.</p>
+        } @else if (!s.peut_agir) {
+          <p class="texte-2">Coordonnées visibles par le service chargé uniquement.</p>
+        } @else {
+          <p class="texte-2">Visiteur sans compte : aucun contact.</p>
+        }
+      </section>
+
+      <section class="panneau panneau-pad">
+        <h2 class="titre-section">Historique</h2>
+        <ol class="historique">
+          @for (h of s.historique; track h.id) {
+            <li>
+              <ua-statut [statut]="h.nouveau" />
+              <div>
+                <p class="petit"><time [attr.datetime]="h.date">{{ h.date | dateLongue: true }}</time>
+                  @if (h.par) { · {{ h.par }} }</p>
+                @if (h.note) { <p class="note">{{ h.note }}</p> }
+              </div>
+            </li>
+          }
+        </ol>
+      </section>
+
+      @if (s.journal.length) {
+        <section class="panneau panneau-pad">
+          <h2 class="titre-section">Journal des actions</h2>
+          <ol class="historique">
+            @for (a of s.journal; track a.id) {
+              <li>
+                <span class="badge sans-point"><ua-icone [nom]="iconesJournal[a.type] ?? 'info'" [taille]="13" />{{ a.libelle }}</span>
+                <div>
+                  <p class="petit">{{ a.date | dateLongue: true }} · {{ a.par ?? 'compte supprimé' }}</p>
+                  @if (a.motif) { <p class="note">{{ a.motif }}</p> }
+                </div>
+              </li>
+            }
+          </ol>
+        </section>
+      }
+
+      @if (s.statut.code !== 'rejete' && !s.sous_categorie.sensible) {
+        <a [routerLink]="['/signalements', s.id]" class="btn btn-contour btn-bloc"><ua-icone nom="oeil" [taille]="17" />Voir la page publique</a>
+      }
+    </aside>
+  </div>
+
+  <ua-dialogue [titre]="titreFenetre()" [ouvert]="!!fenetre()" (ouvertChange)="!$event && fermer()">
+    <form class="formulaire-dialogue" (ngSubmit)="confirmer()" novalidate>
+      @switch (fenetre()) {
+        @case ('transfert') {
+          <p class="texte-2">Le signalement quitte votre file : le nouveau service est prévenu, l'auteur aussi. Son délai repart de zéro.</p>
+          <div class="deux">
+            <div class="champ">
+              <label class="etiquette" for="cible-categorie">Service *</label>
+              <select id="cible-categorie" class="controle" (change)="choisirCategorie($any($event.target).value)">
+                <option value="">Choisir…</option>
+                @for (c of referentiel.categories(); track c.id) {
+                  <option [value]="c.id">{{ c.service || c.nom }} ({{ c.nom }})</option>
+                }
+              </select>
+            </div>
+            <div class="champ">
+              <label class="etiquette" for="cible-sous-categorie">Type de problème *</label>
+              <select id="cible-sous-categorie" class="controle" [disabled]="!cibleCategorie()" (change)="cibleSousCategorie.set(+$any($event.target).value || null)">
+                <option value="">{{ cibleCategorie() ? 'Choisir…' : 'D’abord le service' }}</option>
+                @for (sc of sousCategoriesCible(); track sc.id) {
+                  @if (sc.id !== s.sous_categorie.id) { <option [value]="sc.id">{{ sc.nom }}</option> }
+                }
+              </select>
+            </div>
+          </div>
+          <div class="champ">
+            <label class="etiquette" for="motif-transfert">Motif *</label>
+            <textarea id="motif-transfert" class="controle" rows="3" maxlength="500" name="motif" [(ngModel)]="motif"
+              placeholder="Ex. : c'est une conduite d'eau cassée, pas un défaut de chaussée."></textarea>
+          </div>
+        }
+        @case ('doublon') {
+          <p class="texte-2">Ce signalement sera rejeté comme doublon. Son auteur et ses soutiens sont reportés sur l'original, et prévenus.</p>
+          @if (candidats().length) {
+            <fieldset class="champ">
+              <legend class="etiquette">Signalements ouverts à moins de 100 m</legend>
+              <div class="candidats">
+                @for (c of candidats(); track c.id) {
+                  <label class="candidat">
+                    <input type="radio" name="original" [checked]="original() === c.id" (change)="original.set(c.id)" />
+                    <span><strong>N° {{ c.id }} {{ c.titre }}</strong>
+                      <span class="texte-3 petit">à {{ c.distance_m }} m · {{ c.statut.libelle }} · {{ c.date_creation | relatif }}</span></span>
+                  </label>
+                }
+              </div>
+            </fieldset>
+          }
+          <div class="champ">
+            <label class="etiquette" for="numero-original">Numéro du signalement d'origine *</label>
+            <input id="numero-original" type="number" min="1" class="controle" name="original" [ngModel]="original()"
+              (ngModelChange)="original.set($event ? +$event : null)" placeholder="Ex. : 42" />
+          </div>
+        }
+        @case ('masquage') {
+          @if (aMasquer(); as c) {
+            <p class="texte-2">Le commentaire de <strong>{{ c.auteur.username }}</strong> ne sera plus visible du public. Le motif est inscrit au journal.</p>
+            <blockquote class="citation">{{ c.contenu }}</blockquote>
+          }
+          <div class="champ">
+            <label class="etiquette" for="motif-masquage">Motif *</label>
+            <input id="motif-masquage" class="controle" maxlength="300" name="motif" [(ngModel)]="motif" placeholder="Ex. : propos injurieux, numéro de téléphone personnel" />
+          </div>
+        }
+      }
+      @if (erreurFenetre()) { <p class="erreur-champ" role="alert">{{ erreurFenetre() }}</p> }
+      <div class="actions-dialogue">
+        <button type="button" class="btn btn-fantome" (click)="fermer()">Annuler</button>
+        <button type="submit" class="btn btn-encre" [disabled]="envoi()">
+          @if (envoi()) { <span class="rouage"></span> }
+          {{ fenetre() === 'transfert' ? 'Transférer' : fenetre() === 'doublon' ? 'Marquer comme doublon' : 'Masquer' }}
+        </button>
+      </div>
+    </form>
+  </ua-dialogue>
+} @else {
+  <div class="squelette" style="height: 22px; width: 200px; margin-bottom: 1.25rem"></div>
+  <div class="squelette" style="height: 40px; width: min(560px, 90%); margin-bottom: 2rem"></div>
+  <div class="grille-fiche">
+    <div class="squelette" style="height: 360px; border-radius: var(--r-l)"></div>
+    <div class="squelette" style="height: 260px; border-radius: var(--r-l)"></div>
+  </div>
+}

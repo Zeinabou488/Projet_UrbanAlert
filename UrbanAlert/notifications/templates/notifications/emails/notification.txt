@@ -1,0 +1,12 @@
+{% autoescape off %}Bonjour {{ destinataire.username }},
+
+{{ titre }}
+{% if message %}
+{{ message }}
+{% endif %}{% if lien %}
+Voir le détail : {{ lien }}
+{% endif %}
+Vous recevez cet email car les notifications par email sont activées sur votre compte UrbanAlert. Vous pouvez les désactiver depuis votre profil.
+
+L'équipe UrbanAlert
+{% endautoescape %}

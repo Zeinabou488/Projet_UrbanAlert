@@ -23,6 +23,11 @@ class ActionModeration(models.Model):
         ('suppression',  'Suppression'),
         ('restauration', 'Restauration'),
         ('invalidation', 'Invalidation'),
+        ('priorite',     'Priorité ou urgence modifiée'),
+        ('transfert',    'Transfert de service'),
+        ('doublon',      'Doublon'),
+        ('masquage',     'Commentaire masqué'),
+        ('affichage',    'Commentaire rétabli'),
     ]
 
     # Signalement concerné par l'action.

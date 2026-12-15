@@ -1,0 +1,55 @@
+<div class="explorateur" [attr.data-vue]="vue()">
+  <section class="colonne-liste">
+    <header class="tete">
+      <div class="titre-ligne">
+        <h1>Signalements</h1>
+        <div class="bascule-vue" role="group" aria-label="Affichage">
+          <button type="button" [attr.aria-pressed]="vue() === 'liste'" (click)="vue.set('liste')"><ua-icone nom="liste" [taille]="17" />Liste</button>
+          <button type="button" [attr.aria-pressed]="vue() === 'carte'" (click)="vue.set('carte')"><ua-icone nom="carte" [taille]="17" />Carte</button>
+        </div>
+      </div>
+      <ua-filtres [filtres]="filtres()" (changer)="changer($event)" />
+    </header>
+
+    <h2 class="lecteur-seul">Résultats</h2>
+    <div id="resultats" class="resultats" aria-live="polite" [attr.aria-busy]="chargement()">
+      @if (pagination(); as p) {
+        <p class="total texte-2">
+          {{ p.total | pluriel: 'signalement' }}
+          @if (p.pages > 1) { <span class="texte-3">· page {{ p.page }} sur {{ p.pages }}</span> }
+        </p>
+      }
+
+      @if (erreur()) {
+        <ua-erreur [message]="erreur()" (reessayer)="reessayer()" />
+      } @else if (chargement() && !resultats().length) {
+        <ua-squelette-liste [nombre]="5" />
+      } @else if (!resultats().length) {
+        <ua-etat-vide icone="chercher" titre="Aucun signalement ne correspond" texte="Essayez d'élargir votre recherche ou de retirer un filtre.">
+          <button type="button" class="btn btn-contour" (click)="changer({ categorie: null, commune: null, statut: null, urgence: null, recherche: null, page: 1 })">Retirer les filtres</button>
+          <a routerLink="/signaler" class="btn btn-signal">Signaler un problème</a>
+        </ua-etat-vide>
+      } @else {
+        <ul class="liste" [class.estompee]="chargement()">
+          @for (s of resultats(); track s.id) {
+            <li class="entree-liste" [style.--i]="$index" (mouseenter)="survol.set(s.id)" (mouseleave)="survol.set(null)" (focusin)="survol.set(s.id)" (focusout)="survol.set(null)">
+              <ua-fiche-signalement [signalement]="s" [active]="survol() === s.id" />
+            </li>
+          }
+        </ul>
+        <ua-pagination [page]="pagination()?.page ?? 1" [pages]="pagination()?.pages ?? 1" (changer)="allerPage($event)" />
+      }
+    </div>
+  </section>
+
+  <aside class="colonne-carte" aria-label="Carte des résultats">
+    <ua-carte class="carte" [points]="points()" [groupes]="groupes()" [selection]="survol()" (survol)="survol.set($event)"
+      libelle="Carte des signalements correspondant aux filtres" />
+    <div class="legende">
+      <span><i class="ouvert"></i>Ouvert</span>
+      <span><i class="resolu"></i>Résolu</span>
+      <span><i class="urgent"></i>Urgence</span>
+      <span class="texte-3">{{ points().length | pluriel: 'repère' }}</span>
+    </div>
+  </aside>
+</div>

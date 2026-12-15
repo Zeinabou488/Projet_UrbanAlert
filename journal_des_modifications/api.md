@@ -1,0 +1,142 @@
+# API JSON (Django)
+
+Depuis la refonte, Django ne fabrique plus de pages HTML pour le site : il
+répond en JSON sous `/api/`, et l'interface Angular affiche les données.
+Seule l'administration Django (`/admin/`) garde ses propres pages.
+
+Code : application `UrbanAlert/api/`.
+
+| Fichier | Rôle |
+|---|---|
+| `urls.py` | Toutes les routes `/api/...` |
+| `vues_publiques.py` | Session, référentiel, accueil, liste, carte, signalements proches, détail, votes, commentaires, « mes signalements », transparence |
+| `vues_compte.py` | Connexion, déconnexion, inscription, activation, profil, confirmation d'une nouvelle adresse, notifications, mots de passe |
+| `vues_gestion.py` | Espace des services et de l'administrateur général |
+| `serialiseurs.py` | Transformation des objets Django en dictionnaires JSON |
+| `outils.py` | Réponses d'erreur communes, pagination, échec CSRF en JSON |
+| `tests/` | 95 tests (voir plus bas) |
+
+La logique métier est sortie des vues pour être réutilisable et testable :
+
+| Fichier | Contenu |
+|---|---|
+| `signalements/services.py` | Création d'un signalement (photos, historique, limite anti-spam, échéance), signalements proches, notifications aux services |
+| `moderation/services.py` | Changement de statut (workflow autorisé, photo « après », verrou), priorité, transfert, doublon, rejet / suppression, journal des actions |
+| `notifications/` | Notifications sur le site et emails (envoyés après l'enregistrement en base) |
+| `utilisateurs/services.py` | Jetons d'activation, emails, confirmation d'une nouvelle adresse, réinitialisation du mot de passe, blocage après échecs de connexion |
+
+---
+
+## Connexion et CSRF
+
+- Connexion par **session Django** (cookie), comme avant : pas de jeton à
+  stocker dans le navigateur.
+- Chaque requête qui modifie quelque chose (POST, DELETE) doit
+  envoyer l'en-tête `X-CSRFToken` avec la valeur du cookie `csrftoken`.
+  Angular le fait automatiquement (`withXsrfConfiguration` dans
+  `frontend/src/app/app.config.ts`).
+- Un échec CSRF renvoie du JSON (`CSRF_FAILURE_VIEW = 'api.outils.echec_csrf'`)
+  au lieu de la page HTML de Django.
+
+## Format des erreurs
+
+Toutes les erreurs ont la même forme :
+
+```json
+{ "erreur": "Message lisible", "code": "code_technique", "champs": { "titre": ["Trop court."] } }
+```
+
+- `champs` n'apparaît que pour les erreurs de formulaire (code 400) : Angular
+  affiche chaque message sous le champ concerné.
+- Une adresse `/api/...` inconnue renvoie un 404 en JSON, jamais la page
+  d'accueil.
+- Exemples de `code` : `formulaire` (champs à corriger), `email_non_verifie`
+  (compte pas encore activé), `trop_de_tentatives` et `limite` (429, anti-spam),
+  `auteur` (vote sur son propre signalement), `non_connecte`, `interdit`.
+
+## Routes
+
+### Public
+
+| Méthode | Route | Rôle |
+|---|---|---|
+| GET | `/api/session/` | Utilisateur connecté (ou `null`) et ses droits |
+| GET | `/api/referentiel/` | Catégories, communes et quartiers, statuts, priorités, rôles, zone de Conakry |
+| GET | `/api/accueil/` | Chiffres clés et signalements mis en avant |
+| GET | `/api/signalements/` | Liste filtrée et paginée (`categorie`, `commune`, `statut`, `urgence`, `recherche`, `tri`, `page`) |
+| GET | `/api/signalements/carte/` | Points de la **zone affichée** (`sud`, `ouest`, `nord`, `est`, `zoom`, `categories`, + filtres) ; regroupés par cases au-delà de 300 points sous le zoom 17 ; renvoie `points`, `groupes`, `total`, `par_categorie` |
+| GET | `/api/signalements/proches/` | Signalements ouverts à moins de 100 m (`lat`, `lng`, `categorie`) : doublons possibles |
+| GET | `/api/signalements/<id>/` | Détail public (photos avant / après, service, échéance, doublon) |
+| POST | `/api/signalements/` | Nouveau signalement (multipart, jusqu'à 4 photos ; ni priorité ni urgence) ; renvoie `publie`, `service`, `echeance` |
+| POST | `/api/signalements/<id>/vote/` | Soutenir (« moi aussi ») ou retirer son soutien ; refusé à l'auteur (`auteur`) ; 30 par minute au plus |
+| POST | `/api/signalements/<id>/commentaires/` | Commenter (l'auteur du signalement est prévenu) |
+| DELETE | `/api/commentaires/<id>/` | Supprimer son commentaire |
+| GET | `/api/mes-signalements/` | Signalements de l'utilisateur connecté, y compris ceux retirés avec leur motif |
+| GET | `/api/transparence/` | Chiffres par service et par commune (`periode` : `30`, `90`, `365` ou vide) |
+
+### Compte
+
+| Méthode | Route | Rôle |
+|---|---|---|
+| POST | `/api/compte/connexion/` | Se connecter |
+| POST | `/api/compte/deconnexion/` | Se déconnecter |
+| POST | `/api/compte/inscription/` | Créer un compte (email d'activation envoyé) |
+| POST | `/api/compte/activation/` | Activer le compte avec le lien reçu |
+| POST | `/api/compte/activation/renvoyer/` | Renvoyer le lien d'activation |
+| GET / POST | `/api/compte/profil/` | Voir / modifier son profil (photo, préférence emails). Une nouvelle adresse email reste « à confirmer » (`email_a_confirmer`) |
+| POST | `/api/compte/email/confirmer/` | Confirmer la nouvelle adresse avec le lien reçu |
+| GET | `/api/notifications/` | Ses notifications, paginées (`?non_lues=1`) |
+| POST | `/api/notifications/lues/` | Marquer comme lues (`ids`, ou toutes) |
+| POST | `/api/compte/mot-de-passe/` | Changer son mot de passe |
+| POST | `/api/compte/mot-de-passe/oublie/` | Demander un lien de réinitialisation |
+| POST | `/api/compte/mot-de-passe/reinitialiser/` | Choisir un nouveau mot de passe |
+
+### Gestion (agents de service et administrateur général)
+
+Un agent voit tout ce qui est visible, mais n'agit que sur sa catégorie :
+ailleurs, les actions répondent 403 avec le code `hors_service`. Chaque
+élément renvoyé porte `peut_agir` et `actions` (`null` en lecture seule).
+
+| Méthode | Route | Rôle |
+|---|---|---|
+| GET | `/api/gestion/tableau-de-bord/` | Compteurs (dont `en_retard`), urgences, retards, derniers signalements, par commune, journal ; pour l'administrateur : les 9 services et leurs agents |
+| GET | `/api/gestion/signalements/` | File de traitement du service (`?perimetre=tous` : tous les services, en lecture seule ailleurs) ; filtres `retard`, `sous_categorie`, tri `echeance` ; compteurs du périmètre affiché |
+| GET | `/api/gestion/signalements/<id>/` | Détail avec contact de l'auteur (sauf anonyme pour un agent), historique, journal |
+| POST | `/api/gestion/signalements/<id>/statut/` | Changer le statut (étapes autorisées) ; multipart `photos` exigé pour « résolu » sans photo « après » |
+| POST | `/api/gestion/signalements/<id>/priorite/` | Priorité et urgence |
+| POST | `/api/gestion/signalements/<id>/transfert/` | Changer de sous-catégorie, donc de service (motif obligatoire) ; `{transfere: true}` si le signalement n'est plus visible |
+| POST | `/api/gestion/signalements/<id>/doublon/` | Marquer comme doublon d'un autre (`original`) |
+| POST | `/api/gestion/signalements/<id>/moderation/` | Rejeter ou mettre à la corbeille (motif obligatoire) |
+| POST | `/api/gestion/commentaires/<id>/masquer/` | Masquer (motif obligatoire, journalisé) / rétablir un commentaire |
+| GET | `/api/gestion/delais/` | Délais et priorités de départ des sous-catégories |
+| POST | `/api/gestion/delais/<id>/` | Changer un délai (1 à 365 jours), une priorité de départ ; `sensible` réservé à l'administrateur |
+| GET | `/api/gestion/statistiques/` | Statistiques (par sous-catégorie pour un agent), respect des délais |
+| GET / POST | `/api/gestion/rapports/` | Liste / génération d'un rapport PDF (limité à sa catégorie pour un agent) |
+| GET | `/api/gestion/rapports/<id>/pdf/` | Télécharger un PDF (fichier privé) |
+| GET / POST | `/api/gestion/utilisateurs/` | Comptes (filtres `role`, `service`, `actif`) / **créer un compte** **(administrateur général)** |
+| GET / POST | `/api/gestion/utilisateurs/<id>/` | Voir / modifier un compte, son rôle et son service **(administrateur général)** |
+| POST | `/api/gestion/utilisateurs/<id>/activation/` | Activer / désactiver un compte **(administrateur général)** |
+
+## Service de l'interface par Django
+
+- `UrbanAlert/UrbanAlert/spa.py` : toute adresse qui ne commence pas par
+  `/api/`, `/admin/`, `/media/` ou `/static/` renvoie `index.html`
+  d'Angular (c'est Angular qui choisit la page à afficher).
+- WhiteNoise sert les fichiers construits (`WHITENOISE_ROOT = SPA_ROOT`).
+  Les fichiers avec empreinte (`main-AB12CD34.js`) sont mis en cache un an
+  par le navigateur ; `index.html` n'est jamais mis en cache, donc une
+  nouvelle version est prise immédiatement.
+- Les fichiers d'Angular (polices, images) sont dans `/ressources/` et non
+  `/media/`, pour ne pas se mélanger avec les photos des signalements.
+
+## Tests (95)
+
+| Fichier | Nombre | Ce qui est vérifié |
+|---|---|---|
+| `api/tests/test_public.py` | 33 | Référentiel, filtres et recherche (400 si filtre invalide), liste à nombre de requêtes constant, carte, rejetés et corbeille invisibles au public (sauf le rejet pour son auteur), auteur anonyme jamais envoyé, commentaires masqués absents, soumission avec photos allégées, 5 photos refusées, honeypot, faux fichier image, limite anti-spam, position hors Conakry refusée, votes (pas d'auto-vote, retrait possible), commentaires (longueur, limite, suppression par l'auteur), CSRF refusé en JSON, 404 JSON pour `/api/` inconnu, pages Angular servies par Django |
+| `api/tests/test_gestion.py` | 19 | Accès par rôle (visiteur, citoyen, agent de service, administrateur), superutilisateur protégé, impossible de se désactiver soi-même, désactivation puis réactivation, workflow des statuts (réouverture avec note, rejet seulement par la modération), actions proposées selon le workflow, motif obligatoire, rejet journalisé, corbeille avec journal conservé, PDF stockés hors de `/media/` et refusés aux citoyens |
+| `api/tests/test_services.py` | 33 | File limitée au service et compteurs du périmètre affiché, lecture seule ailleurs (`hors_service`), administrateur qui agit partout, tableaux de bord (service et général), agent sans service refusé, priorité et urgence décidées par le service, transfert, masquage journalisé, booléens stricts, photo « après » obligatoire, notifications à l'auteur et aux soutiens, image piégée refusée sans être décodée, le citoyen ne choisit ni priorité ni urgence, description limitée à 3 000 caractères, sous-catégorie sensible non publiée, signalements proches, doublons, anonymat préservé dans les commentaires, confirmation d'une nouvelle adresse (jeton falsifié refusé), préférence emails, création d'un agent par l'administrateur, seul un superutilisateur nomme un administrateur, délais réglés par le service, alerte des retards une seule fois, transparence |
+| `api/tests/test_compte.py` | 10 | Inscription puis activation par le lien, email en double, téléphone invalide, connexion, blocage après 5 échecs, déconnexion en POST uniquement, mot de passe oublié (même réponse pour une adresse inconnue), changement de mot de passe sans déconnexion, profil |
+
+Ces tests remplacent les anciens `tests.py` des applications `signalements`,
+`moderation` et `rapports`, qui testaient les pages HTML supprimées.
