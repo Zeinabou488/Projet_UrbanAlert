@@ -1,14 +1,16 @@
 // ==========================================
 // CARTE PLEIN ÉCRAN
-// Tous les signalements géolocalisés, filtrables par catégorie et statut.
+// Seule la zone affichée est chargée ; avec beaucoup de signalements,
+// le serveur regroupe les points proches (pastilles chiffrées).
+// Filtres par catégorie et statut appliqués par le serveur.
 // ==========================================
 
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { Subscription } from 'rxjs';
 
 import { Api } from '../../core/api';
-import { CodeStatut, PointCarte } from '../../core/modeles';
+import { CodeStatut, GroupeCarte, PointCarte, ZoneCarte } from '../../core/modeles';
 import { ReferentielStore } from '../../core/referentiel';
 import { Carte } from '../../partage/carte';
 import { Icone, iconeCategorie } from '../../partage/icone';
@@ -19,13 +21,16 @@ import { PlurielPipe } from '../../partage/outils';
   imports: [RouterLink, Carte, Icone, PlurielPipe],
   template: `
     <div class="plein-ecran">
-      <ua-carte class="carte" [points]="visibles()" [animer]="true" [ajuster]="premierChargement()" libelle="Carte de tous les signalements" />
+      <ua-carte class="carte" [points]="points()" [groupes]="groupes()" [animer]="true" [ajuster]="premierChargement()"
+        (zoneChange)="zone.set($event)" libelle="Carte de tous les signalements" />
 
       <section class="panneau-filtres" [class.replie]="replie()" aria-label="Filtres de la carte">
         <header>
           <div>
             <h1>Carte des signalements</h1>
-            <p class="texte-2 petit chiffres">{{ visibles().length | pluriel: 'repère' }} sur {{ points().length }}</p>
+            <p class="texte-2 petit chiffres" aria-live="polite">
+              @if (chargement()) { Chargement… } @else { {{ total() | pluriel: 'signalement' }} dans cette zone }
+            </p>
           </div>
           <button type="button" class="btn btn-fantome btn-icone btn-sm" (click)="replie.set(!replie())" [attr.aria-expanded]="!replie()"
             [attr.aria-label]="replie() ? 'Afficher les filtres' : 'Masquer les filtres'">
@@ -54,6 +59,7 @@ import { PlurielPipe } from '../../partage/outils';
                     <span class="pastille"><ua-icone [nom]="iconeCat(c.icone)" [taille]="15" /></span>
                     <span class="nom">{{ c.nom }}</span>
                     <span class="nb chiffres">{{ parCategorie()[c.id] ?? 0 }}</span>
+                    <span class="lecteur-seul">signalements</span>
                   </label>
                 </li>
               }
@@ -76,6 +82,12 @@ export class PageCarte {
   protected readonly iconeCat = iconeCategorie;
 
   protected readonly points = signal<PointCarte[]>([]);
+  protected readonly groupes = signal<GroupeCarte[]>([]);
+  protected readonly total = signal(0);
+  protected readonly parCategorie = signal<Record<string, number>>({});
+  protected readonly chargement = signal(true);
+  protected readonly zone = signal<ZoneCarte | undefined>(undefined);
+  private requete?: Subscription;
   protected readonly statut = signal<CodeStatut | null>(null);
   protected readonly urgences = signal(false);
   protected readonly masquees = signal(new Set<number>());
@@ -88,29 +100,36 @@ export class PageCarte {
     { code: 'resolu', libelle: 'Résolus' },
   ];
 
-  protected readonly visibles = computed(() => {
-    const statut = this.statut();
-    const urgences = this.urgences();
-    const masquees = this.masquees();
-    return this.points().filter(
-      (p) => (!statut || p.statut === statut) && (!urgences || p.urgence) && !masquees.has(p.categorie_id),
-    );
-  });
-
-  protected readonly parCategorie = computed(() => {
-    const total: Record<number, number> = {};
-    for (const p of this.points()) total[p.categorie_id] = (total[p.categorie_id] ?? 0) + 1;
-    return total;
-  });
-
   constructor() {
-    firstValueFrom(this.api.carte())
-      .then((r) => {
+    // Rechargé à chaque déplacement de la carte ou changement de filtre
+    effect(() => {
+      const zone = this.zone();
+      const statut = this.statut();
+      const urgence = this.urgences();
+      const masquees = this.masquees();
+      untracked(() => this.charger(zone, statut, urgence, masquees));
+    });
+    inject(DestroyRef).onDestroy(() => this.requete?.unsubscribe());
+  }
+
+  private charger(zone: ZoneCarte | undefined, statut: CodeStatut | null, urgence: boolean, masquees: Set<number>) {
+    const categories = masquees.size
+      ? this.referentiel.categories().map((c) => c.id).filter((id) => !masquees.has(id))
+      : null;
+    this.requete?.unsubscribe();
+    this.chargement.set(true);
+    this.requete = this.api.carte({ statut, urgence }, zone, categories).subscribe({
+      next: (r) => {
         this.points.set(r.points);
-        // Recadrage au premier affichage seulement : filtrer ne fait pas « sauter » la vue
-        setTimeout(() => this.premierChargement.set(false), 50);
-      })
-      .catch(() => this.points.set([]));
+        this.groupes.set(r.groupes);
+        this.total.set(r.total);
+        this.parCategorie.set(r.par_categorie);
+        this.chargement.set(false);
+        // Recadrage au premier affichage seulement : déplacer ou filtrer ne fait pas « sauter » la vue
+        if (this.premierChargement()) setTimeout(() => this.premierChargement.set(false), 50);
+      },
+      error: () => this.chargement.set(false),
+    });
   }
 
   protected basculer(id: number) {

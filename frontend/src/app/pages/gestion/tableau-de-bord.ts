@@ -17,16 +17,36 @@ import { BadgeStatut, PuceCategorie } from '../../partage/badges';
 import { EtatVide, MessageErreur } from '../../partage/elements';
 import { Graphique } from '../../partage/graphique';
 import { Icone } from '../../partage/icone';
-import { PlurielPipe, TempsRelatifPipe } from '../../partage/outils';
+import { PlurielPipe, TempsRelatifPipe, NomServicePipe } from '../../partage/outils';
+
+/** Icône de chaque action du journal. */
+export const ICONES_JOURNAL: Record<string, string> = {
+  rejet: 'interdit', suppression: 'poubelle', priorite: 'alerte', transfert: 'transfert',
+  doublon: 'doublon', masquage: 'oeil-barre', affichage: 'oeil',
+};
 
 @Component({
   selector: 'ua-page-tableau-de-bord',
   imports: [
+    NomServicePipe,
     RouterLink, BadgeStatut, PuceCategorie, EtatVide, MessageErreur, Graphique, Icone, TempsRelatifPipe, PlurielPipe,
     DecimalPipe, Apparition, Compteur, Pointeur,
   ],
   templateUrl: './tableau-de-bord.html',
   styleUrl: './gestion.scss',
+  styles: `
+    .services { margin-bottom: 1.25rem; }
+    .defilement { overflow-x: auto; }
+    .tableau-services { width: 100%; border-collapse: collapse; font-size: var(--t-sm); }
+    .tableau-services th, .tableau-services td { padding: 0.55rem 1rem; text-align: left; border-top: 1px solid var(--trait); }
+    .tableau-services thead th { background: var(--surface-2); font-size: var(--t-xs); color: var(--texte-2); white-space: nowrap; }
+    .tableau-services .num { text-align: right; white-space: nowrap; }
+    .nom-service { display: flex; align-items: center; gap: 0.6rem; color: var(--encre); text-decoration: none; min-width: 15rem; }
+    .nom-service:hover strong { text-decoration: underline; }
+    .nom-service small { display: block; color: var(--texte-3); font-weight: 500; font-size: var(--t-xs); }
+    .alerte-retard { color: var(--laterite-texte); font-weight: 800; }
+    .sans-agent { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--laterite-texte); font-weight: 700; white-space: nowrap; }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PageTableauDeBord {
@@ -34,6 +54,7 @@ export class PageTableauDeBord {
   protected readonly session = inject(Session);
   protected readonly d = signal<TableauDeBord | null>(null);
   protected readonly erreur = signal('');
+  protected readonly iconesJournal = ICONES_JOURNAL;
 
   protected readonly salutation = computed(() => {
     const h = new Date().getHours();

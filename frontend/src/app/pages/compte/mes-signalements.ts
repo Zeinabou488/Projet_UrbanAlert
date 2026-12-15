@@ -8,6 +8,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { Api } from '../../core/api';
 import { CodeStatut, MesSignalements } from '../../core/modeles';
+import { TempsRelatifPipe } from '../../partage/outils';
 import { Session } from '../../core/session';
 import { EtatVide, MessageErreur, SqueletteListe } from '../../partage/elements';
 import { FicheSignalement } from '../../partage/fiche-signalement';
@@ -15,7 +16,7 @@ import { Icone } from '../../partage/icone';
 
 @Component({
   selector: 'ua-page-mes-signalements',
-  imports: [RouterLink, EtatVide, MessageErreur, SqueletteListe, FicheSignalement, Icone],
+  imports: [RouterLink, EtatVide, MessageErreur, SqueletteListe, FicheSignalement, Icone, TempsRelatifPipe],
   template: `
     <div class="conteneur page">
       <header class="tete">
@@ -31,10 +32,12 @@ import { Icone } from '../../partage/icone';
       } @else if (donnees(); as d) {
         <div class="onglets" role="tablist" aria-label="Filtrer par statut">
           @for (o of onglets; track o.code) {
-            <button type="button" role="tab" [attr.aria-selected]="filtre() === o.code" (click)="filtre.set(o.code)" [attr.data-statut]="o.code">
-              <span>{{ o.libelle }}</span>
-              <strong class="chiffres">{{ compte(o.code) }}</strong>
-            </button>
+            @if (o.code !== 'retires' || d.compteurs.supprimes) {
+              <button type="button" role="tab" [attr.aria-selected]="filtre() === o.code" (click)="filtre.set(o.code)" [attr.data-statut]="o.code">
+                <span>{{ o.libelle }}</span>
+                <strong class="chiffres">{{ compte(o.code) }}</strong>
+              </button>
+            }
           }
           <div class="votes" title="Confirmations reçues de la part d'autres habitants">
             <ua-icone nom="main" [taille]="18" />
@@ -53,8 +56,21 @@ import { Icone } from '../../partage/icone';
           <ul class="liste">
             @for (s of visibles(); track s.id) {
               <li class="entree-liste" [style.--i]="$index">
-                <ua-fiche-signalement [signalement]="s" />
-                @if (s.anonyme) { <span class="mention-anonyme"><ua-icone nom="oeil-barre" [taille]="14" />Publié anonymement</span> }
+                @if (s.supprime) {
+                  <article class="retire">
+                    <div class="retire-tete">
+                      <ua-icone nom="poubelle" [taille]="18" />
+                      <strong>Retiré du site par le service</strong>
+                    </div>
+                    <h2>{{ s.titre }}</h2>
+                    <p class="motif"><span>Motif :</span> {{ s.motif_suppression || 'non précisé' }}</p>
+                    <p class="meta-retire">{{ s.categorie.service || s.categorie.nom }} · {{ s.quartier.nom }}, {{ s.commune.nom }} · envoyé {{ s.date_creation | relatif }}</p>
+                  </article>
+                } @else {
+                  <ua-fiche-signalement [signalement]="s" />
+                  @if (s.anonyme) { <span class="mention-anonyme"><ua-icone nom="oeil-barre" [taille]="14" />Publié anonymement</span> }
+                  @if (s.sous_categorie.sensible) { <span class="mention-anonyme"><ua-icone nom="cadenas" [taille]="14" />Transmis au service, non publié</span> }
+                }
               </li>
             }
           </ul>
@@ -83,6 +99,11 @@ import { Icone } from '../../partage/icone';
     .votes strong { font-size: var(--t-lg); color: var(--encre); }
     .liste { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.85rem; }
     .liste li { display: flex; flex-direction: column; gap: 0.3rem; }
+    .retire { padding: 1rem 1.1rem; border: 1px dashed var(--trait-fort); border-radius: var(--r-m); background: var(--surface-2); }
+    .retire-tete { display: flex; align-items: center; gap: 0.45rem; color: var(--laterite-texte); font-size: var(--t-sm); }
+    .retire h2 { margin: 0.45rem 0 0.35rem; font-size: var(--t-md); }
+    .motif { color: var(--texte); } .motif span { font-weight: 700; }
+    .meta-retire { margin-top: 0.35rem; color: var(--texte-3); font-size: var(--t-xs); }
     .mention-anonyme { display: inline-flex; align-items: center; gap: 0.3rem; padding-left: 0.5rem; font-size: var(--t-xs); color: var(--texte-3); }
     @media (max-width: 860px) { .liste { grid-template-columns: minmax(0, 1fr); } .votes { margin-left: 0; width: 100%; padding: 0.25rem 0; } }
   `,
@@ -93,20 +114,23 @@ export class PageMesSignalements {
   protected readonly session = inject(Session);
   protected readonly donnees = signal<MesSignalements | null>(null);
   protected readonly erreur = signal('');
-  protected readonly filtre = signal<CodeStatut | 'tous'>('tous');
+  protected readonly filtre = signal<Onglet>('tous');
 
-  protected readonly onglets: { code: CodeStatut | 'tous'; libelle: string }[] = [
+  protected readonly onglets: { code: Onglet; libelle: string }[] = [
     { code: 'tous', libelle: 'Tous' },
     { code: 'en_attente', libelle: 'En attente' },
     { code: 'en_cours', libelle: 'En cours' },
     { code: 'resolu', libelle: 'Résolus' },
     { code: 'rejete', libelle: 'Rejetés' },
+    { code: 'retires', libelle: 'Retirés' },
   ];
 
   protected readonly visibles = computed(() => {
     const f = this.filtre();
     const liste = this.donnees()?.resultats ?? [];
-    return f === 'tous' ? liste : liste.filter((s) => s.statut.code === f);
+    if (f === 'retires') return liste.filter((s) => s.supprime);
+    const actifs = liste.filter((s) => !s.supprime);
+    return f === 'tous' ? actifs : actifs.filter((s) => s.statut.code === f);
   });
 
   constructor() {
@@ -122,9 +146,13 @@ export class PageMesSignalements {
     }
   }
 
-  protected compte(code: CodeStatut | 'tous'): number {
+  protected compte(code: Onglet): number {
     const c = this.donnees()?.compteurs;
     if (!c) return 0;
-    return { tous: c.total, en_attente: c.en_attente, en_cours: c.en_cours, resolu: c.resolus, rejete: c.rejetes }[code];
+    return {
+      tous: c.total, en_attente: c.en_attente, en_cours: c.en_cours, resolu: c.resolus, rejete: c.rejetes, retires: c.supprimes,
+    }[code];
   }
 }
+
+type Onglet = CodeStatut | 'tous' | 'retires';

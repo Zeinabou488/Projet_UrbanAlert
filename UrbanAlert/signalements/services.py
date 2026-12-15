@@ -1,12 +1,25 @@
 # ==========================================
 # SERVICES : SIGNALEMENTS
-# Création d'un signalement (tout ou rien) et limite anti-spam.
+# Création d'un signalement (tout ou rien), limite anti-spam et
+# recherche des signalements proches (doublons).
 # ==========================================
 
-from django.db import transaction
+import math
+from datetime import timedelta
 
+from django.db import transaction
+from django.utils import timezone
+
+from notifications.models import Notification
+from notifications.services import agents_du_service, lien_signalement, notifier
 from UrbanAlert.limitation import adresse_ip, compter, limite_atteinte
-from .models import STATUT_EN_ATTENTE, HistoriqueStatut, PhotoSignalement, StatutSignalement
+from .models import (
+    STATUT_EN_ATTENTE,
+    HistoriqueStatut,
+    PhotoSignalement,
+    Signalement,
+    StatutSignalement,
+)
 
 
 # Anti-spam : nombre maximal de signalements par heure
@@ -58,6 +71,11 @@ def creer_signalement(request, form):
     else:
         signalement.est_anonyme = True
     signalement.statut = statut_initial
+    # Le citoyen ne choisit ni la priorité ni l'urgence : priorité de
+    # départ de la sous-catégorie, le service ajuste ensuite
+    signalement.priorite = signalement.sous_categorie.priorite_defaut
+    signalement.est_urgence = False
+    signalement.fixer_echeance()
 
     with transaction.atomic():
         signalement.save()
@@ -70,6 +88,63 @@ def creer_signalement(request, form):
         for photo in form.cleaned_data.get('photos') or []:
             PhotoSignalement.objects.create(signalement=signalement, fichier=photo)
 
+        categorie = signalement.sous_categorie.categorie
+        notifier(
+            agents_du_service(categorie.pk), Notification.NOUVEAU,
+            f"Nouveau signalement : « {signalement.titre[:80]} »",
+            message=(
+                f"{signalement.sous_categorie.nom} — {signalement.quartier.nom}. "
+                f"À traiter avant le {timezone.localtime(signalement.date_echeance):%d/%m/%Y}."
+            ),
+            signalement=signalement, lien=lien_signalement(signalement, gestion=True),
+        )
+
     identifiant, _ = limite_signalements(request)
     compter('signalements', identifiant, 3600)
     return signalement
+
+
+# ==========================================
+# SIGNALEMENTS PROCHES (doublons)
+# ==========================================
+
+RAYON_DOUBLONS_M = 100
+ANCIENNETE_DOUBLONS_JOURS = 90
+DOUBLONS_MAX = 5
+
+
+def distance_m(lat1, lng1, lat2, lng2):
+    """Distance en mètres entre deux points GPS (formule de haversine)."""
+    rayon_terre = 6_371_000
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = math.radians(lat2 - lat1), math.radians(lng2 - lng1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * rayon_terre * math.asin(math.sqrt(a))
+
+
+def signalements_proches(latitude, longitude, categorie_id=None, rayon_m=RAYON_DOUBLONS_M):
+    """
+    Signalements publics encore ouverts, récents, à moins de `rayon_m`
+    mètres (de la même catégorie si elle est donnée), du plus proche au
+    plus loin. Proposés au citoyen avant l'envoi : il peut soutenir un
+    signalement existant au lieu de créer un doublon.
+    """
+    # Préfiltre rapide sur un carré autour du point (index latitude/longitude)
+    delta_lat = rayon_m / 111_000
+    delta_lng = rayon_m / (111_000 * max(math.cos(math.radians(latitude)), 0.1))
+    candidats = Signalement.objects.publics().ouverts().filter(
+        latitude__gte=latitude - delta_lat, latitude__lte=latitude + delta_lat,
+        longitude__gte=longitude - delta_lng, longitude__lte=longitude + delta_lng,
+        date_creation__gte=timezone.now() - timedelta(days=ANCIENNETE_DOUBLONS_JOURS),
+    )
+    if categorie_id:
+        candidats = candidats.filter(sous_categorie__categorie_id=categorie_id)
+
+    proches = []
+    for s in candidats:
+        d = distance_m(latitude, longitude, float(s.latitude), float(s.longitude))
+        if d <= rayon_m:
+            s.distance_m = round(d)
+            proches.append(s)
+    proches.sort(key=lambda s: s.distance_m)
+    return proches[:DOUBLONS_MAX]

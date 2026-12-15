@@ -170,3 +170,15 @@
 
   .meta ua-categorie { display: none; }
 }
+
+.retard {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--r-rond);
+  background: var(--laterite-pale);
+  color: var(--laterite-texte);
+  font-size: var(--t-xs);
+  font-weight: 700;
+}

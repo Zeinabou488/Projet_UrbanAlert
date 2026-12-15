@@ -2,12 +2,16 @@
 # SÉRIALISATION : modèles → dictionnaires JSON
 # Une seule source pour la forme des données envoyées à Angular.
 # Règle d'anonymat : l'auteur d'un signalement anonyme n'est jamais
-# envoyé au public, seulement aux modérateurs (avec la mention).
+# envoyé, ni au public ni aux agents des services. Seul l'administrateur
+# général peut le voir (traitement des abus) : paramètre `identite`.
+# Cela vaut aussi pour ses commentaires sur son propre signalement.
 # ==========================================
 
-from signalements.models import Signalement
+from signalements.models import PhotoSignalement, Signalement
 
 LIBELLES_PRIORITE = dict(Signalement.PRIORITE_CHOICES)
+
+AUTEUR_MASQUE = {'username': "Auteur du signalement", 'initiales': 'AS', 'photo': None}
 
 
 def date_iso(valeur):
@@ -37,6 +41,13 @@ def role_de(utilisateur):
     return utilisateur.role.nom if utilisateur.role_id else 'Citoyen'
 
 
+def service_de(utilisateur):
+    """Service d'un agent (catégorie qu'il traite), sinon None."""
+    if not utilisateur.service_id:
+        return None
+    return categorie(utilisateur.service)
+
+
 def utilisateur_public(utilisateur):
     """Ce que tout le monde peut voir d'un compte (commentaires...)."""
     return {
@@ -52,13 +63,18 @@ def utilisateur_session(utilisateur):
         'id': utilisateur.pk,
         'username': utilisateur.username,
         'email': utilisateur.email,
+        'nouvel_email': utilisateur.nouvel_email or '',
         'telephone': utilisateur.telephone or '',
         'photo': url_fichier(utilisateur.photo_profil),
         'initiales': initiales(utilisateur.username),
         'role': role_de(utilisateur),
-        'est_moderateur': utilisateur.est_moderateur,
+        'est_gestionnaire': utilisateur.est_gestionnaire,
+        'est_agent': utilisateur.est_agent,
         'est_administrateur': utilisateur.est_administrateur,
         'est_superutilisateur': utilisateur.is_superuser,
+        'service': service_de(utilisateur),
+        'recevoir_emails': utilisateur.recevoir_emails,
+        'notifications_non_lues': utilisateur.notifications.filter(lue=False).count(),
         'date_creation': date_iso(utilisateur.date_creation),
     }
 
@@ -66,10 +82,21 @@ def utilisateur_session(utilisateur):
 def utilisateur_gestion(utilisateur):
     """Fiche d'un compte dans l'espace d'administration."""
     return {
-        **utilisateur_session(utilisateur),
+        'id': utilisateur.pk,
+        'username': utilisateur.username,
+        'email': utilisateur.email,
+        'telephone': utilisateur.telephone or '',
+        'photo': url_fichier(utilisateur.photo_profil),
+        'initiales': initiales(utilisateur.username),
+        'role': role_de(utilisateur),
         'role_id': utilisateur.role_id,
+        'service': service_de(utilisateur),
+        'est_agent': utilisateur.est_agent,
+        'est_administrateur': utilisateur.est_administrateur,
+        'est_superutilisateur': utilisateur.is_superuser,
         'est_actif': utilisateur.is_active,
         'email_verifie': utilisateur.email_verifie,
+        'date_creation': date_iso(utilisateur.date_creation),
         'derniere_connexion': date_iso(utilisateur.last_login),
         'nb_signalements': getattr(utilisateur, 'nb_signalements', None),
     }
@@ -88,31 +115,52 @@ def priorite(code):
 
 
 def categorie(c):
-    return {'id': c.pk, 'nom': c.nom, 'couleur': c.couleur, 'icone': c.icone}
+    return {
+        'id': c.pk, 'nom': c.nom, 'couleur': c.couleur, 'icone': c.icone,
+        'service': c.service,
+    }
+
+
+def sous_categorie(sc):
+    return {
+        'id': sc.pk,
+        'nom': sc.nom,
+        'description': sc.description or '',
+        'delai_jours': sc.delai_jours,
+        'priorite_defaut': sc.priorite_defaut,
+        'sensible': sc.sensible,
+    }
 
 
 # ------------------------------------------
 # Signalements
 # ------------------------------------------
 
-def premiere_photo(signalement):
+def photos_du(signalement, moment=None):
     # photos préchargées (prefetch_related) : aucune requête en plus
     photos = list(signalement.photos.all())
+    if moment:
+        photos = [p for p in photos if p.moment == moment]
+    return photos
+
+
+def premiere_photo(signalement):
+    photos = photos_du(signalement, PhotoSignalement.MOMENT_AVANT) or photos_du(signalement)
     return photos[0].fichier.url if photos else None
 
 
-def auteur(signalement, gestion):
-    """Auteur affiché : masqué au public si le signalement est anonyme."""
+def auteur(signalement, identite):
+    """Auteur affiché : jamais celui d'un signalement anonyme (sauf `identite`)."""
     if signalement.utilisateur_id is None:
         return None
-    if signalement.est_anonyme and not gestion:
+    if signalement.est_anonyme and not identite:
         return None
     return utilisateur_public(signalement.utilisateur)
 
 
-def resume_signalement(s, gestion=False):
+def resume_signalement(s, identite=False):
     """Carte d'un signalement dans une liste."""
-    sous_categorie = s.sous_categorie
+    sous_cat = s.sous_categorie
     return {
         'id': s.pk,
         'titre': s.titre,
@@ -121,8 +169,8 @@ def resume_signalement(s, gestion=False):
         'priorite': priorite(s.priorite),
         # Le badge urgence ne reste affiché que tant que le problème est ouvert
         'urgence': s.urgence_active,
-        'categorie': categorie(sous_categorie.categorie),
-        'sous_categorie': {'id': sous_categorie.pk, 'nom': sous_categorie.nom},
+        'categorie': categorie(sous_cat.categorie),
+        'sous_categorie': {'id': sous_cat.pk, 'nom': sous_cat.nom, 'sensible': sous_cat.sensible},
         'commune': {'id': s.quartier.commune_id, 'nom': s.quartier.commune.nom},
         'quartier': {'id': s.quartier_id, 'nom': s.quartier.nom},
         'adresse': s.adresse_manuelle or '',
@@ -133,10 +181,14 @@ def resume_signalement(s, gestion=False):
         'nb_votes': getattr(s, 'nb_votes', 0),
         'nb_commentaires': getattr(s, 'nb_commentaires', 0),
         'photo': premiere_photo(s),
+        'resolu_avec_photo': bool(photos_du(s, PhotoSignalement.MOMENT_APRES)),
         'anonyme': s.est_anonyme or s.utilisateur_id is None,
-        'auteur': auteur(s, gestion),
+        'auteur': auteur(s, identite),
+        'echeance': date_iso(s.date_echeance),
+        'en_retard': s.en_retard,
         'date_creation': date_iso(s.date_creation),
         'date_modification': date_iso(s.date_modification),
+        'date_resolution': date_iso(s.date_resolution),
     }
 
 
@@ -165,15 +217,27 @@ def etape_historique(h, gestion=False):
         'ancien': statut(h.ancien_statut),
         'nouveau': statut(h.nouveau_statut),
         'note': h.commentaire_admin or '',
-        # Le public voit « l'équipe de modération », pas le nom de l'agent
+        # Le public voit le service, pas le nom de l'agent
         'par': (h.admin.username if h.admin_id else None) if gestion else None,
     }
 
 
-def commentaire(c, utilisateur, gestion=False):
+def commentaire(c, utilisateur, signalement=None, gestion=False, identite=False):
+    """
+    Commentaire. Si l'auteur d'un signalement anonyme le commente, il
+    apparaît comme « Auteur du signalement » : son nom ne doit pas
+    trahir son anonymat.
+    """
+    signalement = signalement or c.signalement
+    de_l_auteur = c.utilisateur_id == signalement.utilisateur_id
+    if de_l_auteur and signalement.est_anonyme and not identite:
+        auteur_affiche = AUTEUR_MASQUE
+    else:
+        auteur_affiche = utilisateur_public(c.utilisateur)
     donnees = {
         'id': c.pk,
-        'auteur': utilisateur_public(c.utilisateur),
+        'auteur': auteur_affiche,
+        'de_l_auteur': de_l_auteur,
         'contenu': c.contenu,
         'date': date_iso(c.date_commentaire),
         'est_a_moi': utilisateur.is_authenticated and c.utilisateur_id == utilisateur.pk,
@@ -183,8 +247,17 @@ def commentaire(c, utilisateur, gestion=False):
     return donnees
 
 
-def detail_signalement(s, utilisateur, gestion=False):
-    """Page complète d'un signalement."""
+def photo(p):
+    return {'id': p.pk, 'url': p.fichier.url, 'moment': p.moment, 'date': date_iso(p.date_upload)}
+
+
+def detail_signalement(s, utilisateur, gestion=False, identite=False):
+    """
+    Page complète d'un signalement.
+    - gestion : le compte traite ce signalement (commentaires masqués visibles,
+      nom des agents dans l'historique)
+    - identite : l'administrateur général voit l'auteur d'un signalement anonyme
+    """
     commentaires = s.commentaires.select_related('utilisateur').order_by('date_commentaire')
     if not gestion:
         commentaires = commentaires.filter(est_modere=False)
@@ -196,15 +269,18 @@ def detail_signalement(s, utilisateur, gestion=False):
     if s.date_resolution:
         delai = max((s.date_resolution - s.date_creation).days, 0)
 
+    original = s.doublon_de
     return {
-        **resume_signalement(s, gestion),
+        **resume_signalement(s, identite),
         'description': s.description,
         'est_clos': s.est_clos,
-        'date_resolution': date_iso(s.date_resolution),
         'delai_resolution_jours': delai,
-        'photos': [
-            {'id': p.pk, 'url': p.fichier.url} for p in s.photos.all()
-        ],
+        'delai_cible_jours': s.sous_categorie.delai_jours,
+        'photos': [photo(p) for p in photos_du(s, PhotoSignalement.MOMENT_AVANT)],
+        'photos_apres': [photo(p) for p in photos_du(s, PhotoSignalement.MOMENT_APRES)],
+        'doublon_de': {'id': original.pk, 'titre': original.titre} if original else None,
         'historique': [etape_historique(h, gestion) for h in historique],
-        'commentaires': [commentaire(c, utilisateur, gestion) for c in commentaires],
+        'commentaires': [
+            commentaire(c, utilisateur, s, gestion, identite) for c in commentaires
+        ],
     }

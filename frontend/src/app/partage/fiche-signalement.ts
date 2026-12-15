@@ -46,6 +46,9 @@ import { TempsRelatifPipe } from './outils';
         </div>
         <div class="date">
           <ua-priorite [priorite]="s.priorite" />
+          @if (s.en_retard) {
+            <span class="retard"><ua-icone nom="echeance" [taille]="14" />En retard</span>
+          }
           <time [attr.datetime]="s.date_creation">{{ s.date_creation | relatif }}</time>
         </div>
       </div>

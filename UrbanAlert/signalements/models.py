@@ -5,10 +5,13 @@
 # statuts, signalements, photos et historique
 # ==========================================
 
+from datetime import timedelta
 from decimal import Decimal
 
+from django.core.validators import MaxLengthValidator, MaxValueValidator, MinValueValidator
 from django.db import models
 from django.conf import settings
+from django.utils import timezone
 from localisation.models import Quartier
 
 
@@ -45,6 +48,15 @@ TRANSITIONS_STATUT = {
 PRIORITE_FAIBLE = 'faible'
 PRIORITE_MOYENNE = 'moyen'
 PRIORITE_ELEVEE = 'eleve'
+
+PRIORITES = [
+    (PRIORITE_FAIBLE, 'Faible'),
+    (PRIORITE_MOYENNE, 'Moyenne'),
+    (PRIORITE_ELEVEE, 'Élevée'),
+]
+
+# Description d'un signalement : au-delà, le texte est refusé
+DESCRIPTION_LONGUEUR_MAX = 3000
 
 # ==========================================
 # ZONE COUVERTE : CONAKRY
@@ -112,17 +124,24 @@ class CategorieProbleme(models.Model):
         help_text="Couleur hexadécimale ex: #e74c3c"
     )
 
-    # Icône FontAwesome pour l'affichage
-    # ex: fa-road, fa-tint, fa-bolt
+    # Nom de l'icône affichée par l'application (ex: route, gouttes)
     icone = models.CharField(
         max_length=50,
-        default='fa-exclamation-circle'
+        default='alerte'
     )
+
+    # Service qui traite les signalements de cette catégorie
+    # (ex: « Service de la voirie »). Ses agents sont les comptes dont
+    # Utilisateur.service pointe vers cette catégorie.
+    service = models.CharField(max_length=120, blank=True, default='')
+
+    # Ordre d'affichage dans les listes
+    ordre = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
         verbose_name = "Catégorie de problème"
         verbose_name_plural = "Catégories de problèmes"
-        ordering = ['nom']
+        ordering = ['ordre', 'nom']
 
     def __str__(self):
         return self.nom
@@ -145,13 +164,33 @@ class SousCategorie(models.Model):
     # Nom de la sous-catégorie
     nom = models.CharField(max_length=100)
 
-    # Description optionnelle
+    # Description optionnelle (texte d'aide affiché au citoyen)
     description = models.TextField(blank=True, null=True)
+
+    # Délai cible de traitement : au-delà, le signalement est « en retard ».
+    # Réglable par l'administrateur général et par le service concerné.
+    delai_jours = models.PositiveSmallIntegerField(
+        default=15,
+        validators=[MinValueValidator(1), MaxValueValidator(365)],
+    )
+
+    # Priorité donnée à l'arrivée d'un signalement. Le citoyen ne choisit
+    # pas la priorité : le service peut la changer ensuite.
+    priorite_defaut = models.CharField(
+        max_length=10, choices=PRIORITES, default=PRIORITE_MOYENNE
+    )
+
+    # Signalement sensible (cas de maladie, racket...) : jamais publié
+    # sur le site, seuls son auteur, son service et l'administration le voient
+    sensible = models.BooleanField(default=False)
+
+    # Ordre d'affichage dans la catégorie (« Autre » en dernier)
+    ordre = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
         verbose_name = "Sous-catégorie"
         verbose_name_plural = "Sous-catégories"
-        ordering = ['categorie__nom', 'nom']
+        ordering = ['categorie__ordre', 'ordre', 'nom']
         unique_together = ('categorie', 'nom')
 
     def __str__(self):
@@ -209,22 +248,52 @@ class StatutSignalement(models.Model):
 class SignalementQuerySet(models.QuerySet):
 
     def publics(self):
-        """Signalements visibles par le public : tous sauf les rejetés."""
-        return self.exclude(statut__code=STATUT_REJETE)
+        """
+        Signalements publiés sur le site : ni rejetés, ni sensibles
+        (les sous-catégories sensibles ne sont jamais publiées).
+        """
+        return self.exclude(statut__code=STATUT_REJETE).exclude(sous_categorie__sensible=True)
+
+    def gerables_par(self, utilisateur):
+        """
+        Signalements que ce compte peut traiter :
+        - administrateur général : tous
+        - agent d'un service : ceux de sa catégorie
+        - autres : aucun
+        """
+        if not utilisateur.is_authenticated:
+            return self.none()
+        if utilisateur.est_administrateur:
+            return self
+        if utilisateur.est_agent:
+            return self.filter(sous_categorie__categorie_id=utilisateur.service_id)
+        return self.none()
 
     def visibles_par(self, utilisateur):
         """
-        - Modérateurs : tout
-        - Citoyen connecté : les publics + ses propres signalements rejetés
+        - Administrateur général : tout
+        - Agent d'un service : les publics + tous ceux de sa catégorie
+        - Citoyen connecté : les publics + ses propres signalements
         - Visiteur : les publics
         """
-        if utilisateur.is_authenticated and utilisateur.est_moderateur:
+        if not utilisateur.is_authenticated:
+            return self.publics()
+        if utilisateur.est_administrateur:
             return self
-        if utilisateur.is_authenticated:
-            return self.filter(
-                models.Q(utilisateur=utilisateur) | ~models.Q(statut__code=STATUT_REJETE)
-            )
-        return self.publics()
+        condition = (
+            ~models.Q(statut__code=STATUT_REJETE) & ~models.Q(sous_categorie__sensible=True)
+        ) | models.Q(utilisateur=utilisateur)
+        if utilisateur.est_agent:
+            condition |= models.Q(sous_categorie__categorie_id=utilisateur.service_id)
+        return self.filter(condition)
+
+    def ouverts(self):
+        """Signalements ni résolus ni rejetés."""
+        return self.exclude(statut__code__in=STATUTS_CLOS)
+
+    def en_retard(self, maintenant=None):
+        """Signalements ouverts dont le délai cible est dépassé."""
+        return self.ouverts().filter(date_echeance__lt=maintenant or timezone.now())
 
     def urgences_ouvertes(self):
         """Urgences qui ne sont ni résolues ni rejetées."""
@@ -255,17 +324,15 @@ class Signalement(models.Model):
     tous = SignalementQuerySet.as_manager()
 
     # --- Niveaux de priorité ---
-    PRIORITE_CHOICES = [
-        (PRIORITE_FAIBLE, 'Faible'),
-        (PRIORITE_MOYENNE, 'Moyenne'),
-        (PRIORITE_ELEVEE, 'Élevée'),
-    ]
+    PRIORITE_CHOICES = PRIORITES
 
     # Titre court du problème
     titre = models.CharField(max_length=200)
 
     # Description détaillée
-    description = models.TextField()
+    description = models.TextField(
+        validators=[MaxLengthValidator(DESCRIPTION_LONGUEUR_MAX)]
+    )
 
     # Niveau de priorité : Faible / Moyenne / Élevée
     priorite = models.CharField(
@@ -344,6 +411,23 @@ class Signalement(models.Model):
     # signalement. Il disparaît du site mais reste récupérable.
     date_suppression = models.DateTimeField(null=True, blank=True)
 
+    # Date limite de traitement : date d'arrivée chez le service + délai
+    # cible de la sous-catégorie. Fixée à l'arrivée (et lors d'un
+    # transfert) : changer un délai ne modifie pas les signalements reçus.
+    date_echeance = models.DateTimeField(null=True, blank=True)
+
+    # Le service a déjà été alerté du retard (commande alerter_retards)
+    retard_signale = models.BooleanField(default=False)
+
+    # Doublon : signalement d'origine, si ce signalement en est une copie
+    doublon_de = models.ForeignKey(
+        'self',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='doublons'
+    )
+
     class Meta:
         verbose_name = "Signalement"
         verbose_name_plural = "Signalements"
@@ -352,6 +436,10 @@ class Signalement(models.Model):
             # Index pour les filtres fréquents du dashboard
             # (la clé étrangère quartier a déjà son propre index)
             models.Index(fields=['statut', 'date_creation']),
+            # Recherche des retards
+            models.Index(fields=['date_echeance']),
+            # Carte et recherche de doublons par zone
+            models.Index(fields=['latitude', 'longitude']),
         ]
         constraints = [
             # Coordonnées GPS : toutes les deux vides, ou toutes les deux
@@ -407,14 +495,6 @@ class Signalement(models.Model):
         return self.est_clos
 
     @property
-    def classe_priorite(self):
-        """Classe Bootstrap du badge de priorité."""
-        return {
-            PRIORITE_ELEVEE: 'bg-danger',
-            PRIORITE_MOYENNE: 'bg-warning text-dark',
-        }.get(self.priorite, 'bg-secondary')
-
-    @property
     def urgence_active(self):
         """
         Le badge URGENCE n'a de sens que si le problème est encore ouvert :
@@ -422,12 +502,20 @@ class Signalement(models.Model):
         """
         return self.est_urgence and self.statut.code not in STATUTS_CLOS
 
-    def delai_traitement_jours(self):
-        """Calcule le délai de traitement en jours si résolu."""
-        if self.date_resolution:
-            delta = self.date_resolution - self.date_creation
-            return delta.days
-        return None
+    @property
+    def en_retard(self):
+        """Ouvert et délai cible dépassé."""
+        return (
+            self.date_echeance is not None
+            and not self.est_clos
+            and self.date_echeance < timezone.now()
+        )
+
+    def fixer_echeance(self, depart=None):
+        """Échéance = départ (maintenant par défaut) + délai de la sous-catégorie."""
+        depart = depart or timezone.now()
+        self.date_echeance = depart + timedelta(days=self.sous_categorie.delai_jours)
+        self.retard_signale = False
 
 
 # ==========================================
@@ -453,7 +541,27 @@ class PhotoSignalement(models.Model):
     # Date d'ajout automatique
     date_upload = models.DateTimeField(auto_now_add=True)
 
+    # « avant » : photo du citoyen ; « après » : photo de fin de travaux
+    # ajoutée par le service (obligatoire pour passer à « résolu »)
+    MOMENT_AVANT = 'avant'
+    MOMENT_APRES = 'apres'
+    moment = models.CharField(
+        max_length=5,
+        choices=[(MOMENT_AVANT, 'Avant'), (MOMENT_APRES, 'Après travaux')],
+        default=MOMENT_AVANT,
+    )
+
+    # Compte qui a ajouté la photo (agent pour une photo « après »)
+    ajoutee_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='+'
+    )
+
     class Meta:
+        ordering = ['date_upload', 'id']
         verbose_name = "Photo de signalement"
         verbose_name_plural = "Photos de signalement"
 

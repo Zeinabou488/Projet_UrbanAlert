@@ -1,0 +1,12 @@
+{% autoescape off %}Bonjour {{ utilisateur.username }},
+
+Vous avez demandé à utiliser cette adresse pour votre compte UrbanAlert : {{ nouvel_email }}
+
+Pour confirmer, ouvrez ce lien :
+{{ lien }}
+
+Ce lien est valable 3 jours. Tant qu'il n'est pas ouvert, votre ancienne adresse reste celle de votre compte.
+Si vous n'êtes pas à l'origine de cette demande, ignorez simplement ce message.
+
+L'équipe UrbanAlert
+{% endautoescape %}

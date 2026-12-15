@@ -9,7 +9,7 @@ from moderation.models import ActionModeration
 from rapports.models import RapportPDF
 from signalements.models import Signalement
 from utilisateurs.models import Utilisateur
-from .base import MOT_DE_PASSE, ApiTestCase
+from .base import MOT_DE_PASSE, ApiTestCase, image_jpeg
 
 
 class RolesTests(ApiTestCase):
@@ -21,8 +21,8 @@ class RolesTests(ApiTestCase):
         self.assertEqual(reponse.status_code, 403)
         self.assertEqual(reponse.json()['code'], 'interdit')
 
-    def test_moderateur_gere_les_signalements_mais_pas_les_comptes(self):
-        self.client.force_login(self.moderateur())
+    def test_agent_gere_son_service_mais_pas_les_comptes(self):
+        self.client.force_login(self.agent())
         self.assertEqual(self.client.get('/api/gestion/tableau-de-bord/').status_code, 200)
         self.assertEqual(self.client.get('/api/gestion/statistiques/').status_code, 200)
         self.assertEqual(self.client.get('/api/gestion/utilisateurs/').status_code, 403)
@@ -57,7 +57,7 @@ class WorkflowStatutTests(ApiTestCase):
 
     def setUp(self):
         super().setUp()
-        self.client.force_login(self.moderateur())
+        self.client.force_login(self.agent())
 
     def changer(self, signalement, statut, note=''):
         return self.post_json(
@@ -67,8 +67,14 @@ class WorkflowStatutTests(ApiTestCase):
     def test_progression_normale(self):
         signalement = self.creer_signalement()
         self.assertEqual(self.changer(signalement, 'en_cours').status_code, 200)
-        reponse = self.changer(signalement, 'resolu')
+        # « Résolu » sans photo des travaux terminés : refusé
+        self.assertEqual(self.changer(signalement, 'resolu').status_code, 400)
+        reponse = self.client.post(
+            f'/api/gestion/signalements/{signalement.pk}/statut/',
+            {'statut': 'resolu', 'photos': image_jpeg(nom='apres.jpg')},
+        )
         self.assertEqual(reponse.json()['statut']['code'], 'resolu')
+        self.assertEqual(len(reponse.json()['photos_apres']), 1)
         signalement.refresh_from_db()
         self.assertIsNotNone(signalement.date_resolution)
 
@@ -101,7 +107,7 @@ class ModerationTests(ApiTestCase):
 
     def setUp(self):
         super().setUp()
-        self.client.force_login(self.moderateur())
+        self.client.force_login(self.agent())
         self.signalement = self.creer_signalement()
         self.url = f'/api/gestion/signalements/{self.signalement.pk}/moderation/'
 
@@ -146,7 +152,7 @@ class RapportsTests(ApiTestCase):
             rapport.fichier_pdf.delete(save=False)
 
     def test_generation_stockee_hors_de_media(self):
-        self.client.force_login(self.moderateur())
+        self.client.force_login(self.agent())
         reponse = self.post_json('/api/gestion/rapports/', {'type_rapport': 'hebdomadaire'})
         self.assertEqual(reponse.status_code, 201)
         rapport = RapportPDF.objects.get()
@@ -157,7 +163,7 @@ class RapportsTests(ApiTestCase):
         self.assertTrue(b''.join(telechargement.streaming_content).startswith(b'%PDF'))
 
     def test_telechargement_refuse_aux_citoyens(self):
-        self.client.force_login(self.moderateur())
+        self.client.force_login(self.agent())
         rapport_id = self.post_json('/api/gestion/rapports/', {'type_rapport': 'mensuel'}).json()['id']
         self.client.logout()
         self.assertEqual(self.client.get(f'/api/gestion/rapports/{rapport_id}/pdf/').status_code, 401)

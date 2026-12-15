@@ -2,7 +2,8 @@
 
 Tout le site a été refait en **Angular 22** dans le dossier `frontend/`. Les
 pages HTML de Django (Bootstrap) ont été supprimées. Django ne sert plus que
-l'API JSON, l'administration et l'interface construite.
+l'API JSON, l'administration technique (`/console-django/`) et l'interface
+construite.
 
 - **Branche :** `refonte-angular`
 - **Lancer, construire, tester :** voir [installation.md](installation.md)
@@ -30,10 +31,10 @@ police Overpass. Toutes incluses dans le build : aucun CDN.
 
 | Dossier | Contenu |
 |---|---|
-| `core/` | Services partagés : `api.ts` (tous les appels à Django), `session.ts` (utilisateur connecté), `referentiel.ts` (catégories, communes…), `notifications.ts`, `gardes.ts` (pages réservées), `resolveurs.ts` (détail chargé avant d'ouvrir la page), `titre.ts` (titre de l'onglet), `modeles.ts` (types des données de l'API) |
+| `core/` | Services partagés : `api.ts` (tous les appels à Django), `session.ts` (utilisateur connecté, son service, notifications non lues), `referentiel.ts` (catégories, communes…), `notifications.ts`, `gardes.ts` (pages réservées : `connecte`, `gestionnaire`, `administrateur`, `invite`), `resolveurs.ts` (détail chargé avant d'ouvrir la page), `titre.ts` (titre de l'onglet), `modeles.ts` (types des données de l'API) |
 | `coque/` | Les deux « coques » : `coque-publique` (en-tête, menu mobile, pied de page) et `coque-gestion` (barre latérale de l'espace de gestion) |
-| `partage/` | Composants réutilisés : carte, fiche de signalement, badges, filtres, dépôt de photos, graphique, boîte de dialogue, pagination, icônes, logo, **`animations.ts`** (apparitions, compteurs, inclinaison, boutons aimantés, pastille de menu) |
-| `pages/` | Une page par dossier : `accueil`, `signalements` (liste, détail, formulaire), `carte`, `compte`, `gestion`, `introuvable` |
+| `partage/` | Composants réutilisés : carte (avec regroupement), fiche de signalement, badges, filtres, dépôt de photos, graphique, boîte de dialogue, pagination, icônes, logo, **`cloche.ts`** (notifications), `outils.ts` (pipes de dates, pluriels, nom de service), **`animations.ts`** (apparitions, compteurs, inclinaison, boutons aimantés, pastille de menu) |
+| `pages/` | Une page par dossier : `accueil`, `signalements` (liste, détail, formulaire), `carte`, `transparence`, `compte` (dont notifications), `gestion` (dont délais), `introuvable` |
 | `../styles/` | Styles globaux : `_jetons.scss` (couleurs, tailles, ombres, durées), `_base.scss`, `_controles.scss` (boutons, champs), `_surfaces.scss` (panneaux, badges, carte), `_mouvement.scss` (apparitions, reflets, contour lumineux, transitions de page) |
 
 ## 3. Design « Panneau »
@@ -112,29 +113,38 @@ enlevé de l'en-tête et de la barre de gestion).
 |---|---|
 | `/` | Accueil : carte de Conakry en fond, panneau jaune « Signalez ce qui ne va pas dans votre quartier », chiffres clés, problèmes les plus confirmés, répartition par catégorie, les 4 étapes du traitement, derniers problèmes résolus |
 | `/signalements` | Liste + carte côte à côte (une seule à la fois sur téléphone, bouton Liste / Carte), filtres, survol synchronisé liste ↔ carte, pagination |
-| `/signalements/:id` | Détail : photos avec agrandissement, description, « Moi aussi, je l'ai vu », partage, suivi des étapes, mini-carte, discussion |
-| `/signaler` | Formulaire en 4 étapes (le problème, le lieu, les détails, vérification), brouillon conservé si on recharge la page, géolocalisation, jusqu'à 4 photos par glisser-déposer, barre de progression de l'envoi |
-| `/carte` | Carte plein écran avec filtres (statuts, urgences, catégories avec leur nombre) |
+| `/signalements/:id` | Détail : photos avec agrandissement, **avant / après** une fois résolu, service chargé et échéance (badge « En retard »), bandeau « doublon de… », « Moi aussi, je l'ai vu » (pas pour l'auteur), partage, suivi des étapes, mini-carte, discussion |
+| `/signaler` | Formulaire en 4 étapes (le problème, le lieu, les détails, vérification) : 9 catégories puis le type précis, **service destinataire et délai affichés**, **signalements semblables à moins de 100 m proposés** (bouton « Moi aussi »), avertissement pour les sujets sensibles non publiés ; plus de choix de priorité ni d'urgence ; description de 15 à 3 000 caractères ; brouillon conservé si on recharge la page, géolocalisation, jusqu'à 4 photos, barre de progression |
+| `/carte` | Carte plein écran avec filtres (statuts, urgences, catégories avec leur nombre) ; ne charge que la zone affichée et **regroupe les points** quand ils sont nombreux (pastille chiffrée, un clic zoome dessus) |
+| `/transparence` | Chiffres publics par service et par commune (30 jours, 3 mois, 12 mois, depuis le début), en cartes sur téléphone |
+| `/notifications` | Notifications du compte (aussi par la cloche de l'en-tête, rafraîchie chaque minute) |
+| `/compte/email/:jeton` | Confirmation d'une nouvelle adresse email |
 | `/connexion`, `/inscription` | Comptes ; lien pour renvoyer l'email d'activation si besoin |
 | `/compte/activation/...`, `/mot-de-passe-oublie`, `/compte/mot-de-passe/nouveau/...` | Liens reçus par email |
-| `/mes-signalements`, `/profil` | Suivi de ses signalements, modification du profil et du mot de passe |
+| `/mes-signalements`, `/profil` | Suivi de ses signalements (onglet « Retirés » avec le motif) ; profil, mot de passe, nouvelle adresse « en attente de confirmation », interrupteur des emails de notification |
 
 Les anciennes adresses `/dashboard-admin` redirigent vers `/gestion`.
 
-### Espace de gestion (`/gestion`, modérateurs et administrateurs)
+### Espace de gestion (`/gestion`, agents de service et administrateur général)
+
+Chaque agent voit le nom de son service en haut du menu ; tout est limité à
+sa catégorie. L'administrateur général voit les 9 services.
 
 | Adresse | Page |
 |---|---|
-| `/gestion` | Tableau de bord : compteurs, nouveaux signalements sur 14 jours, urgences ouvertes, répartition par commune, journal de modération |
-| `/gestion/signalements` | Onglets par statut, recherche et filtres (dates, priorité…), menu « Traiter » sur chaque ligne |
-| `/gestion/signalements/:id` | Fiche complète : contact de l'auteur, historique, masquage des commentaires |
-| `/gestion/statistiques` | Évolution mensuelle, catégories, priorités, communes, signalements les plus confirmés |
-| `/gestion/rapports` | Génération et téléchargement des rapports PDF |
-| `/gestion/utilisateurs` | Comptes et rôles **(administrateurs seulement)** |
+| `/gestion` | Tableau de bord : compteurs (dont **en retard**), nouveaux signalements sur 14 jours, urgences, **retards**, répartition par commune, journal des actions ; pour l'administrateur, **tableau des 9 services** (ouverts, retards, résolus, dans les délais, agents) avec un lien **« Créer son compte »** pour un service sans agent |
+| `/gestion/signalements` | **« Mon service / Tous les services »** (agents), onglets par statut, filtres, puce « En retard », tri « Échéance la plus proche », colonne échéance ; menu « Traiter » sur les lignes de son service, œil « lecture seule » sur les autres |
+| `/gestion/signalements/:id` | Fiche : traitement (photo « après » exigée pour « résolu »), **priorité et urgence**, **transférer à un autre service**, **marquer comme doublon** (signalements proches proposés), contact de l'auteur, historique, journal, masquage des commentaires avec motif ; bandeau « lecture seule » pour un autre service |
+| `/gestion/delais` | **Délai cible et priorité de départ** de chaque type de problème ; case « sensible » pour l'administrateur |
+| `/gestion/notifications` | Nouveaux signalements, retards, transferts du service |
+| `/gestion/statistiques` | Évolution mensuelle, catégories (types de problème pour un agent), priorités, communes avec retards, **part résolue dans les délais** |
+| `/gestion/rapports` | Rapports PDF (limités au service pour un agent) |
+| `/gestion/utilisateurs` | Comptes **(administrateur général)** : **créer un compte** (rôle, service, mot de passe initial généré), modifier rôle et service, filtres par rôle et service |
 
 Le menu « Traiter » ne propose que les étapes autorisées par le workflow
 (voir [base-de-donnees.md](base-de-donnees.md)) ; une note est demandée quand
-elle est obligatoire, un motif pour un rejet ou une suppression.
+elle est obligatoire, un motif pour un rejet ou une suppression, une photo
+des travaux pour « résolu ».
 
 ## 6. Carte
 
@@ -149,14 +159,23 @@ elle est obligatoire, un motif pour un rejet ou une suppression.
   clic sur la carte, pour ne pas bloquer le défilement de la page.
 - Repères colorés par statut ; les urgences ouvertes pulsent ; les résolus
   sont estompés.
+- **Chargement par zone** : à chaque déplacement (après 250 ms d'arrêt), la
+  carte demande seulement les signalements de la zone visible. Au-delà de
+  300 points (sous le zoom 17), le serveur les regroupe par cases : une
+  pastille indique le nombre, un clic zoome de deux niveaux dessus.
 
 ## 7. Accessibilité et confort
 
 - Lien « Aller au contenu », titres d'onglet explicites (« Carte · UrbanAlert »),
   focus visible, menus et boîtes de dialogue utilisables au clavier.
-- Boutons icône avec un nom lisible par les lecteurs d'écran.
-- Testé sur ordinateur (1440 px) et téléphone (375 px) : aucune page ne
-  déborde horizontalement.
+- Boutons icône avec un nom lisible par les lecteurs d'écran (y compris le
+  bouton « + » de l'en-tête sur téléphone et l'œil « lecture seule »).
+- Le titre animé de l'accueil est lu une seule fois (les mots animés sont
+  masqués aux lecteurs d'écran).
+- Liens du pied de page d'au moins 28 px de haut (cible tactile).
+- `/signalements` : un titre de niveau 2 (« Résultats ») avant les fiches.
+- Testé sur ordinateur (1280 et 1440 px) et téléphone (375 px) : aucune page
+  ne déborde horizontalement.
 - Réglage système « réduire les animations » respecté : apparitions,
   compteurs, transitions de page et inclinaisons sont coupés.
 
@@ -172,6 +191,13 @@ elle est obligatoire, un motif pour un rejet ou une suppression.
   signalement complet avec photo, commentaire, vote refusé à l'auteur,
   changement de statut, masquage de commentaire, rapport PDF, changement de
   rôle, accès refusé à un citoyen.
+- **Refonte des services, vérifiée le 15 décembre** sur une copie temporaire
+  de la base (supprimée ensuite) avec des comptes d'essai : tableau de bord
+  de l'administrateur, création d'un agent par « Créer son compte »,
+  changement de son service, tableau de bord de l'agent, résolution avec
+  photo « après », file « Tous les services » et lecture seule, transfert
+  vers un autre service, transparence, formulaire (service destinataire,
+  signalements proches), en-tête et file de gestion sur téléphone.
 
 ## 9. Bugs trouvés pendant ces tests, et corrigés
 
@@ -194,6 +220,13 @@ elle est obligatoire, un motif pour un rejet ou une suppression.
 | « 1 problèmes signalés à Conakry » | Pluriel non géré | « 1 problème signalé » / « 6 problèmes signalés » |
 | Titre dédoublé pendant le passage fiche → détail | Ancien et nouveau titre visibles en même temps | L'ancien s'efface vite, le nouveau apparaît en fin de trajet |
 | Confettis coupés en haut de l'écran de réussite | Section en `overflow: clip` | Confettis moins hauts, seul le débordement horizontal est coupé |
+| « transmis au service Service de la voirie » | Les noms de service commencent déjà par « Service » | Pipe `service` : « transmis au service de la voirie » |
+| Onglets de la file à « Tous 2 » alors que la liste « Tous les services » en montrait 7 | Compteurs calculés sur le seul service | Compteurs du périmètre affiché (serveur) + test |
+| Dernière colonne de la file coupée à 1280 px | Libellé « Consulter » et titre trop large | Œil seul (avec nom accessible), colonne titre à 14 rem minimum |
+| Bouton menu ☰ coupé sur téléphone | Logo, +, cloche, avatar et menu ne tenaient pas en 375 px | Avatar masqué sous 520 px (le menu ☰ reprend ses liens) |
+| « Urgencedanger pour les personnes » | Angular supprime l'espace entre deux balises | Aide sur sa propre ligne |
+| Formulaire de création rouvert à chaque rechargement | `?nouveau=` restait dans l'adresse | Paramètre retiré après ouverture |
+| « 0 j » de délai moyen | Résolu le jour même | « moins d'1 j » |
 
 ## 10. Limites connues
 

@@ -12,8 +12,8 @@ from django.test import TestCase, override_settings
 from PIL import Image
 
 from localisation.models import Quartier
-from signalements.models import Signalement, SousCategorie, StatutSignalement
-from utilisateurs.models import Role, Utilisateur, ROLE_ADMINISTRATEUR, ROLE_MODERATEUR
+from signalements.models import CategorieProbleme, Signalement, SousCategorie, StatutSignalement
+from utilisateurs.models import Role, Utilisateur, ROLE_ADMINISTRATEUR, ROLE_AGENT
 
 MOT_DE_PASSE = 'MotDePasse-Test-123'
 DOSSIER_MEDIA_TEST = tempfile.mkdtemp(prefix='urbanalert-tests-')
@@ -23,6 +23,12 @@ def image_jpeg(largeur=2400, hauteur=1800, nom='photo.jpg'):
     tampon = io.BytesIO()
     Image.new('RGB', (largeur, hauteur), (200, 80, 40)).save(tampon, 'JPEG')
     return SimpleUploadedFile(nom, tampon.getvalue(), content_type='image/jpeg')
+
+
+def image_png(largeur, hauteur, nom='image.png'):
+    tampon = io.BytesIO()
+    Image.new('L', (largeur, hauteur), 0).save(tampon, 'PNG')
+    return SimpleUploadedFile(nom, tampon.getvalue(), content_type='image/png')
 
 
 def creer_utilisateur(nom, role=None, **champs):
@@ -38,9 +44,10 @@ def creer_utilisateur(nom, role=None, **champs):
 
 @override_settings(MEDIA_ROOT=DOSSIER_MEDIA_TEST)
 class ApiTestCase(TestCase):
-    """Référentiels chargés, cache anti-spam vidé, photos dans un dossier temporaire."""
-
-    fixtures = ['communes_quartiers.json', 'categories_statuts.json']
+    """
+    Référentiels créés par les migrations (communes, quartiers, 9 catégories,
+    statuts), cache anti-spam vidé, photos dans un dossier temporaire.
+    """
 
     @classmethod
     def tearDownClass(cls):
@@ -54,8 +61,17 @@ class ApiTestCase(TestCase):
     def citoyen(self, nom='citoyen'):
         return creer_utilisateur(nom)
 
-    def moderateur(self, nom='moderateur'):
-        return creer_utilisateur(nom, ROLE_MODERATEUR)
+    def agent(self, nom='agent', categorie=None):
+        """Agent du service de `categorie` (par défaut : Routes et voirie)."""
+        return creer_utilisateur(
+            nom, ROLE_AGENT, service=categorie or SousCategorie.objects.first().categorie
+        )
+
+    def categorie(self, nom):
+        return CategorieProbleme.objects.get(nom=nom)
+
+    def sous_categorie(self, nom):
+        return SousCategorie.objects.get(nom=nom)
 
     def administrateur(self, nom='administrateur'):
         return creer_utilisateur(nom, ROLE_ADMINISTRATEUR)
@@ -79,7 +95,6 @@ class ApiTestCase(TestCase):
         valeurs = {
             'titre': 'Caniveau bouché',
             'description': 'Le caniveau déborde à chaque pluie sur la route.',
-            'priorite': 'moyen',
             'sous_categorie': sous_categorie.pk,
             'quartier': Quartier.objects.first().pk,
             'latitude': '9.550000',

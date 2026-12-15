@@ -2,7 +2,7 @@
 @let err = erreurs();
 
 <div class="conteneur page-signaler" #haut>
-  @if (cree(); as id) {
+  @if (cree(); as envoye) {
     <section class="succes" aria-live="polite">
       <div class="confettis" aria-hidden="true">
         @for (c of confettis; track $index) {
@@ -14,17 +14,27 @@
         <path d="M15 27 l8 8 l15 -17" />
       </svg>
       <h1>Signalement envoyé</h1>
-      <p class="chapo">
-        Merci ! Il est publié et visible par les habitants. L'équipe de modération va l'examiner et vous pourrez suivre chaque étape de son traitement.
-      </p>
+      @if (envoye.publie) {
+        <p class="chapo">
+          Merci ! Il est publié et transmis au <strong>{{ envoye.service | service }}</strong>@if (envoye.echeance) {, qui s'engage à le traiter avant le {{ envoye.echeance | dateLongue }}}.
+          @if (session.connecte()) { Vous serez prévenu à chaque étape. }
+        </p>
+      } @else {
+        <p class="chapo">
+          Merci. Ce sujet est sensible : il n'est <strong>pas publié</strong> sur le site et a été transmis directement au
+          <strong>{{ envoye.service | service }}</strong>.
+        </p>
+      }
       @if (!session.connecte()) {
         <p class="note-anonyme">
           <ua-icone nom="info" [taille]="18" />
-          Vous l'avez envoyé sans compte : notez son numéro, <strong>N° {{ id }}</strong>, pour le retrouver.
+          Vous l'avez envoyé sans compte : notez son numéro, <strong>N° {{ envoye.id }}</strong>, pour le retrouver.
         </p>
       }
       <div class="succes-actions">
-        <a [routerLink]="['/signalements', id]" class="btn btn-encre btn-lg">Voir mon signalement</a>
+        @if (envoye.publie || session.connecte()) {
+          <a [routerLink]="['/signalements', envoye.id]" class="btn btn-encre btn-lg">Voir mon signalement</a>
+        }
         <button type="button" class="btn btn-contour btn-lg" (click)="recommencer()">Signaler autre chose</button>
       </div>
     </section>
@@ -79,6 +89,21 @@
             </div>
             @if (err['sousCategorie']) { <p class="erreur-champ" role="alert">{{ err['sousCategorie'] }}</p> }
           </div>
+          @if (sousCategorie(); as sc) {
+            <div class="destinataire" [class.sensible]="sc.sensible" animate.enter="entree-glisse">
+              <ua-icone [nom]="sc.sensible ? 'cadenas' : 'institution'" [taille]="20" />
+              <div>
+                @if (sc.sensible) {
+                  <strong>Sujet sensible : ce signalement ne sera pas publié.</strong>
+                  <p>Il est transmis uniquement au {{ cat | service }}. Ne citez le nom d'aucune personne.
+                    En cas de danger immédiat, appelez les secours.</p>
+                } @else {
+                  <strong>Transmis au {{ cat | service }}</strong>
+                  <p>Délai cible de traitement : {{ sc.delai_jours }} jour{{ sc.delai_jours > 1 ? 's' : '' }}.@if (sc.description) { {{ sc.description }}}</p>
+                }
+              </div>
+            </div>
+          }
         }
 
         <div class="champ">
@@ -91,12 +116,18 @@
 
         <div class="champ">
           <label class="etiquette" for="description">Description *</label>
-          <textarea id="description" class="controle" rows="5" maxlength="2000"
+          <textarea id="description" class="controle" rows="5" [attr.maxlength]="descriptionMax()"
             placeholder="Depuis quand ? Quelle ampleur ? Qui est gêné ? Tout détail aide les équipes à intervenir."
             [ngModel]="v.description" (ngModelChange)="maj('description', $event)" name="description" [attr.aria-invalid]="!!err['description']"></textarea>
           <div class="ligne-aide">
             @if (err['description']) { <p class="erreur-champ" role="alert">{{ err['description'] }}</p> } @else { <span></span> }
-            <span class="aide chiffres" [class.ok]="v.description.trim().length >= 15">{{ v.description.trim().length }} / 15 min.</span>
+            <span class="aide chiffres" [class.ok]="v.description.trim().length >= descriptionMin" aria-live="polite">
+              @if (v.description.trim().length < descriptionMin) {
+                {{ v.description.trim().length }} / {{ descriptionMin }} min.
+              } @else {
+                {{ v.description.length }} / {{ descriptionMax() }}
+              }
+            </span>
           </div>
         </div>
       </section>
@@ -127,6 +158,34 @@
           <p class="aide ok-position"><ua-icone nom="cercle-coche" [taille]="16" />Repère placé. Vous pouvez le déplacer en le faisant glisser.</p>
         } @else {
           <p class="aide">Facultatif, mais un repère précis fait gagner beaucoup de temps aux équipes.</p>
+        }
+
+        @if (proches().length) {
+          <section class="proches" aria-labelledby="titre-proches" animate.enter="entree-glisse">
+            <h3 id="titre-proches"><ua-icone nom="doublon" [taille]="18" />Déjà signalé tout près ?</h3>
+            <p class="texte-2">Si c'est le même problème, soutenez le signalement existant : le service verra qu'il touche plusieurs habitants.</p>
+            <ul>
+              @for (p of proches(); track p.id) {
+                <li>
+                  <div class="proche-texte">
+                    <a [routerLink]="['/signalements', p.id]" target="_blank">{{ p.titre }}</a>
+                    <span class="texte-3 petit">à {{ p.distance_m }} m · {{ p.quartier.nom }} · {{ p.nb_votes }} soutien{{ p.nb_votes > 1 ? 's' : '' }}</span>
+                  </div>
+                  <ua-statut [statut]="p.statut" />
+                  @if (p.est_auteur) {
+                    <span class="etat-soutien">Votre signalement</span>
+                  } @else if (p.a_vote) {
+                    <span class="etat-soutien ok"><ua-icone nom="coche" [taille]="15" />Soutenu</span>
+                  } @else if (session.connecte()) {
+                    <button type="button" class="btn btn-sm btn-encre" (click)="soutenir(p)"><ua-icone nom="main" [taille]="16" />Moi aussi</button>
+                  } @else {
+                    <a class="btn btn-sm" routerLink="/connexion" [queryParams]="{ suite: '/signaler' }">Se connecter pour soutenir</a>
+                  }
+                </li>
+              }
+            </ul>
+            <p class="aide">Ce n'est pas le même problème ? Continuez normalement.</p>
+          </section>
         }
 
         <div class="deux">
@@ -166,27 +225,13 @@
           @if (err['photos']) { <p class="erreur-champ" role="alert">{{ err['photos'] }}</p> }
         </div>
 
-        <fieldset class="champ">
-          <legend class="etiquette">Gravité</legend>
-          <div class="priorites">
-            @for (p of referentiel.priorites(); track p.code) {
-              <label class="priorite" [attr.data-niveau]="p.code">
-                <input type="radio" name="priorite" [value]="p.code" [checked]="v.priorite === p.code" (change)="maj('priorite', p.code)" />
-                <span class="priorite-nom">{{ p.libelle }}</span>
-                <span class="priorite-texte">{{ descriptionsPriorite[p.code] }}</span>
-              </label>
-            }
-          </div>
-        </fieldset>
+        <p class="note-gravite">
+          <ua-icone nom="info" [taille]="18" />
+          <span>La gravité et l'urgence sont fixées par le service après examen. Décrivez simplement ce que vous voyez.
+            <strong>Danger immédiat</strong> (câble au sol, incendie, blessé) : appelez d'abord les secours.</span>
+        </p>
 
         <div class="options">
-          <label class="interrupteur option" [class.urgence-active]="v.urgence">
-            <input type="checkbox" [checked]="v.urgence" (change)="maj('urgence', $any($event.target).checked)" />
-            <span>
-              <strong>C'est une urgence</strong>
-              <span class="aide">Danger immédiat pour les personnes : câble électrique au sol, effondrement, inondation…</span>
-            </span>
-          </label>
           @if (session.connecte()) {
             <label class="interrupteur option anonyme">
               <input type="checkbox" [checked]="v.anonyme" (change)="maj('anonyme', $any($event.target).checked)" />
@@ -227,7 +272,9 @@
           </div>
           <div class="recap-bloc">
             <div class="recap-tete"><h3>Les détails</h3><button type="button" class="btn btn-fantome btn-sm" (click)="aller(2)"><ua-icone nom="crayon" [taille]="15" />Modifier</button></div>
-            <p>Gravité {{ libellePriorite().toLowerCase() }}@if (v.urgence) {, <strong class="rouge">urgence</strong>}</p>
+            @if (categorie(); as cat) {
+              <p>Transmis au <strong>{{ cat | service }}</strong>@if (sousCategorie(); as sc) {@if (!sc.sensible) {, délai cible {{ sc.delai_jours }} jours} @else {, <strong>non publié</strong>}}</p>
+            }
             <p class="texte-2">{{ photos().length ? photos().length + ' photo' + (photos().length > 1 ? 's' : '') : 'Aucune photo' }}</p>
             <p class="texte-2">{{ !session.connecte() || v.anonyme ? 'Publié anonymement' : 'Publié à votre nom' }}</p>
           </div>

@@ -5,7 +5,7 @@
 
 export type CodeStatut = 'en_attente' | 'en_cours' | 'resolu' | 'rejete';
 export type CodePriorite = 'faible' | 'moyen' | 'eleve';
-export type NomRole = 'Citoyen' | 'Modérateur' | 'Administrateur';
+export type NomRole = 'Citoyen' | 'Agent de service' | 'Administrateur';
 
 export interface Statut {
   code: CodeStatut;
@@ -17,11 +17,25 @@ export interface Priorite {
   libelle: string;
 }
 
+/** Catégorie = un service de la ville (Routes et voirie, Eau potable...). */
 export interface Categorie {
   id: number;
   nom: string;
   couleur: string;
   icone: string;
+  /** Nom du service qui traite cette catégorie */
+  service: string;
+}
+
+export interface SousCategorie {
+  id: number;
+  nom: string;
+  description: string;
+  /** Délai cible de traitement, en jours */
+  delai_jours: number;
+  priorite_defaut: CodePriorite;
+  /** Jamais publiée (cas de maladie, racket...) */
+  sensible: boolean;
 }
 
 export interface Lieu {
@@ -48,10 +62,22 @@ export interface Utilisateur {
   photo: string | null;
   initiales: string;
   role: NomRole;
-  est_moderateur: boolean;
+  est_agent: boolean;
   est_administrateur: boolean;
   est_superutilisateur: boolean;
+  /** Service de l'agent (null pour un citoyen ou l'administrateur général) */
+  service: Categorie | null;
   date_creation: string;
+}
+
+/** Le compte connecté, tel qu'il se voit lui-même. */
+export interface UtilisateurSession extends Utilisateur {
+  /** Agent d'un service ou administrateur : accès à l'espace de gestion */
+  est_gestionnaire: boolean;
+  /** Nouvelle adresse en attente de confirmation par lien */
+  nouvel_email: string;
+  recevoir_emails: boolean;
+  notifications_non_lues: number;
 }
 
 export interface UtilisateurGestion extends Utilisateur {
@@ -66,13 +92,14 @@ export interface UtilisateurGestion extends Utilisateur {
 
 export interface Referentiel {
   communes: (Lieu & { quartiers: Lieu[] })[];
-  categories: (Categorie & { description: string; sous_categories: Lieu[] })[];
+  categories: (Categorie & { description: string; sous_categories: SousCategorie[] })[];
   statuts: Statut[];
   priorites: Priorite[];
   transitions: Record<CodeStatut, CodeStatut[]>;
   roles: Lieu[];
   zone: { sud_ouest: [number, number]; nord_est: [number, number] };
   photos_max: number;
+  description_max: number;
 }
 
 // --- Signalements ---
@@ -85,7 +112,7 @@ export interface ResumeSignalement {
   priorite: Priorite;
   urgence: boolean;
   categorie: Categorie;
-  sous_categorie: Lieu;
+  sous_categorie: Lieu & { sensible: boolean };
   commune: Lieu;
   quartier: Lieu;
   adresse: string;
@@ -93,10 +120,16 @@ export interface ResumeSignalement {
   nb_votes: number;
   nb_commentaires: number;
   photo: string | null;
+  /** Résolu avec une photo des travaux terminés */
+  resolu_avec_photo: boolean;
   anonyme: boolean;
   auteur: AuteurPublic | null;
+  /** Date limite de traitement fixée à la réception */
+  echeance: string | null;
+  en_retard: boolean;
   date_creation: string;
   date_modification: string;
+  date_resolution: string | null;
 }
 
 export interface EtapeHistorique {
@@ -111,18 +144,31 @@ export interface EtapeHistorique {
 export interface Commentaire {
   id: number;
   auteur: AuteurPublic;
+  /** Écrit par l'auteur du signalement */
+  de_l_auteur: boolean;
   contenu: string;
   date: string;
   est_a_moi: boolean;
   masque?: boolean;
 }
 
+export interface Photo {
+  id: number;
+  url: string;
+  moment: 'avant' | 'apres';
+  date: string;
+}
+
 export interface DetailSignalement extends ResumeSignalement {
   description: string;
   est_clos: boolean;
-  date_resolution: string | null;
   delai_resolution_jours: number | null;
-  photos: { id: number; url: string }[];
+  delai_cible_jours: number;
+  /** Photos envoyées avec le signalement */
+  photos: Photo[];
+  /** Photos des travaux terminés, ajoutées par le service */
+  photos_apres: Photo[];
+  doublon_de: { id: number; titre: string } | null;
   historique: EtapeHistorique[];
   commentaires: Commentaire[];
 }
@@ -138,6 +184,9 @@ export interface ActionsPossibles {
   statuts_proposes: Statut[];
   note_obligatoire: boolean;
   rejet_possible: boolean;
+  /** Pas encore de photo « après » : à joindre pour passer à « résolu » */
+  photo_apres_requise: boolean;
+  modifiable: boolean;
 }
 
 export interface EntreeJournal {
@@ -153,8 +202,10 @@ export interface EntreeJournal {
 }
 
 export interface DetailGestion extends DetailSignalement {
+  /** Ce compte traite ce signalement (sinon : lecture seule) */
+  peut_agir: boolean;
   contact: { username: string; email: string; telephone: string } | null;
-  actions: ActionsPossibles;
+  actions: ActionsPossibles | null;
   journal: EntreeJournal[];
 }
 
@@ -171,6 +222,35 @@ export interface PointCarte {
   date_creation: string;
   lat: number;
   lng: number;
+}
+
+export interface GroupeCarte {
+  lat: number;
+  lng: number;
+  nb: number;
+}
+
+export interface Carte {
+  points: PointCarte[];
+  /** Points proches regroupés (beaucoup de signalements dans la zone) */
+  groupes: GroupeCarte[];
+  total: number;
+  /** Nombre de signalements par catégorie dans la zone */
+  par_categorie: Record<string, number>;
+}
+
+export interface ZoneCarte {
+  sud: number;
+  ouest: number;
+  nord: number;
+  est: number;
+  zoom: number;
+}
+
+export interface SignalementProche extends ResumeSignalement {
+  distance_m: number;
+  a_vote: boolean;
+  est_auteur: boolean;
 }
 
 export interface Pagination {
@@ -191,6 +271,9 @@ export interface Filtres {
   statut?: string | null;
   priorite?: string | null;
   urgence?: boolean | null;
+  retard?: boolean | null;
+  sous_categorie?: string | number | null;
+  perimetre?: 'service' | 'tous' | null;
   date_debut?: string | null;
   date_fin?: string | null;
   recherche?: string | null;
@@ -223,42 +306,107 @@ export interface CompteursStatuts {
   rejetes: number;
 }
 
+export interface MonSignalement extends ResumeSignalement {
+  /** Retiré du site par un service */
+  supprime: boolean;
+  motif_suppression: string;
+}
+
 export interface MesSignalements {
-  compteurs: CompteursStatuts & { votes_recus: number };
-  resultats: ResumeSignalement[];
+  compteurs: CompteursStatuts & { votes_recus: number; supprimes: number };
+  resultats: MonSignalement[];
+}
+
+/** Indicateurs d'un service ou d'une commune (page Transparence). */
+export interface Indicateurs {
+  total: number;
+  resolus: number;
+  en_cours: number;
+  en_attente: number;
+  en_retard: number;
+  taux_resolution: number;
+  delai_moyen_jours: number | null;
+  /** % des problèmes résolus avant leur échéance */
+  respect_des_delais: number | null;
+}
+
+export interface Transparence {
+  periode: '30' | '90' | '365' | 'tout';
+  global: Indicateurs;
+  communes: (Lieu & Indicateurs)[];
+  services: (Categorie & Indicateurs)[];
+}
+
+export interface CompteursGestion extends CompteursStatuts {
+  en_retard: number;
 }
 
 export interface TableauDeBord {
-  compteurs: CompteursStatuts & {
+  /** Service de l'agent (null : administrateur général) */
+  service: Categorie | null;
+  compteurs: CompteursGestion & {
     aujourd_hui: number;
     urgences: number;
+    echeance_7_jours: number;
     taux_resolution: number;
-    utilisateurs_actifs: number;
+    utilisateurs_actifs: number | null;
     a_traiter: number;
   };
   quatorze_jours: { date: string; nb: number }[];
-  urgences: ResumeSignalement[];
-  derniers: ResumeSignalement[];
+  urgences: SignalementGestion[];
+  retards: SignalementGestion[];
+  derniers: SignalementGestion[];
   par_commune: (Lieu & { nb: number })[];
   journal: EntreeJournal[];
+  /** Administrateur général : les 9 services */
+  services?: (Categorie & Indicateurs & { agents: number })[];
 }
 
 export interface SignalementGestion extends ResumeSignalement {
-  actions: ActionsPossibles;
+  peut_agir: boolean;
+  actions?: ActionsPossibles | null;
+}
+
+export interface SousCategorieDelai extends SousCategorie {
+  ouverts: number;
+  en_retard: number;
+}
+
+export interface Delais {
+  peut_changer_sensible: boolean;
+  categories: (Categorie & { sous_categories: SousCategorieDelai[] })[];
+}
+
+export interface NotificationSite {
+  id: number;
+  type: 'nouveau' | 'statut' | 'rejet' | 'suppression' | 'transfert' | 'doublon' | 'commentaire' | 'retard';
+  titre: string;
+  message: string;
+  lien: string;
+  lue: boolean;
+  date: string;
+}
+
+export interface PageNotifications extends Page<NotificationSite> {
+  non_lues: number;
 }
 
 export interface PageGestion extends Page<SignalementGestion> {
-  compteurs: CompteursStatuts;
+  compteurs: CompteursGestion;
 }
 
 export interface Statistiques {
-  compteurs: CompteursStatuts & {
+  service: Categorie | null;
+  compteurs: CompteursGestion & {
     taux_resolution: number;
     delai_moyen_jours: number | null;
+    respect_des_delais: number | null;
     urgences: number;
   };
+  /** Par catégorie (administrateur) ou par sous-catégorie (service) */
+  repartition_par: 'categorie' | 'sous_categorie';
   par_categorie: (Categorie & { nb: number })[];
-  par_commune: (Lieu & { nb: number; resolus: number; taux_resolution: number })[];
+  par_commune: (Lieu & { nb: number; resolus: number; taux_resolution: number; en_retard: number })[];
   par_priorite: (Priorite & { nb: number })[];
   mensuel: { mois: string; libelle: string; nb: number; resolus: number }[];
   plus_confirmes: ResumeSignalement[];
@@ -270,13 +418,14 @@ export interface Rapport {
   libelle: string;
   periode_debut: string;
   periode_fin: string;
+  service: Categorie | null;
   genere_par: string | null;
   date_generation: string;
   disponible: boolean;
 }
 
 export interface PageUtilisateurs extends Page<UtilisateurGestion> {
-  compteurs: { total: number; actifs: number; non_confirmes: number };
+  compteurs: { total: number; actifs: number; agents: number; non_confirmes: number };
 }
 
 // --- Erreurs ---

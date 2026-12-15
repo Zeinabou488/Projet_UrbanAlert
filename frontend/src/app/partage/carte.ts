@@ -22,7 +22,7 @@ import {
 import { Router } from '@angular/router';
 import * as L from 'leaflet';
 
-import { PointCarte, Position } from '../core/modeles';
+import { GroupeCarte, PointCarte, Position, ZoneCarte } from '../core/modeles';
 import { ReferentielStore } from '../core/referentiel';
 
 const CENTRE_CONAKRY: L.LatLngTuple = [9.6, -13.62];
@@ -60,6 +60,8 @@ function icone(classes: string, couleur: string, delai = 0): L.DivIcon {
 export class Carte {
   /** Signalements à afficher. */
   readonly points = input<PointCarte[]>([]);
+  /** Signalements proches regroupés par le serveur (pastille chiffrée). */
+  readonly groupes = input<GroupeCarte[]>([]);
   /** Signalement mis en avant (survol dans la liste...). */
   readonly selection = input<number | null>(null);
   /** 'choix' : clic pour placer un repère. */
@@ -79,6 +81,8 @@ export class Carte {
   readonly survol = output<number | null>();
   readonly choix = output<Position>();
   readonly horsZone = output<void>();
+  /** Zone affichée après chaque déplacement ou zoom (chargement par zone). */
+  readonly zoneChange = output<ZoneCarte>();
 
   private readonly zone = viewChild.required<ElementRef<HTMLDivElement>>('zone');
   private readonly router = inject(Router);
@@ -97,7 +101,8 @@ export class Carte {
 
     effect(() => {
       const points = this.points();
-      untracked(() => this.dessiner(points));
+      const groupes = this.groupes();
+      untracked(() => this.dessiner(points, groupes));
     });
 
     effect(() => {
@@ -150,12 +155,19 @@ export class Carte {
       this.carte.on('click', (e: L.LeafletMouseEvent) => this.choisir(e.latlng));
     }
 
+    let attente: ReturnType<typeof setTimeout> | undefined;
+    this.carte.on('moveend', () => {
+      clearTimeout(attente);
+      attente = setTimeout(() => this.signalerZone(), 250);
+    });
+    this.detruire.onDestroy(() => clearTimeout(attente));
+
     const observateur = new ResizeObserver(() => {
       this.carte?.invalidateSize();
       // Carte d'abord masquée (onglet « Carte » sur mobile) : recadrer à l'apparition
       if (this.recadrageEnAttente && this.zone().nativeElement.clientWidth > 0) {
         this.recadrageEnAttente = false;
-        this.recadrer(this.points());
+        this.recadrer(this.points(), this.groupes());
       }
     });
     observateur.observe(this.zone().nativeElement);
@@ -164,8 +176,19 @@ export class Carte {
       this.carte?.remove();
     });
 
-    this.dessiner(this.points());
+    this.dessiner(this.points(), this.groupes());
     this.placer(this.position(), true);
+  }
+
+  private signalerZone() {
+    if (!this.carte) return;
+    const b = this.carte.getBounds();
+    const arrondi = (n: number) => +n.toFixed(5);
+    this.zoneChange.emit({
+      sud: arrondi(b.getSouth()), ouest: arrondi(b.getWest()),
+      nord: arrondi(b.getNorth()), est: arrondi(b.getEast()),
+      zoom: this.carte.getZoom(),
+    });
   }
 
   private choisir(latlng: L.LatLng) {
@@ -207,10 +230,27 @@ export class Carte {
     }
   }
 
-  private dessiner(points: PointCarte[]) {
+  private dessiner(points: PointCarte[], groupes: GroupeCarte[] = []) {
     if (!this.carte) return;
     this.couche.clearLayers();
     this.reperes.clear();
+
+    for (const g of groupes) {
+      // Diamètre selon le nombre (36 px à 64 px)
+      const taille = Math.round(Math.min(64, 30 + Math.log2(g.nb) * 6));
+      const groupe = L.marker([g.lat, g.lng], {
+        icon: L.divIcon({
+          className: 'groupe-reperes',
+          html: `<div class="groupe-pastille">${g.nb > 999 ? Math.round(g.nb / 100) / 10 + 'k' : g.nb}</div>`,
+          iconSize: [taille, taille],
+          iconAnchor: [taille / 2, taille / 2],
+        }),
+        title: `${g.nb} signalements : zoomer pour les voir`,
+        alt: `${g.nb} signalements`,
+      });
+      groupe.on('click', () => this.carte?.flyTo([g.lat, g.lng], Math.min((this.carte?.getZoom() ?? 12) + 2, 18), { duration: 0.5 }));
+      groupe.addTo(this.couche);
+    }
     const animer = this.animer() && this.premierAffichage;
     const pas = Math.min(90, 900 / Math.max(points.length, 1));
 
@@ -230,17 +270,18 @@ export class Carte {
       this.reperes.set(p.id, repere);
     });
 
-    this.recadrer(points);
-    if (points.length) this.premierAffichage = false;
+    this.recadrer(points, groupes);
+    if (points.length || groupes.length) this.premierAffichage = false;
   }
 
-  private recadrer(points: PointCarte[]) {
-    if (!this.carte || !points.length || !this.ajuster()) return;
+  private recadrer(points: PointCarte[], groupes: GroupeCarte[] = []) {
+    const positions = [...points, ...groupes].map((p) => [p.lat, p.lng] as L.LatLngTuple);
+    if (!this.carte || !positions.length || !this.ajuster()) return;
     if (this.zone().nativeElement.clientWidth === 0) {
       this.recadrageEnAttente = true;
       return;
     }
-    const cadre = L.latLngBounds(points.map((p) => [p.lat, p.lng] as L.LatLngTuple));
+    const cadre = L.latLngBounds(positions);
     const [haut, droite, bas, gauche] = this.marges();
     this.carte.fitBounds(cadre.pad(0.1), {
       maxZoom: 15,

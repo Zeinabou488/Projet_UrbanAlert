@@ -6,8 +6,9 @@
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
 
+from signalements.models import CategorieProbleme
 from UrbanAlert.images import valider_et_optimiser_image
-from .models import Utilisateur, valider_telephone
+from .models import ROLE_AGENT, Role, Utilisateur, valider_telephone
 
 
 TAILLE_MAX_PHOTO_PROFIL_MO = 2
@@ -61,30 +62,93 @@ class ConnexionForm(forms.Form):
 
 
 class ProfilForm(ValidationCompteMixin, forms.ModelForm):
-    """Modification du profil par le citoyen lui-même."""
+    """
+    Modification du profil par l'utilisateur lui-même.
+    Une nouvelle adresse email n'est PAS enregistrée tout de suite : elle
+    est mise de côté (nouvel_email) jusqu'au clic sur le lien envoyé à
+    cette adresse. `email_a_confirmer` indique s'il faut envoyer ce lien.
+    """
 
     # Coché pour retirer la photo actuelle
     retirer_photo = forms.BooleanField(required=False)
 
     class Meta:
         model = Utilisateur
-        fields = ['username', 'email', 'telephone', 'photo_profil']
+        fields = ['username', 'email', 'telephone', 'photo_profil', 'recevoir_emails']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.email_actuel = self.instance.email
+        self.email_a_confirmer = None
+        # Préférence absente de l'envoi : elle reste inchangée
+        if 'recevoir_emails' not in self.data:
+            del self.fields['recevoir_emails']
 
     def save(self, commit=True):
         utilisateur = super().save(commit=False)
         if self.cleaned_data.get('retirer_photo') and not self.files.get('photo_profil'):
             utilisateur.photo_profil = None
+        demande = self.cleaned_data.get('email', '')
+        if demande and demande.lower() != (self.email_actuel or '').lower():
+            utilisateur.nouvel_email = demande
+            utilisateur.email = self.email_actuel
+            self.email_a_confirmer = demande
         if commit:
             utilisateur.save()
         return utilisateur
 
 
-class ModifierUtilisateurForm(ValidationCompteMixin, forms.ModelForm):
-    """Modification d'un compte par un administrateur."""
+class ServiceAgentMixin:
+    """Un agent de service doit être rattaché à une catégorie ; les autres non."""
+
+    def clean(self):
+        donnees = super().clean()
+        role = donnees.get('role')
+        if role is not None and role.nom == ROLE_AGENT:
+            if not donnees.get('service'):
+                self.add_error('service', "Choisissez le service de cet agent.")
+        else:
+            donnees['service'] = None
+        return donnees
+
+
+class CreationCompteForm(ServiceAgentMixin, ValidationCompteMixin, UserCreationForm):
+    """
+    Création d'un compte par l'administrateur général (agents de service,
+    administrateurs, citoyens). L'adresse est considérée comme confirmée.
+    """
+
+    email = forms.EmailField(required=True)
+    telephone = forms.CharField(required=False)
+    role = forms.ModelChoiceField(queryset=Role.objects.all())
+    service = forms.ModelChoiceField(queryset=CategorieProbleme.objects.all(), required=False)
 
     class Meta:
         model = Utilisateur
-        fields = ['username', 'email', 'telephone', 'photo_profil', 'role']
+        fields = ['username', 'email', 'telephone', 'role', 'service', 'password1', 'password2']
+
+    def save(self, commit=True):
+        utilisateur = super().save(commit=False)
+        utilisateur.service = self.cleaned_data.get('service')
+        utilisateur.email_verifie = True
+        if commit:
+            utilisateur.save()
+        return utilisateur
+
+
+class ModifierUtilisateurForm(ServiceAgentMixin, ValidationCompteMixin, forms.ModelForm):
+    """Modification d'un compte par l'administrateur général."""
+
+    class Meta:
+        model = Utilisateur
+        fields = ['username', 'email', 'telephone', 'photo_profil', 'role', 'service']
+
+    def save(self, commit=True):
+        utilisateur = super().save(commit=False)
+        utilisateur.service = self.cleaned_data.get('service')
+        if commit:
+            utilisateur.save()
+        return utilisateur
 
 
 class RenvoiActivationForm(forms.Form):

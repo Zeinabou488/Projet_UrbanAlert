@@ -30,6 +30,7 @@ export class PageProfil {
   protected readonly username = signal('');
   protected readonly email = signal('');
   protected readonly telephone = signal('');
+  protected readonly recevoirEmails = signal(true);
   protected readonly photo = signal<File | null>(null);
   protected readonly apercu = signal<string | null>(null);
   protected readonly retirerPhoto = signal(false);
@@ -53,7 +54,12 @@ export class PageProfil {
     const u = this.session.utilisateur();
     return (
       !!u &&
-      (this.username() !== u.username || this.email() !== u.email || this.telephone() !== u.telephone || !!this.photo() || this.retirerPhoto())
+      (this.username() !== u.username ||
+        this.email() !== u.email ||
+        this.telephone() !== u.telephone ||
+        this.recevoirEmails() !== u.recevoir_emails ||
+        !!this.photo() ||
+        this.retirerPhoto())
     );
   });
 
@@ -71,6 +77,7 @@ export class PageProfil {
     this.username.set(u.username);
     this.email.set(u.email);
     this.telephone.set(u.telephone);
+    this.recevoirEmails.set(u.recevoir_emails);
     this.changerApercu(null);
     this.retirerPhoto.set(false);
     this.erreursInfos.effacer();
@@ -102,6 +109,7 @@ export class PageProfil {
     donnees.append('username', this.username().trim());
     donnees.append('email', this.email().trim());
     donnees.append('telephone', this.telephone().trim());
+    donnees.append('recevoir_emails', this.recevoirEmails() ? 'true' : 'false');
     const photo = this.photo();
     if (photo) donnees.append('photo_profil', photo, photo.name);
     if (this.retirerPhoto()) donnees.append('retirer_photo', 'on');
@@ -111,7 +119,11 @@ export class PageProfil {
       const r = await firstValueFrom(this.api.modifierProfil(donnees));
       this.session.definir(r.utilisateur);
       this.reinitialiser();
-      this.notifications.succes('Profil enregistré.');
+      if (r.email_a_confirmer) {
+        this.notifications.info(`Lien de confirmation envoyé à ${r.email_a_confirmer}. L'adresse changera après votre clic.`);
+      } else {
+        this.notifications.succes('Profil enregistré.');
+      }
     } catch (e) {
       this.erreursInfos.charger(e);
     } finally {

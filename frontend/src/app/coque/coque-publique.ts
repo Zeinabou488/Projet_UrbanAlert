@@ -10,13 +10,14 @@ import { filter } from 'rxjs';
 import { Notifications } from '../core/notifications';
 import { Session } from '../core/session';
 import { Pastille } from '../partage/animations';
+import { Cloche } from '../partage/cloche';
 import { Icone } from '../partage/icone';
 import { Logo } from '../partage/logo';
 import { Avatar } from '../partage/outils';
 
 @Component({
   selector: 'ua-coque-publique',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, CdkMenu, CdkMenuItem, CdkMenuTrigger, Icone, Logo, Avatar, Pastille],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, CdkMenu, CdkMenuItem, CdkMenuTrigger, Icone, Logo, Avatar, Pastille, Cloche],
   templateUrl: './coque-publique.html',
   styleUrl: './coque-publique.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

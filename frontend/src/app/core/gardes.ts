@@ -18,14 +18,15 @@ export const connecte: CanActivateFn = async (_route, etat) => {
   return utilisateur ? true : router.createUrlTree(['/connexion'], { queryParams: { suite: etat.url } });
 };
 
-export const moderateur: CanActivateFn = async (_route, etat) => {
+/** Espace de gestion : agents des services et administrateur général. */
+export const gestionnaire: CanActivateFn = async (_route, etat) => {
   const session = inject(Session);
   const router = inject(Router);
   const notifications = inject(Notifications);
   const utilisateur = await session.charger();
   if (!utilisateur) return router.createUrlTree(['/connexion'], { queryParams: { suite: etat.url } });
-  if (utilisateur.est_moderateur) return true;
-  notifications.erreur('Cet espace est réservé aux modérateurs et administrateurs.');
+  if (utilisateur.est_gestionnaire) return true;
+  notifications.erreur('Cet espace est réservé aux agents des services et à l’administration.');
   return router.createUrlTree(['/']);
 };
 
@@ -44,5 +45,5 @@ export const invite: CanActivateFn = async () => {
   const session = inject(Session);
   const router = inject(Router);
   const utilisateur = await session.charger();
-  return utilisateur ? router.createUrlTree([utilisateur.est_moderateur ? '/gestion' : '/']) : true;
+  return utilisateur ? router.createUrlTree([utilisateur.est_gestionnaire ? '/gestion' : '/']) : true;
 };

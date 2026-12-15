@@ -9,7 +9,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, combineLatest, distinctUntilChanged, map, of, shareReplay, switchMap, tap } from 'rxjs';
 
 import { Api } from '../../core/api';
-import { ErreurApi, Filtres, Pagination, PointCarte, ResumeSignalement } from '../../core/modeles';
+import { ErreurApi, Filtres, GroupeCarte, Pagination, PointCarte, ResumeSignalement } from '../../core/modeles';
 import { Carte } from '../../partage/carte';
 import { EtatVide, MessageErreur, PaginationComposant, SqueletteListe } from '../../partage/elements';
 import { FicheSignalement } from '../../partage/fiche-signalement';
@@ -36,6 +36,7 @@ export class PageExplorateur {
   protected readonly resultats = signal<ResumeSignalement[]>([]);
   protected readonly pagination = signal<Pagination | null>(null);
   protected readonly points = signal<PointCarte[]>([]);
+  protected readonly groupes = signal<GroupeCarte[]>([]);
   protected readonly chargement = signal(true);
   protected readonly erreur = signal('');
   protected readonly survol = signal<number | null>(null);
@@ -78,10 +79,13 @@ export class PageExplorateur {
       .pipe(
         map(({ page: _page, tri: _tri, ...reste }) => JSON.stringify(reste)),
         distinctUntilChanged(),
-        switchMap((cle) => this.api.carte(JSON.parse(cle)).pipe(catchError(() => of({ points: [] as PointCarte[] })))),
+        switchMap((cle) => this.api.carte(JSON.parse(cle)).pipe(catchError(() => of({ points: [] as PointCarte[], groupes: [] as GroupeCarte[] })))),
         takeUntilDestroyed(),
       )
-      .subscribe((r) => this.points.set(r.points));
+      .subscribe((r) => {
+        this.points.set(r.points);
+        this.groupes.set(r.groupes);
+      });
   }
 
   protected changer(modif: Partial<Filtres>) {

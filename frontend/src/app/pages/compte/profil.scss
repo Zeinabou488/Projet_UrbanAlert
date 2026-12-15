@@ -28,7 +28,7 @@
   font-size: var(--t-xs);
   font-weight: 800;
 
-  &[data-role='Modérateur'] { background: var(--lagune-pale); color: var(--lagune-texte); }
+  &[data-role='Agent de service'] { background: var(--lagune-pale); color: var(--lagune-texte); }
   &[data-role='Administrateur'] { background: var(--signal); }
 }
 
@@ -45,4 +45,28 @@
   justify-content: flex-end;
   gap: 0.5rem;
   padding-top: 0.5rem;
+}
+
+.email-attente {
+  display: flex;
+  gap: 0.45rem;
+  align-items: flex-start;
+  margin-top: 0.45rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: var(--r-s);
+  background: var(--signal-pale);
+  color: var(--ambre-texte);
+  font-size: var(--t-sm);
+
+  ua-icone { margin-top: 0.15rem; }
+}
+
+.preference {
+  align-items: flex-start;
+  margin-top: 0.5rem;
+  padding: 0.9rem 1rem;
+  border: 1.5px solid var(--trait);
+  border-radius: var(--r-m);
+
+  > span { display: flex; flex-direction: column; gap: 0.15rem; }
 }

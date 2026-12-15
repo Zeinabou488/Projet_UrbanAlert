@@ -36,6 +36,23 @@ export class DateLonguePipe implements PipeTransform {
   }
 }
 
+/**
+ * Nom d'un service dans une phrase : « transmis au service de la voirie ».
+ * Accepte une catégorie (champ service, sinon son nom) ou le nom seul.
+ */
+@Pipe({ name: 'service' })
+export class NomServicePipe implements PipeTransform {
+  transform(c: { service?: string; nom: string } | string | null | undefined): string {
+    return nomService(c);
+  }
+}
+
+export function nomService(c: { service?: string; nom: string } | string | null | undefined): string {
+  if (!c) return 'service';
+  const nom = typeof c === 'string' ? c : c.service || `service ${c.nom}`;
+  return /^service\b/i.test(nom) ? `s${nom.slice(1)}` : nom;
+}
+
 /** « 1 signalement », « 3 signalements » */
 @Pipe({ name: 'pluriel' })
 export class PlurielPipe implements PipeTransform {

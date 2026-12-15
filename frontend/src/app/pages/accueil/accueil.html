@@ -1,7 +1,7 @@
 @let d = donnees();
 
 <section class="vitrine" aria-labelledby="titre-accueil">
-  <ua-carte class="vitrine-carte" [points]="points()" [interactive]="false" [animer]="true" [marges]="marges()"
+  <ua-carte class="vitrine-carte" [points]="points()" [groupes]="groupes()" [interactive]="false" [animer]="true" [marges]="marges()"
     libelle="Carte des signalements à Conakry" />
   <div class="conteneur vitrine-contenu">
     <div class="plaque vitrine-plaque" uaPointeur>
@@ -14,7 +14,7 @@
           Signalements en direct de Conakry
         }
       </p>
-      <h1 id="titre-accueil" class="titre-revele">
+      <h1 id="titre-accueil" class="titre-revele" [attr.aria-label]="titre">
         <span class="lecteur-seul">{{ titre }}</span>
         @for (mot of motsTitre; track $index) {<span class="mot" aria-hidden="true" [style.--i]="$index"><span>{{ mot }}</span></span>{{ ' ' }}}
       </h1>

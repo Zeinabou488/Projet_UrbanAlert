@@ -9,20 +9,21 @@ Code : application `UrbanAlert/api/`.
 | Fichier | Rôle |
 |---|---|
 | `urls.py` | Toutes les routes `/api/...` |
-| `vues_publiques.py` | Session, référentiel, accueil, liste, carte, détail, votes, commentaires, « mes signalements » |
-| `vues_compte.py` | Connexion, déconnexion, inscription, activation, profil, mots de passe |
-| `vues_gestion.py` | Espace modérateur / administrateur |
+| `vues_publiques.py` | Session, référentiel, accueil, liste, carte, signalements proches, détail, votes, commentaires, « mes signalements », transparence |
+| `vues_compte.py` | Connexion, déconnexion, inscription, activation, profil, confirmation d'une nouvelle adresse, notifications, mots de passe |
+| `vues_gestion.py` | Espace des services et de l'administrateur général |
 | `serialiseurs.py` | Transformation des objets Django en dictionnaires JSON |
 | `outils.py` | Réponses d'erreur communes, pagination, échec CSRF en JSON |
-| `tests/` | 62 tests (voir plus bas) |
+| `tests/` | 95 tests (voir plus bas) |
 
 La logique métier est sortie des vues pour être réutilisable et testable :
 
 | Fichier | Contenu |
 |---|---|
-| `signalements/services.py` | Création d'un signalement (photos, historique, limite anti-spam) |
-| `moderation/services.py` | Changement de statut (workflow autorisé), rejet / suppression, journal de modération |
-| `utilisateurs/services.py` | Jetons d'activation, emails, réinitialisation du mot de passe, blocage après échecs de connexion |
+| `signalements/services.py` | Création d'un signalement (photos, historique, limite anti-spam, échéance), signalements proches, notifications aux services |
+| `moderation/services.py` | Changement de statut (workflow autorisé, photo « après », verrou), priorité, transfert, doublon, rejet / suppression, journal des actions |
+| `notifications/` | Notifications sur le site et emails (envoyés après l'enregistrement en base) |
+| `utilisateurs/services.py` | Jetons d'activation, emails, confirmation d'une nouvelle adresse, réinitialisation du mot de passe, blocage après échecs de connexion |
 
 ---
 
@@ -63,13 +64,15 @@ Toutes les erreurs ont la même forme :
 | GET | `/api/referentiel/` | Catégories, communes et quartiers, statuts, priorités, rôles, zone de Conakry |
 | GET | `/api/accueil/` | Chiffres clés et signalements mis en avant |
 | GET | `/api/signalements/` | Liste filtrée et paginée (`categorie`, `commune`, `statut`, `urgence`, `recherche`, `tri`, `page`) |
-| GET | `/api/signalements/carte/` | Points de la carte (mêmes filtres) |
-| GET | `/api/signalements/<id>/` | Détail public |
-| POST | `/api/signalements/` | Nouveau signalement (formulaire multipart, jusqu'à 4 photos) |
-| POST | `/api/signalements/<id>/vote/` | Confirmer « moi aussi », ou retirer sa confirmation si elle existe déjà |
-| POST | `/api/signalements/<id>/commentaires/` | Commenter |
+| GET | `/api/signalements/carte/` | Points de la **zone affichée** (`sud`, `ouest`, `nord`, `est`, `zoom`, `categories`, + filtres) ; regroupés par cases au-delà de 300 points sous le zoom 17 ; renvoie `points`, `groupes`, `total`, `par_categorie` |
+| GET | `/api/signalements/proches/` | Signalements ouverts à moins de 100 m (`lat`, `lng`, `categorie`) : doublons possibles |
+| GET | `/api/signalements/<id>/` | Détail public (photos avant / après, service, échéance, doublon) |
+| POST | `/api/signalements/` | Nouveau signalement (multipart, jusqu'à 4 photos ; ni priorité ni urgence) ; renvoie `publie`, `service`, `echeance` |
+| POST | `/api/signalements/<id>/vote/` | Soutenir (« moi aussi ») ou retirer son soutien ; refusé à l'auteur (`auteur`) ; 30 par minute au plus |
+| POST | `/api/signalements/<id>/commentaires/` | Commenter (l'auteur du signalement est prévenu) |
 | DELETE | `/api/commentaires/<id>/` | Supprimer son commentaire |
-| GET | `/api/mes-signalements/` | Signalements de l'utilisateur connecté |
+| GET | `/api/mes-signalements/` | Signalements de l'utilisateur connecté, y compris ceux retirés avec leur motif |
+| GET | `/api/transparence/` | Chiffres par service et par commune (`periode` : `30`, `90`, `365` ou vide) |
 
 ### Compte
 
@@ -80,27 +83,39 @@ Toutes les erreurs ont la même forme :
 | POST | `/api/compte/inscription/` | Créer un compte (email d'activation envoyé) |
 | POST | `/api/compte/activation/` | Activer le compte avec le lien reçu |
 | POST | `/api/compte/activation/renvoyer/` | Renvoyer le lien d'activation |
-| GET / POST | `/api/compte/profil/` | Voir / modifier son profil (photo comprise) |
+| GET / POST | `/api/compte/profil/` | Voir / modifier son profil (photo, préférence emails). Une nouvelle adresse email reste « à confirmer » (`email_a_confirmer`) |
+| POST | `/api/compte/email/confirmer/` | Confirmer la nouvelle adresse avec le lien reçu |
+| GET | `/api/notifications/` | Ses notifications, paginées (`?non_lues=1`) |
+| POST | `/api/notifications/lues/` | Marquer comme lues (`ids`, ou toutes) |
 | POST | `/api/compte/mot-de-passe/` | Changer son mot de passe |
 | POST | `/api/compte/mot-de-passe/oublie/` | Demander un lien de réinitialisation |
 | POST | `/api/compte/mot-de-passe/reinitialiser/` | Choisir un nouveau mot de passe |
 
-### Gestion (modérateurs et administrateurs)
+### Gestion (agents de service et administrateur général)
+
+Un agent voit tout ce qui est visible, mais n'agit que sur sa catégorie :
+ailleurs, les actions répondent 403 avec le code `hors_service`. Chaque
+élément renvoyé porte `peut_agir` et `actions` (`null` en lecture seule).
 
 | Méthode | Route | Rôle |
 |---|---|---|
-| GET | `/api/gestion/tableau-de-bord/` | Compteurs, urgences ouvertes, derniers signalements, journal |
-| GET | `/api/gestion/signalements/` | Liste complète avec filtres (dates, priorité…) |
-| GET | `/api/gestion/signalements/<id>/` | Détail avec contact de l'auteur, historique, journal |
-| POST | `/api/gestion/signalements/<id>/statut/` | Changer le statut (seulement les étapes autorisées) |
+| GET | `/api/gestion/tableau-de-bord/` | Compteurs (dont `en_retard`), urgences, retards, derniers signalements, par commune, journal ; pour l'administrateur : les 9 services et leurs agents |
+| GET | `/api/gestion/signalements/` | File de traitement du service (`?perimetre=tous` : tous les services, en lecture seule ailleurs) ; filtres `retard`, `sous_categorie`, tri `echeance` ; compteurs du périmètre affiché |
+| GET | `/api/gestion/signalements/<id>/` | Détail avec contact de l'auteur (sauf anonyme pour un agent), historique, journal |
+| POST | `/api/gestion/signalements/<id>/statut/` | Changer le statut (étapes autorisées) ; multipart `photos` exigé pour « résolu » sans photo « après » |
+| POST | `/api/gestion/signalements/<id>/priorite/` | Priorité et urgence |
+| POST | `/api/gestion/signalements/<id>/transfert/` | Changer de sous-catégorie, donc de service (motif obligatoire) ; `{transfere: true}` si le signalement n'est plus visible |
+| POST | `/api/gestion/signalements/<id>/doublon/` | Marquer comme doublon d'un autre (`original`) |
 | POST | `/api/gestion/signalements/<id>/moderation/` | Rejeter ou mettre à la corbeille (motif obligatoire) |
-| POST | `/api/gestion/commentaires/<id>/masquer/` | Masquer / rétablir un commentaire |
-| GET | `/api/gestion/statistiques/` | Statistiques |
-| GET / POST | `/api/gestion/rapports/` | Liste / génération d'un rapport PDF |
+| POST | `/api/gestion/commentaires/<id>/masquer/` | Masquer (motif obligatoire, journalisé) / rétablir un commentaire |
+| GET | `/api/gestion/delais/` | Délais et priorités de départ des sous-catégories |
+| POST | `/api/gestion/delais/<id>/` | Changer un délai (1 à 365 jours), une priorité de départ ; `sensible` réservé à l'administrateur |
+| GET | `/api/gestion/statistiques/` | Statistiques (par sous-catégorie pour un agent), respect des délais |
+| GET / POST | `/api/gestion/rapports/` | Liste / génération d'un rapport PDF (limité à sa catégorie pour un agent) |
 | GET | `/api/gestion/rapports/<id>/pdf/` | Télécharger un PDF (fichier privé) |
-| GET | `/api/gestion/utilisateurs/` | Comptes **(administrateurs seulement)** |
-| GET / POST | `/api/gestion/utilisateurs/<id>/` | Voir / modifier un compte et son rôle **(administrateurs)** |
-| POST | `/api/gestion/utilisateurs/<id>/activation/` | Activer / désactiver un compte **(administrateurs)** |
+| GET / POST | `/api/gestion/utilisateurs/` | Comptes (filtres `role`, `service`, `actif`) / **créer un compte** **(administrateur général)** |
+| GET / POST | `/api/gestion/utilisateurs/<id>/` | Voir / modifier un compte, son rôle et son service **(administrateur général)** |
+| POST | `/api/gestion/utilisateurs/<id>/activation/` | Activer / désactiver un compte **(administrateur général)** |
 
 ## Service de l'interface par Django
 
@@ -114,12 +129,13 @@ Toutes les erreurs ont la même forme :
 - Les fichiers d'Angular (polices, images) sont dans `/ressources/` et non
   `/media/`, pour ne pas se mélanger avec les photos des signalements.
 
-## Tests (62)
+## Tests (95)
 
 | Fichier | Nombre | Ce qui est vérifié |
 |---|---|---|
 | `api/tests/test_public.py` | 33 | Référentiel, filtres et recherche (400 si filtre invalide), liste à nombre de requêtes constant, carte, rejetés et corbeille invisibles au public (sauf le rejet pour son auteur), auteur anonyme jamais envoyé, commentaires masqués absents, soumission avec photos allégées, 5 photos refusées, honeypot, faux fichier image, limite anti-spam, position hors Conakry refusée, votes (pas d'auto-vote, retrait possible), commentaires (longueur, limite, suppression par l'auteur), CSRF refusé en JSON, 404 JSON pour `/api/` inconnu, pages Angular servies par Django |
-| `api/tests/test_gestion.py` | 19 | Accès par rôle (visiteur, citoyen, modérateur, administrateur), superutilisateur protégé, impossible de se désactiver soi-même, désactivation puis réactivation, workflow des statuts (réouverture avec note, rejet seulement par la modération), actions proposées selon le workflow, motif obligatoire, rejet journalisé, corbeille avec journal conservé, PDF stockés hors de `/media/` et refusés aux citoyens |
+| `api/tests/test_gestion.py` | 19 | Accès par rôle (visiteur, citoyen, agent de service, administrateur), superutilisateur protégé, impossible de se désactiver soi-même, désactivation puis réactivation, workflow des statuts (réouverture avec note, rejet seulement par la modération), actions proposées selon le workflow, motif obligatoire, rejet journalisé, corbeille avec journal conservé, PDF stockés hors de `/media/` et refusés aux citoyens |
+| `api/tests/test_services.py` | 33 | File limitée au service et compteurs du périmètre affiché, lecture seule ailleurs (`hors_service`), administrateur qui agit partout, tableaux de bord (service et général), agent sans service refusé, priorité et urgence décidées par le service, transfert, masquage journalisé, booléens stricts, photo « après » obligatoire, notifications à l'auteur et aux soutiens, image piégée refusée sans être décodée, le citoyen ne choisit ni priorité ni urgence, description limitée à 3 000 caractères, sous-catégorie sensible non publiée, signalements proches, doublons, anonymat préservé dans les commentaires, confirmation d'une nouvelle adresse (jeton falsifié refusé), préférence emails, création d'un agent par l'administrateur, seul un superutilisateur nomme un administrateur, délais réglés par le service, alerte des retards une seule fois, transparence |
 | `api/tests/test_compte.py` | 10 | Inscription puis activation par le lien, email en double, téléphone invalide, connexion, blocage après 5 échecs, déconnexion en POST uniquement, mot de passe oublié (même réponse pour une adresse inconnue), changement de mot de passe sans déconnexion, profil |
 
 Ces tests remplacent les anciens `tests.py` des applications `signalements`,

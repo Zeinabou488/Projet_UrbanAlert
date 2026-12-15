@@ -25,6 +25,22 @@ cd UrbanAlert
 python manage.py migrate
 ```
 
+**Après le `git pull` de la refonte des services**, `migrate` applique 8
+migrations : nouvelles catégories et sous-catégories (reprise automatique
+des anciens signalements), quartiers de Conakry, rôle « Agent de service »,
+notifications. Faire d'abord une sauvegarde :
+
+```bash
+mkdir -p sauvegardes && pg_dump -Fc -U postgres -f sauvegardes/alert-$(date +%F).dump alert
+```
+
+Le dossier `sauvegardes/` est ignoré par git (il contient des données
+personnelles). Pour revenir en arrière :
+`pg_restore --clean -U postgres -d alert sauvegardes/<fichier>.dump`.
+
+Il n'y a plus de fichiers `fixtures` à charger : catégories, sous-catégories,
+statuts, rôles et quartiers sont créés par les migrations.
+
 - Le fichier `UrbanAlert/.env` contient le mot de passe de la base et la
   `SECRET_KEY`. Il ne doit **jamais** être commité (il est dans `.gitignore`).
 - Sans `.env`, le serveur ne démarre pas.
@@ -54,7 +70,9 @@ python manage.py runserver
 ```
 
 Ouvrir http://127.0.0.1:8000/. Django sert l'interface construite, l'API
-(`/api/`), les photos (`/media/`) et l'administration (`/admin/`).
+(`/api/`), les photos (`/media/`) et l'administration technique de Django
+(`/console-django/`, adresse réglable par `ADMIN_URL`). Au quotidien, tout se
+gère depuis l'espace **Gestion** du site.
 Après une modification du code Angular, relancer `npm run build`.
 
 ### Mode développement : rechargement automatique
@@ -70,8 +88,9 @@ cd frontend && npm start                               # terminal 2 (port 4200)
 ```
 
 Ouvrir http://localhost:4200/. Chaque modification d'un fichier Angular
-recharge la page. Le serveur Angular transmet `/api/`, `/media/`, `/admin/`
-et `/static/` à Django (fichier `frontend/proxy.conf.mjs`).
+recharge la page. Le serveur Angular transmet `/api/`, `/media/`,
+`/console-django/` et `/static/` à Django (fichier `frontend/proxy.conf.mjs` ;
+si `ADMIN_URL` est changé, lancer `DJANGO_ADMIN=<adresse> npm start`).
 
 Si Django tourne sur un autre port :
 
@@ -82,7 +101,7 @@ DJANGO_PORT=8001 npm start
 ## 5. Tests
 
 ```bash
-cd UrbanAlert && python manage.py test               # 62 tests Django
+cd UrbanAlert && python manage.py test               # 95 tests Django
 ```
 
 ```bash
@@ -98,16 +117,45 @@ cd frontend && npx ng test --watch=false             # 6 tests Angular
 
 | Commande | Rôle |
 |---|---|
-| `python manage.py createsuperuser` | Créer un compte administrateur |
+| `python manage.py createsuperuser` | Créer le premier compte administrateur (superutilisateur) |
+| `python manage.py alerter_retards` | Prévenir les services de leurs nouveaux retards et envoyer le récapitulatif aux administrateurs (à lancer **une fois par jour**) |
+| `python manage.py alerter_retards --simulation` | Voir ce qui serait envoyé, sans rien envoyer |
 | `python manage.py changepassword <nom>` | Changer le mot de passe d'un compte |
 | `python manage.py nettoyer_donnees` | Simulation du nettoyage des données (voir [base-de-donnees.md](base-de-donnees.md)) |
 | `python manage.py nettoyer_donnees --appliquer` | Appliquer ce nettoyage |
 | `python manage.py check --deploy` | Vérifier les réglages de production |
 
-## 7. Emails en développement
+Les comptes des agents de service **ne se créent pas en ligne de
+commande** : l'administrateur général les crée depuis le site, dans
+**Gestion › Comptes › Créer un compte** (ou le lien « Créer son compte » du
+tableau de bord). Voir [categories-et-services.md](categories-et-services.md).
 
-Par défaut, les emails (activation du compte, mot de passe oublié) ne sont
-pas envoyés : ils s'affichent dans le terminal de `runserver`. Copier le
-lien affiché dans le navigateur. En production, définir dans le `.env` :
+### Alerte quotidienne des retards (production)
+
+Exemple de tâche planifiée (`crontab -e`), tous les jours à 7 h :
+
+```
+0 7 * * * cd /chemin/vers/UrbanAlert && ../env/bin/python manage.py alerter_retards
+```
+
+## 7. Réglages du `.env`
+
+Voir `UrbanAlert/.env.example`. Nouveaux réglages, tous facultatifs en
+développement :
+
+| Réglage | Rôle | Par défaut |
+|---|---|---|
+| `SITE_URL` | Adresse du site dans les liens des emails | `http://localhost:8000` |
+| `ADMIN_URL` | Adresse de l'administration Django | `console-django/` |
+| `CACHE_URL` | Cache partagé (anti-spam, anti brute-force) ; **obligatoire en production** avec plusieurs processus : `dbcache://urbanalert_cache` puis `python manage.py createcachetable` | Mémoire du processus |
+
+## 8. Emails en développement
+
+Par défaut, les emails (activation du compte, mot de passe oublié,
+confirmation d'une nouvelle adresse, notifications) ne sont pas envoyés :
+ils s'affichent dans le terminal de `runserver`. Copier le lien affiché dans
+le navigateur. Chaque utilisateur peut couper les emails de notification
+dans son profil (les notifications restent visibles sur le site). En
+production, définir dans le `.env` :
 `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend` et les
 paramètres SMTP.

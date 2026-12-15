@@ -11,7 +11,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { Api } from '../../core/api';
-import { Accueil, PointCarte } from '../../core/modeles';
+import { Accueil, GroupeCarte, PointCarte } from '../../core/modeles';
 import { Session } from '../../core/session';
 import { Aimant, Apparition, Compteur, Pointeur } from '../../partage/animations';
 import { Carte } from '../../partage/carte';
@@ -32,6 +32,7 @@ export class PageAccueil {
 
   protected readonly donnees = signal<Accueil | null>(null);
   protected readonly points = signal<PointCarte[]>([]);
+  protected readonly groupes = signal<GroupeCarte[]>([]);
   protected readonly erreur = signal('');
   protected readonly iconeCat = iconeCategorie;
   protected readonly titre = 'Signalez ce qui ne va pas dans votre quartier.';
@@ -54,6 +55,7 @@ export class PageAccueil {
       const [accueil, carte] = await Promise.all([firstValueFrom(this.api.accueil()), firstValueFrom(this.api.carte())]);
       this.donnees.set(accueil);
       this.points.set(carte.points);
+      this.groupes.set(carte.groupes);
     } catch (e) {
       this.erreur.set((e as { erreur?: string }).erreur ?? 'Chargement impossible.');
     }

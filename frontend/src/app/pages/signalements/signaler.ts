@@ -5,19 +5,22 @@
 // ==========================================
 
 import { HttpEventType } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 
-import { Api } from '../../core/api';
-import { CodePriorite, ErreurApi, Position } from '../../core/modeles';
+import { Api, SignalementEnvoye } from '../../core/api';
+import { ErreurApi, Position, SignalementProche } from '../../core/modeles';
 import { Notifications } from '../../core/notifications';
 import { ReferentielStore } from '../../core/referentiel';
 import { Session } from '../../core/session';
 import { Carte } from '../../partage/carte';
 import { DepotPhotos } from '../../partage/depot-photos';
 import { Pointeur } from '../../partage/animations';
+import { BadgeStatut } from '../../partage/badges';
 import { Icone, iconeCategorie } from '../../partage/icone';
+import { DateLonguePipe, NomServicePipe } from '../../partage/outils';
 
 const CLE_BROUILLON = 'urbanalert-brouillon';
 
@@ -30,25 +33,27 @@ interface Brouillon {
   quartier: number | null;
   adresse: string;
   position: Position | null;
-  priorite: CodePriorite;
-  urgence: boolean;
   anonyme: boolean;
 }
 
+// La gravité et l'urgence ne sont plus choisies par le citoyen :
+// le service les fixe après examen.
 const VIDE: Brouillon = {
   categorie: null, sousCategorie: null, titre: '', description: '', commune: null, quartier: null,
-  adresse: '', position: null, priorite: 'moyen', urgence: false, anonyme: false,
+  adresse: '', position: null, anonyme: false,
 };
+
+const DESCRIPTION_MIN = 15;
 
 /** Champ du serveur → étape où il se corrige. */
 const ETAPE_DU_CHAMP: Record<string, number> = {
   sous_categorie: 0, titre: 0, description: 0, quartier: 1, latitude: 1, longitude: 1, adresse_manuelle: 1, __all__: 1,
-  photos: 2, priorite: 2, est_urgence: 2, est_anonyme: 2,
+  photos: 2, est_anonyme: 2,
 };
 
 @Component({
   selector: 'ua-page-signaler',
-  imports: [RouterLink, FormsModule, Carte, DepotPhotos, Icone, Pointeur],
+  imports: [NomServicePipe, RouterLink, FormsModule, Carte, DepotPhotos, Icone, Pointeur, BadgeStatut, DateLonguePipe],
   templateUrl: './signaler.html',
   styleUrl: './signaler.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -83,7 +88,12 @@ export class PageSignaler {
   protected readonly erreurGenerale = signal('');
   protected readonly envoi = signal(false);
   protected readonly progression = signal(0);
-  protected readonly cree = signal<number | null>(null);
+  protected readonly cree = signal<SignalementEnvoye | null>(null);
+  /** Signalements ouverts à moins de 100 m, même catégorie : doublons possibles. */
+  protected readonly proches = signal<SignalementProche[]>([]);
+  private requeteProches = 0;
+  protected readonly descriptionMin = DESCRIPTION_MIN;
+  protected readonly descriptionMax = computed(() => this.referentiel.donnees()?.description_max ?? 3000);
   protected readonly localisation = signal<'inactif' | 'recherche' | 'refus'>('inactif');
 
   protected readonly iconeCat = iconeCategorie;
@@ -91,18 +101,16 @@ export class PageSignaler {
   protected readonly categorie = computed(() => this.referentiel.categorie(this.f().categorie));
   protected readonly sousCategories = computed(() => this.categorie()?.sous_categories ?? []);
   protected readonly quartiers = computed(() => this.referentiel.quartiers(this.f().commune));
-  protected readonly nomSousCategorie = computed(() => this.sousCategories().find((s) => s.id === this.f().sousCategorie)?.nom ?? '');
+  protected readonly sousCategorie = computed(() => this.sousCategories().find((s) => s.id === this.f().sousCategorie) ?? null);
+  protected readonly nomSousCategorie = computed(() => this.sousCategorie()?.nom ?? '');
   protected readonly nomCommune = computed(() => this.referentiel.communes().find((c) => c.id === this.f().commune)?.nom ?? '');
   protected readonly nomQuartier = computed(() => this.quartiers().find((q) => q.id === this.f().quartier)?.nom ?? '');
-  protected readonly libellePriorite = computed(() => this.referentiel.priorites().find((p) => p.code === this.f().priorite)?.libelle ?? '');
-
-  protected readonly descriptionsPriorite: Record<string, string> = {
-    faible: 'Gêne mineure, peut attendre.',
-    moyen: 'Gêne réelle au quotidien.',
-    eleve: 'Bloque la circulation, un service ou un quartier.',
-  };
-
   constructor() {
+    // Dès que le repère est posé : déjà signalé tout près ?
+    effect(() => {
+      const { position, categorie } = this.f();
+      untracked(() => this.chercherProches(position, categorie));
+    });
     effect(() => {
       try {
         sessionStorage.setItem(CLE_BROUILLON, JSON.stringify(this.f()));
@@ -174,6 +182,34 @@ export class PageSignaler {
     );
   }
 
+  // --- Doublons possibles ---
+
+  private async chercherProches(position: Position | null, categorie: number | null) {
+    const numero = ++this.requeteProches;
+    if (!position) {
+      this.proches.set([]);
+      return;
+    }
+    try {
+      const r = await firstValueFrom(this.api.proches(position.lat, position.lng, categorie));
+      if (numero === this.requeteProches) this.proches.set(r.resultats);
+    } catch {
+      if (numero === this.requeteProches) this.proches.set([]);
+    }
+  }
+
+  /** « Moi aussi » sur un signalement existant au lieu d'en créer un nouveau. */
+  protected async soutenir(s: SignalementProche) {
+    if (s.a_vote || s.est_auteur || !this.session.connecte()) return;
+    try {
+      const r = await firstValueFrom(this.api.voter(s.id));
+      this.proches.update((l) => l.map((x) => (x.id === s.id ? { ...x, a_vote: r.a_vote, nb_votes: r.nb_votes } : x)));
+      this.notifications.succes('Merci, votre soutien est compté. Inutile d’envoyer un nouveau signalement pour le même problème.');
+    } catch (e) {
+      this.notifications.erreur((e as ErreurApi).erreur);
+    }
+  }
+
   // --- Navigation entre étapes ---
 
   private verifier(etape: number): boolean {
@@ -183,7 +219,8 @@ export class PageSignaler {
       if (!f.categorie) e['categorie'] = 'Choisissez le type de problème.';
       else if (!f.sousCategorie) e['sousCategorie'] = 'Précisez le problème.';
       if (f.titre.trim().length < 5) e['titre'] = "Donnez un titre d'au moins 5 caractères.";
-      if (f.description.trim().length < 15) e['description'] = 'Décrivez le problème en 15 caractères minimum.';
+      if (f.description.trim().length < DESCRIPTION_MIN) e['description'] = `Décrivez le problème en ${DESCRIPTION_MIN} caractères minimum.`;
+      else if (f.description.length > this.descriptionMax()) e['description'] = `${this.descriptionMax()} caractères au maximum.`;
     }
     if (etape === 1) {
       if (!f.commune) e['commune'] = 'Choisissez la commune.';
@@ -233,9 +270,7 @@ export class PageSignaler {
     donnees.append('description', f.description.trim());
     donnees.append('sous_categorie', String(f.sousCategorie));
     donnees.append('quartier', String(f.quartier));
-    donnees.append('priorite', f.priorite);
     donnees.append('adresse_manuelle', f.adresse.trim());
-    if (f.urgence) donnees.append('est_urgence', 'on');
     if (f.anonyme) donnees.append('est_anonyme', 'on');
     if (f.position) {
       donnees.append('latitude', String(f.position.lat));
@@ -254,7 +289,7 @@ export class PageSignaler {
         }
         if (ev.type === HttpEventType.Response && ev.body) {
           this.envoi.set(false);
-          this.cree.set(ev.body.id);
+          this.cree.set(ev.body);
           sessionStorage.removeItem(CLE_BROUILLON);
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }
@@ -281,6 +316,7 @@ export class PageSignaler {
     this.f.set({ ...VIDE });
     this.photos.set([]);
     this.cree.set(null);
+    this.proches.set([]);
     this.etape.set(0);
     this.erreurs.set({});
   }

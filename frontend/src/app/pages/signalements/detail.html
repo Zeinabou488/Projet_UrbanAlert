@@ -1,7 +1,7 @@
 @if (erreur(); as e) {
   <div class="conteneur-etroit vide-page">
     @if (e.statut === 404) {
-      <ua-etat-vide icone="repere" titre="Ce signalement n'existe pas ou plus" texte="Il a peut-être été retiré par la modération, ou le lien est incomplet.">
+      <ua-etat-vide icone="repere" titre="Ce signalement n'existe pas ou plus" texte="Il a peut-être été retiré par le service, ou le lien est incomplet.">
         <a routerLink="/signalements" class="btn btn-encre">Voir tous les signalements</a>
       </ua-etat-vide>
     } @else {
@@ -26,13 +26,47 @@
         <ua-statut [statut]="s.statut" />
         @if (s.urgence) { <ua-urgence /> }
         <ua-priorite [priorite]="s.priorite" />
+        @if (s.en_retard) { <span class="badge-retard"><ua-icone nom="echeance" [taille]="15" />En retard</span> }
         <span class="meta-item"><ua-icone nom="repere" [taille]="16" />{{ s.quartier.nom }}, {{ s.commune.nom }}</span>
         <span class="meta-item"><ua-icone nom="horloge" [taille]="16" /><time [attr.datetime]="s.date_creation" [title]="s.date_creation | dateLongue: true">Signalé {{ s.date_creation | relatif }}</time></span>
       </div>
     </header>
 
+    @if (s.doublon_de; as original) {
+      <p class="bandeau-doublon">
+        <ua-icone nom="doublon" [taille]="18" />
+        <span>Ce problème était déjà signalé : le service le suit sur
+          <a [routerLink]="['/signalements', original.id]">« {{ original.titre }} »</a>. Votre soutien y a été reporté.</span>
+      </p>
+    }
+    @if (s.sous_categorie.sensible) {
+      <p class="bandeau-doublon sensible">
+        <ua-icone nom="cadenas" [taille]="18" />
+        <span>Sujet sensible : ce signalement n'est pas publié. Seuls vous et le service concerné le voyez.</span>
+      </p>
+    }
+
     <div class="grille">
       <div class="principal">
+        @if (s.photos_apres.length) {
+          <section class="avant-apres" aria-labelledby="titre-apres">
+            <h2 id="titre-apres" class="titre-bloc"><ua-icone nom="cercle-coche" [taille]="20" />Travaux terminés</h2>
+            <div class="paires">
+              @if (s.photos.length) {
+                <figure>
+                  <img [src]="s.photos[0].url" alt="Photo du problème, avant les travaux" loading="lazy" />
+                  <figcaption>Avant</figcaption>
+                </figure>
+              }
+              @for (p of s.photos_apres; track p.id) {
+                <figure class="apres">
+                  <img [src]="p.url" alt="Photo après les travaux, envoyée par le service" loading="lazy" />
+                  <figcaption>Après · {{ p.date | dateLongue }}</figcaption>
+                </figure>
+              }
+            </div>
+          </section>
+        }
         @if (s.photos.length) {
           <section class="galerie" aria-label="Photos">
             <button type="button" class="photo-principale" (click)="ouvrirPhoto(photoActive())" aria-label="Agrandir la photo" uaPointeur>
@@ -79,6 +113,7 @@
                   <div class="bulle-commentaire">
                     <div class="tete-commentaire">
                       <strong>{{ c.auteur.username }}</strong>
+                      @if (c.de_l_auteur && c.auteur.username !== 'Auteur du signalement') { <span class="mention-auteur">auteur</span> }
                       <time [attr.datetime]="c.date" [title]="c.date | dateLongue: true">{{ c.date | relatif }}</time>
                       @if (c.est_a_moi) {
                         <button type="button" class="supprimer" (click)="aSupprimer.set(c.id)" aria-label="Supprimer mon commentaire" title="Supprimer">
@@ -130,9 +165,11 @@
             <span>{{ s.nb_votes > 1 ? 'personnes ont' : 'personne a' }} constaté ce problème</span>
           </div>
           @if (s.est_auteur) {
-            <p class="vote-note"><ua-icone nom="info" [taille]="16" />Vous êtes l'auteur de ce signalement.</p>
+            <p class="vote-note"><ua-icone nom="info" [taille]="16" />Vous êtes l'auteur de ce signalement : les autres habitants peuvent le confirmer.</p>
           } @else if (s.est_clos) {
             <p class="vote-note"><ua-icone nom="cercle-coche" [taille]="16" />Ce signalement est clos.</p>
+          } @else if (!s.peut_voter && session.connecte()) {
+            <p class="vote-note"><ua-icone nom="info" [taille]="16" />Ce signalement ne peut pas être confirmé.</p>
           } @else {
             <button type="button" class="btn btn-lg btn-bloc vote" [class.btn-signal]="!s.a_vote" [class.btn-encre]="s.a_vote"
               [attr.aria-pressed]="s.a_vote" (click)="voter()" [disabled]="vote()" uaAimant="4">
@@ -158,10 +195,27 @@
 
         <section class="panneau suivi" aria-labelledby="titre-suivi">
           <h2 id="titre-suivi" class="titre-bloc">Suivi</h2>
+          <div class="service-charge" [style.--c]="s.categorie.couleur">
+            <ua-icone nom="institution" [taille]="18" />
+            <div>
+              <span class="texte-3 petit">Service chargé</span>
+              <strong>{{ s.categorie.service || s.categorie.nom }}</strong>
+            </div>
+          </div>
           @if (s.date_resolution && s.delai_resolution_jours !== null) {
             <p class="delai">
               <ua-icone nom="cercle-coche" [taille]="18" />
               Résolu en {{ s.delai_resolution_jours === 0 ? 'moins d’un jour' : (s.delai_resolution_jours | pluriel: 'jour') }}
+              <span class="texte-3">(objectif : {{ s.delai_cible_jours }} j)</span>
+            </p>
+          } @else if (s.echeance && !s.est_clos) {
+            <p class="echeance" [class.depassee]="s.en_retard">
+              <ua-icone nom="echeance" [taille]="18" />
+              @if (s.en_retard) {
+                Délai dépassé depuis le {{ s.echeance | dateLongue }}
+              } @else {
+                À traiter avant le {{ s.echeance | dateLongue }}
+              }
             </p>
           }
           <ol class="chronologie" uaApparition="groupe">

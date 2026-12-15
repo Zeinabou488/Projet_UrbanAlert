@@ -10,7 +10,9 @@ import { Observable, catchError, throwError } from 'rxjs';
 
 import {
   Accueil,
+  Carte,
   Commentaire,
+  Delais,
   DetailGestion,
   DetailPublic,
   ErreurApi,
@@ -18,16 +20,29 @@ import {
   MesSignalements,
   Page,
   PageGestion,
+  PageNotifications,
   PageUtilisateurs,
-  PointCarte,
   Rapport,
   Referentiel,
   ResumeSignalement,
+  SignalementProche,
+  SousCategorie,
   Statistiques,
   TableauDeBord,
-  Utilisateur,
+  Transparence,
   UtilisateurGestion,
+  UtilisateurSession,
+  ZoneCarte,
 } from './modeles';
+
+/** Réponse à un nouveau signalement. */
+export interface SignalementEnvoye {
+  id: number;
+  /** false : sous-catégorie sensible, transmise au service sans être publiée */
+  publie: boolean;
+  service: string;
+  echeance: string | null;
+}
 
 /** Normalise toute erreur HTTP au format {erreur, code, champs, statut}. */
 export function versErreurApi(e: unknown): ErreurApi {
@@ -68,19 +83,29 @@ export class Api {
   }
 
   // --- Session et référentiels ---
-  session() { return this.get<{ utilisateur: Utilisateur | null }>('session/'); }
+  session() { return this.get<{ utilisateur: UtilisateurSession | null }>('session/'); }
   referentiel() { return this.get<Referentiel>('referentiel/'); }
   accueil() { return this.get<Accueil>('accueil/'); }
 
   // --- Signalements ---
   signalements(filtres: Filtres) { return this.get<Page<ResumeSignalement>>('signalements/', parametres(filtres)); }
-  carte(filtres: Filtres = {}) { return this.get<{ points: PointCarte[] }>('signalements/carte/', parametres(filtres)); }
+  carte(filtres: Filtres = {}, zone?: ZoneCarte, categories?: number[] | null) {
+    return this.get<Carte>(
+      'signalements/carte/',
+      parametres({ ...filtres, ...zone, categories: categories ? categories.join(',') || '0' : null }),
+    );
+  }
+  /** Signalements ouverts à moins de 100 m (doublons possibles). */
+  proches(lat: number, lng: number, categorie?: number | null) {
+    return this.get<{ resultats: SignalementProche[] }>('signalements/proches/', parametres({ lat, lng, categorie }));
+  }
+  transparence(periode = '') { return this.get<Transparence>('transparence/', parametres({ periode })); }
   signalement(id: number) { return this.get<DetailPublic>(`signalements/${id}/`); }
 
   /** Envoi avec suivi de progression (photos sur réseau mobile). */
-  soumettre(formulaire: FormData): Observable<HttpEvent<{ id: number }>> {
+  soumettre(formulaire: FormData): Observable<HttpEvent<SignalementEnvoye>> {
     return this.http
-      .post<{ id: number }>('/api/signalements/', formulaire, { reportProgress: true, observe: 'events' })
+      .post<SignalementEnvoye>('/api/signalements/', formulaire, { reportProgress: true, observe: 'events' })
       .pipe(catchError((e) => throwError(() => versErreurApi(e))));
   }
 
@@ -93,33 +118,60 @@ export class Api {
 
   // --- Compte ---
   connexion(username: string, password: string) {
-    return this.post<{ utilisateur: Utilisateur }>('compte/connexion/', { username, password });
+    return this.post<{ utilisateur: UtilisateurSession }>('compte/connexion/', { username, password });
   }
   deconnexion() { return this.post<{ utilisateur: null }>('compte/deconnexion/'); }
   inscription(formulaire: FormData) { return this.post<{ email: string }>('compte/inscription/', formulaire); }
   activation(uid: string, jeton: string) { return this.post<{ active: boolean }>('compte/activation/', { uid, jeton }); }
   renvoyerActivation(email: string) { return this.post<{ envoye: boolean }>('compte/activation/renvoyer/', { email }); }
-  modifierProfil(formulaire: FormData) { return this.post<{ utilisateur: Utilisateur }>('compte/profil/', formulaire); }
+  modifierProfil(formulaire: FormData) {
+    return this.post<{ utilisateur: UtilisateurSession; email_a_confirmer: string }>('compte/profil/', formulaire);
+  }
+  confirmerEmail(jeton: string) { return this.post<{ confirme: boolean }>('compte/email/confirmer/', { jeton }); }
   changerMotDePasse(corps: { old_password: string; new_password1: string; new_password2: string }) {
-    return this.post<{ utilisateur: Utilisateur }>('compte/mot-de-passe/', corps);
+    return this.post<{ utilisateur: UtilisateurSession }>('compte/mot-de-passe/', corps);
   }
   motDePasseOublie(email: string) { return this.post<{ envoye: boolean }>('compte/mot-de-passe/oublie/', { email }); }
   reinitialiser(corps: { uid: string; jeton: string; new_password1: string; new_password2: string }) {
     return this.post<{ reinitialise: boolean }>('compte/mot-de-passe/reinitialiser/', corps);
   }
 
+  // --- Notifications du site (la cloche) ---
+  notifications(page = 1, nonLues = false) {
+    return this.get<PageNotifications>('notifications/', parametres({ page, non_lues: nonLues }));
+  }
+  notificationsLues(ids?: number[]) { return this.post<{ non_lues: number }>('notifications/lues/', ids ? { ids } : {}); }
+
   // --- Gestion ---
   tableauDeBord() { return this.get<TableauDeBord>('gestion/tableau-de-bord/'); }
   signalementsGestion(filtres: Filtres) { return this.get<PageGestion>('gestion/signalements/', parametres(filtres)); }
   signalementGestion(id: number) { return this.get<DetailGestion>(`gestion/signalements/${id}/`); }
-  changerStatut(id: number, statut: string, note: string) {
-    return this.post<DetailGestion>(`gestion/signalements/${id}/statut/`, { statut, note });
+  /** Nouveau statut ; « résolu » part avec les photos des travaux terminés. */
+  changerStatut(id: number, statut: string, note: string, photos: File[] = []) {
+    const corps = new FormData();
+    corps.append('statut', statut);
+    corps.append('note', note);
+    for (const photo of photos) corps.append('photos', photo);
+    return this.post<DetailGestion>(`gestion/signalements/${id}/statut/`, corps);
+  }
+  changerPriorite(id: number, priorite: string, urgence: boolean) {
+    return this.post<DetailGestion>(`gestion/signalements/${id}/priorite/`, { priorite, urgence });
+  }
+  transferer(id: number, sous_categorie: number, motif: string) {
+    return this.post<DetailGestion | { transfere: true }>(`gestion/signalements/${id}/transfert/`, { sous_categorie, motif });
+  }
+  marquerDoublon(id: number, original: number) {
+    return this.post<DetailGestion>(`gestion/signalements/${id}/doublon/`, { original });
   }
   moderer(id: number, action: 'rejet' | 'suppression', motif: string) {
     return this.post<DetailGestion | { supprime: true }>(`gestion/signalements/${id}/moderation/`, { action, motif });
   }
-  masquerCommentaire(id: number, masque: boolean) {
-    return this.post<Commentaire>(`gestion/commentaires/${id}/masquer/`, { masque });
+  masquerCommentaire(id: number, masque: boolean, motif = '') {
+    return this.post<Commentaire>(`gestion/commentaires/${id}/masquer/`, { masque, motif });
+  }
+  delais() { return this.get<Delais>('gestion/delais/'); }
+  changerDelai(id: number, corps: { delai_jours: number; priorite_defaut: string; sensible?: boolean }) {
+    return this.post<SousCategorie>(`gestion/delais/${id}/`, corps);
   }
   statistiques() { return this.get<Statistiques>('gestion/statistiques/'); }
   rapports() { return this.get<{ resultats: Rapport[] }>('gestion/rapports/'); }
@@ -127,6 +179,7 @@ export class Api {
   urlRapport(id: number) { return `/api/gestion/rapports/${id}/pdf/`; }
   utilisateurs(filtres: Record<string, unknown>) { return this.get<PageUtilisateurs>('gestion/utilisateurs/', parametres(filtres)); }
   utilisateur(id: number) { return this.get<UtilisateurGestion>(`gestion/utilisateurs/${id}/`); }
+  creerCompte(corps: Record<string, unknown>) { return this.post<UtilisateurGestion>('gestion/utilisateurs/', corps); }
   modifierUtilisateur(id: number, formulaire: FormData) { return this.post<UtilisateurGestion>(`gestion/utilisateurs/${id}/`, formulaire); }
   activerCompte(id: number, actif: boolean) {
     return this.post<UtilisateurGestion>(`gestion/utilisateurs/${id}/activation/`, { actif });

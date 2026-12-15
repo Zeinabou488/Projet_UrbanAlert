@@ -1,7 +1,7 @@
 // ==========================================
 // PAGES OUVERTES DEPUIS UN EMAIL
-// Confirmation du compte, nouveau lien, mot de passe oublié,
-// choix d'un nouveau mot de passe.
+// Confirmation du compte, confirmation d'une nouvelle adresse,
+// nouveau lien, mot de passe oublié, choix d'un nouveau mot de passe.
 // ==========================================
 
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
@@ -10,6 +10,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { Api } from '../../core/api';
+import { Session } from '../../core/session';
 import { Icone } from '../../partage/icone';
 import { CadreCompte, ErreursFormulaire } from './cadre';
 import { LIBELLES_ROBUSTESSE, robustesse } from './inscription';
@@ -53,6 +54,58 @@ export class PageActivation implements OnInit {
       await firstValueFrom(this.api.activation(this.uid(), this.jeton()));
       this.etat.set('ok');
     } catch {
+      this.etat.set('erreur');
+    }
+  }
+}
+
+@Component({
+  selector: 'ua-page-confirmation-email',
+  imports: [RouterLink, CadreCompte],
+  template: `
+    @switch (etat()) {
+      @case ('attente') {
+        <ua-cadre-compte titre="Confirmation en cours…" icone="sablier" ton="info">
+          <div class="actions-centre"><span class="rouage" style="width: 28px; height: 28px; margin: 0.5rem auto"></span></div>
+        </ua-cadre-compte>
+      }
+      @case ('ok') {
+        <ua-cadre-compte titre="Nouvelle adresse confirmée" sousTitre="Votre compte utilise désormais cette adresse email." icone="cercle-coche" ton="succes">
+          <div class="actions-centre">
+            @if (session.connecte()) {
+              <a routerLink="/profil" class="btn btn-encre btn-lg btn-bloc">Voir mon profil</a>
+            } @else {
+              <a routerLink="/connexion" class="btn btn-encre btn-lg btn-bloc">Se connecter</a>
+            }
+          </div>
+        </ua-cadre-compte>
+      }
+      @default {
+        <ua-cadre-compte titre="Lien invalide ou expiré" [sousTitre]="message()" icone="alerte" ton="erreur">
+          <div class="actions-centre">
+            <a routerLink="/profil" class="btn btn-encre btn-lg btn-bloc">Refaire la demande depuis mon profil</a>
+          </div>
+        </ua-cadre-compte>
+      }
+    }
+  `,
+  styleUrl: './formulaires.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class PageConfirmationEmail implements OnInit {
+  readonly jeton = input.required<string>();
+  private readonly api = inject(Api);
+  protected readonly session = inject(Session);
+  protected readonly etat = signal<'attente' | 'ok' | 'erreur'>('attente');
+  protected readonly message = signal('');
+
+  async ngOnInit() {
+    try {
+      await firstValueFrom(this.api.confirmerEmail(this.jeton()));
+      this.etat.set('ok');
+      if (this.session.connecte()) await this.session.rafraichir();
+    } catch (e) {
+      this.message.set((e as { erreur?: string }).erreur ?? '');
       this.etat.set('erreur');
     }
   }

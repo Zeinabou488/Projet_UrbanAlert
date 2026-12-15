@@ -5,7 +5,7 @@
       <div>
         <h1>{{ u.username }}</h1>
         <p class="texte-2">
-          <span class="role" [attr.data-role]="u.role">{{ u.role }}</span>
+          <span class="role" [attr.data-role]="u.role">{{ u.service ? 'Agent · ' + (u.service.service || u.service.nom) : u.role }}</span>
           Membre depuis le {{ u.date_creation | dateLongue }}
         </p>
       </div>
@@ -44,6 +44,12 @@
             <input id="email" type="email" class="controle" name="email" autocomplete="email" [(ngModel)]="email"
               [attr.aria-invalid]="!!erreursInfos.champ('email')" />
             @if (erreursInfos.champ('email')) { <p class="erreur-champ">{{ erreursInfos.champ('email') }}</p> }
+            @if (u.nouvel_email) {
+              <p class="email-attente"><ua-icone nom="mail" [taille]="16" />
+                <span>En attente de confirmation : <strong>{{ u.nouvel_email }}</strong>. Cliquez sur le lien reçu à cette adresse.</span></p>
+            } @else {
+              <p class="aide">Une nouvelle adresse ne remplace l'actuelle qu'après le clic sur le lien qu'elle reçoit.</p>
+            }
           </div>
           <div class="champ">
             <label class="etiquette" for="telephone">Téléphone</label>
@@ -52,6 +58,13 @@
             @if (erreursInfos.champ('telephone')) { <p class="erreur-champ">{{ erreursInfos.champ('telephone') }}</p> }
           </div>
         </div>
+        <label class="interrupteur preference">
+          <input type="checkbox" name="recevoir_emails" [checked]="recevoirEmails()" (change)="recevoirEmails.set($any($event.target).checked)" />
+          <span>
+            <strong>Recevoir les nouvelles par email</strong>
+            <span class="aide">Prise en charge, résolution ou rejet de vos signalements. Vous les voyez toujours dans la cloche du site.</span>
+          </span>
+        </label>
         <div class="actions">
           @if (modifie()) {
             <button type="button" class="btn btn-fantome" (click)="reinitialiser()" animate.enter="entree-fondu">Annuler</button>

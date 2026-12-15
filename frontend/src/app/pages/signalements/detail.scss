@@ -574,3 +574,108 @@
     padding-top: 1.5rem;
   }
 }
+
+// --- Délais, service, doublon, avant / après ---
+
+.badge-retard {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--r-rond);
+  background: var(--laterite-pale);
+  color: var(--laterite-texte);
+  font-size: var(--t-sm);
+  font-weight: 700;
+}
+
+.bandeau-doublon {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  margin-bottom: 1.25rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--r-m);
+  background: var(--lagune-pale);
+  color: var(--lagune-texte);
+
+  a { color: inherit; font-weight: 700; }
+
+  ua-icone { flex-shrink: 0; margin-top: 0.1rem; }
+
+  &.sensible { background: var(--signal-pale); color: var(--ambre-texte); }
+}
+
+.service-charge {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 0.9rem;
+  padding: 0.65rem 0.8rem;
+  border-left: 3px solid var(--c);
+  border-radius: var(--r-s);
+  background: var(--surface-2);
+
+  > div { display: flex; flex-direction: column; line-height: 1.3; }
+}
+
+.echeance {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.9rem;
+  color: var(--texte-2);
+  font-weight: 600;
+
+  &.depassee { color: var(--laterite-texte); }
+}
+
+.avant-apres {
+  margin-bottom: 1.5rem;
+  padding: 1rem;
+  border: 1.5px solid var(--mangrove);
+  border-radius: var(--r-l);
+  background: var(--mangrove-pale);
+
+  .titre-bloc {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--mangrove-texte);
+  }
+}
+
+.paires {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+
+  figure { margin: 0; }
+
+  img {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: var(--r-m);
+    background: var(--surface);
+  }
+
+  figcaption {
+    margin-top: 0.3rem;
+    font-size: var(--t-sm);
+    font-weight: 700;
+    color: var(--texte-2);
+  }
+
+  .apres figcaption { color: var(--mangrove-texte); }
+}
+
+.mention-auteur {
+  padding: 0.05rem 0.45rem;
+  border-radius: var(--r-rond);
+  background: var(--signal-pale);
+  color: var(--ambre-texte);
+  font-size: var(--t-xs);
+  font-weight: 700;
+}

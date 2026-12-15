@@ -8,18 +8,25 @@ import { firstValueFrom } from 'rxjs';
 import { Api } from '../../core/api';
 import { ErreurApi, Rapport } from '../../core/modeles';
 import { Notifications } from '../../core/notifications';
+import { Session } from '../../core/session';
 import { EtatVide, MessageErreur } from '../../partage/elements';
 import { Icone } from '../../partage/icone';
-import { DateLonguePipe, TempsRelatifPipe } from '../../partage/outils';
+import { DateLonguePipe, TempsRelatifPipe, NomServicePipe } from '../../partage/outils';
 
 @Component({
   selector: 'ua-page-rapports',
-  imports: [EtatVide, MessageErreur, Icone, DateLonguePipe, TempsRelatifPipe],
+  imports: [NomServicePipe, EtatVide, MessageErreur, Icone, DateLonguePipe, TempsRelatifPipe],
   template: `
     <header class="tete-gestion">
       <div>
         <h1>Rapports PDF</h1>
-        <p class="texte-2">Une synthèse imprimable de l'activité, à transmettre aux services de la ville.</p>
+        <p class="texte-2">
+          @if (session.service(); as service) {
+            Une synthèse imprimable de l'activité du {{ service | service }} : volumes, délais, retards.
+          } @else {
+            Une synthèse imprimable de l'activité de toute la ville, tous services confondus.
+          }
+        </p>
       </div>
     </header>
 
@@ -49,7 +56,7 @@ import { DateLonguePipe, TempsRelatifPipe } from '../../partage/outils';
               <li [class.nouveau]="r.id === dernier()">
                 <span class="fichier"><ua-icone nom="document" [taille]="20" /></span>
                 <div class="infos">
-                  <strong>Rapport {{ r.libelle.toLowerCase() }}</strong>
+                  <strong>Rapport {{ r.libelle.toLowerCase() }} · {{ r.service ? r.service.service || r.service.nom : 'tous services' }}</strong>
                   <span class="texte-2 petit">Du {{ r.periode_debut | dateLongue }} au {{ r.periode_fin | dateLongue }}</span>
                   <span class="texte-3 tres-petit">Généré {{ r.date_generation | relatif }}{{ r.genere_par ? ' par ' + r.genere_par : '' }}</span>
                 </div>
@@ -88,6 +95,7 @@ import { DateLonguePipe, TempsRelatifPipe } from '../../partage/outils';
 })
 export class PageRapports {
   protected readonly api = inject(Api);
+  protected readonly session = inject(Session);
   private readonly notifications = inject(Notifications);
   protected readonly rapports = signal<Rapport[] | null>(null);
   protected readonly erreur = signal('');

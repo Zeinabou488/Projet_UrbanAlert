@@ -11,6 +11,7 @@
       <ua-filtres [filtres]="filtres()" (changer)="changer($event)" />
     </header>
 
+    <h2 class="lecteur-seul">Résultats</h2>
     <div id="resultats" class="resultats" aria-live="polite" [attr.aria-busy]="chargement()">
       @if (pagination(); as p) {
         <p class="total texte-2">
@@ -42,7 +43,7 @@
   </section>
 
   <aside class="colonne-carte" aria-label="Carte des résultats">
-    <ua-carte class="carte" [points]="points()" [selection]="survol()" (survol)="survol.set($event)"
+    <ua-carte class="carte" [points]="points()" [groupes]="groupes()" [selection]="survol()" (survol)="survol.set($event)"
       libelle="Carte des signalements correspondant aux filtres" />
     <div class="legende">
       <span><i class="ouvert"></i>Ouvert</span>

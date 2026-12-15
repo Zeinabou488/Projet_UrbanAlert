@@ -15,16 +15,22 @@ import { BadgeStatut } from '../../partage/badges';
 import { MessageErreur } from '../../partage/elements';
 import { Graphique } from '../../partage/graphique';
 import { Icone, iconeCategorie } from '../../partage/icone';
-import { PlurielPipe } from '../../partage/outils';
+import { PlurielPipe, NomServicePipe } from '../../partage/outils';
 
 @Component({
   selector: 'ua-page-statistiques',
-  imports: [RouterLink, BadgeStatut, MessageErreur, Graphique, Icone, PlurielPipe, DecimalPipe, Apparition, Compteur],
+  imports: [NomServicePipe, RouterLink, BadgeStatut, MessageErreur, Graphique, Icone, PlurielPipe, DecimalPipe, Apparition, Compteur],
   template: `
     <header class="tete-gestion">
       <div>
         <h1>Statistiques</h1>
-        <p class="texte-2">Volume, rapidité de traitement et répartition des signalements.</p>
+        <p class="texte-2">
+          @if (d()?.service; as service) {
+            Volume, rapidité et respect des délais du {{ service | service }}.
+          } @else {
+            Volume, rapidité de traitement et répartition des signalements de toute la ville.
+          }
+        </p>
       </div>
     </header>
 
@@ -48,9 +54,9 @@ import { PlurielPipe } from '../../partage/outils';
           <span class="detail">entre signalement et résolution</span>
         </div>
         <div class="indicateur rouge" style="--i: 3">
-          <span class="libelle"><ua-icone nom="sirene" [taille]="17" />Urgences ouvertes</span>
-          <strong><ua-compteur [valeur]="d.compteurs.urgences" /></strong>
-          <span class="detail">à traiter en priorité</span>
+          <span class="libelle"><ua-icone nom="echeance" [taille]="17" />Dans les délais</span>
+          <strong>@if (d.compteurs.respect_des_delais !== null) { <ua-compteur [valeur]="d.compteurs.respect_des_delais" suffixe=" %" /> } @else { – }</strong>
+          <span class="detail">{{ d.compteurs.en_retard }} en retard, {{ d.compteurs.urgences | pluriel: 'urgence' }}</span>
         </div>
       </section>
 
@@ -63,7 +69,7 @@ import { PlurielPipe } from '../../partage/outils';
         </section>
 
         <section class="panneau">
-          <div class="panneau-titre"><h2>Par catégorie</h2></div>
+          <div class="panneau-titre"><h2>{{ d.repartition_par === 'sous_categorie' ? 'Par type de problème' : 'Par catégorie' }}</h2></div>
           <div class="panneau-pad">
             @if (categories(); as c) { <ua-graphique [config]="c" description="Répartition des signalements par catégorie" style="--hauteur: 300px" /> }
           </div>
@@ -87,7 +93,7 @@ import { PlurielPipe } from '../../partage/outils';
           <div class="defilement">
             <table class="tableau-stats">
               <thead>
-                <tr><th scope="col">Commune</th><th scope="col" class="num">Signalements</th><th scope="col" class="num">Résolus</th><th scope="col">Taux de résolution</th></tr>
+                <tr><th scope="col">Commune</th><th scope="col" class="num">Signalements</th><th scope="col" class="num">Résolus</th><th scope="col" class="num">En retard</th><th scope="col">Taux de résolution</th></tr>
               </thead>
               <tbody>
                 @for (c of d.par_commune; track c.id) {
@@ -95,6 +101,7 @@ import { PlurielPipe } from '../../partage/outils';
                     <th scope="row">{{ c.nom }}</th>
                     <td class="num chiffres">{{ c.nb }}</td>
                     <td class="num chiffres">{{ c.resolus }}</td>
+                    <td class="num chiffres">{{ c.en_retard }}</td>
                     <td>
                       <span class="taux">
                         <span class="piste"><span [style.width.%]="c.taux_resolution"></span></span>

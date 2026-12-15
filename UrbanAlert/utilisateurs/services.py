@@ -5,6 +5,7 @@
 # ==========================================
 
 from django.contrib.auth import authenticate
+from django.core import signing
 from django.contrib.auth.tokens import PasswordResetTokenGenerator, default_token_generator
 from django.core.mail import send_mail
 from django.template.loader import render_to_string
@@ -27,6 +28,11 @@ EMAILS_MAX_PAR_HEURE = 5
 # Pages de l'application Angular qui reçoivent les liens des emails
 CHEMIN_ACTIVATION = '/compte/activation/{uid}/{jeton}'
 CHEMIN_REINITIALISATION = '/compte/mot-de-passe/nouveau/{uid}/{jeton}'
+CHEMIN_NOUVEL_EMAIL = '/compte/email/{jeton}'
+
+# Lien de confirmation d'une nouvelle adresse : valable 3 jours
+SEL_NOUVEL_EMAIL = 'urbanalert.nouvel-email'
+DUREE_LIEN_NOUVEL_EMAIL = 3 * 24 * 3600
 
 
 class JetonActivation(PasswordResetTokenGenerator):
@@ -97,6 +103,54 @@ def activer_compte(uid, jeton):
     utilisateur.email_verifie = True
     utilisateur.save(update_fields=['email_verifie'])
     return True
+
+
+def envoyer_confirmation_nouvel_email(request, utilisateur):
+    """
+    Envoie à la NOUVELLE adresse un lien signé (compte + adresse).
+    Tant que le lien n'est pas ouvert, l'ancienne adresse reste celle
+    du compte (connexion, mot de passe oublié, notifications).
+    """
+    jeton = signing.dumps(
+        {'u': utilisateur.pk, 'e': utilisateur.nouvel_email}, salt=SEL_NOUVEL_EMAIL
+    )
+    contexte = {
+        'utilisateur': utilisateur,
+        'nouvel_email': utilisateur.nouvel_email,
+        'lien': request.build_absolute_uri(CHEMIN_NOUVEL_EMAIL.format(jeton=jeton)),
+    }
+    send_mail(
+        subject="UrbanAlert — Confirmez votre nouvelle adresse email",
+        message=render_to_string('utilisateurs/emails/nouvel_email.txt', contexte),
+        from_email=None,
+        recipient_list=[utilisateur.nouvel_email],
+    )
+
+
+class LienInvalide(Exception):
+    """Lien de confirmation périmé, déjà utilisé ou falsifié."""
+
+
+def confirmer_nouvel_email(jeton):
+    """Remplace l'adresse du compte par la nouvelle si le lien est valide."""
+    try:
+        contenu = signing.loads(jeton, salt=SEL_NOUVEL_EMAIL, max_age=DUREE_LIEN_NOUVEL_EMAIL)
+    except signing.BadSignature:
+        raise LienInvalide("Ce lien de confirmation est invalide ou a expiré.")
+    utilisateur = Utilisateur.objects.filter(pk=contenu.get('u'), is_active=True).first()
+    adresse = str(contenu.get('e', ''))
+    if utilisateur is None or not adresse or utilisateur.nouvel_email.lower() != adresse.lower():
+        raise LienInvalide(
+            "Ce lien ne correspond plus à une demande en cours : il a déjà servi "
+            "ou une autre adresse a été demandée depuis."
+        )
+    if Utilisateur.objects.filter(email__iexact=adresse).exclude(pk=utilisateur.pk).exists():
+        raise LienInvalide("Cette adresse est déjà utilisée par un autre compte.")
+    utilisateur.email = adresse
+    utilisateur.nouvel_email = ''
+    utilisateur.email_verifie = True
+    utilisateur.save(update_fields=['email', 'nouvel_email', 'email_verifie'])
+    return utilisateur
 
 
 def envoyer_reinitialisation(request, email):

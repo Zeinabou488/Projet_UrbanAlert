@@ -1,14 +1,19 @@
 # Catégories, services et droits
 
-> **Statut : proposition à valider.** Rien n'est encore appliqué. Une fois
-> validée, cette fiche deviendra la référence des catégories et des services.
+> **Statut : validé et appliqué** (branche `refonte-angular`, à fusionner
+> dans `main`). Cette fiche est la référence des catégories, des services et des
+> droits. Le tri est appliqué par la migration `signalements.0008_nomenclature_services` ;
+> la base `alert` a été migrée le 15 décembre 2026 après une sauvegarde
+> (`sauvegardes/`, ignoré par git).
 
 ## 1. Pourquoi refaire le tri
 
-Les 9 catégories actuelles se chevauchent. Un citoyen hésite, et avec un
-service par catégorie, le même problème atterrirait chez deux services.
+Les 9 anciennes catégories se chevauchaient. Un citoyen hésitait, et avec un
+service par catégorie, le même problème aurait atterri chez deux services.
+Le tri s'inspire de ce que traitent les plateformes de signalement en service
+depuis des années (voirie, eau, électricité, propreté…), adapté à Conakry.
 
-| Problème actuel | Où il apparaît aujourd'hui |
+| Problème de l'ancien tri | Où il apparaissait |
 |---|---|
 | Les caniveaux sont dans **trois** catégories | « Caniveaux bouchés » (Voirie), « Caniveau malodorant » (Hygiène), « Inondation » (Environnement) |
 | L'eau potable et les eaux usées sont mélangées | « Eau & Assainissement » : coupure SEG et fosse septique ensemble, alors que ce sont deux métiers |
@@ -20,7 +25,7 @@ service par catégorie, le même problème atterrirait chez deux services.
 **Règle du nouveau tri :** un problème va au service qui le répare. Chaque
 catégorie correspond à un seul métier.
 
-## 2. Les 9 catégories proposées
+## 2. Les 9 catégories
 
 | # | Catégorie | Service responsable | Vient de |
 |---|---|---|---|
@@ -190,11 +195,17 @@ soit :
 - Cas suspects de maladie contagieuse ;
 - Barrage ou racket illégal.
 
-Seul leur service les voit.
+Seuls leur auteur, leur service et l'administrateur général les voient.
+Le citoyen est prévenu avant l'envoi que son signalement ne sera pas publié.
 
 ## 4. Reprise des 31 anciennes sous-catégories
 
-Les 9 signalements existants sont conservés et reclassés automatiquement.
+Les 9 signalements existants ont été conservés et reclassés automatiquement.
+Leur échéance a été calculée à partir de leur date de création.
+
+**À savoir :** l'urgence n'est plus choisie par le citoyen. Les 7 signalements
+qui avaient été marqués « urgents » par leur auteur ont été remis à « non
+urgent » par la migration ; c'est désormais au service de décider.
 
 | Ancienne | Nouvelle |
 |---|---|
@@ -228,45 +239,85 @@ Les 9 signalements existants sont conservés et reclassés automatiquement.
 | Accident de la route | Routes › Carrefour ou tronçon accidentogène |
 | École non fonctionnelle, Mairie inaccessible | Urbanisme › Équipement public dégradé |
 
-## 5. Qui peut faire quoi
+## 5. Les rôles
+
+| Rôle | Qui | Comment le compte est créé |
+|---|---|---|
+| Citoyen | Tout habitant | Inscription sur le site, email à confirmer |
+| Agent de service | Un ou plusieurs agents par service, rattachés à une catégorie | Par l'administrateur général, depuis **Gestion › Comptes › Créer un compte** |
+| Administrateur général | Au-dessus des 9 services | Seul un superutilisateur peut nommer un administrateur |
+
+Pour créer le compte d'un service : **Gestion › Tableau de bord**, tableau
+« Les services », lien **Créer son compte** sur la ligne du service (le
+service est déjà choisi). Le bouton **Générer** propose un mot de passe
+initial solide, à transmettre à l'agent en main propre ; il le change ensuite
+depuis son profil. On peut créer plusieurs agents pour un même service, et
+changer le service d'un agent depuis le crayon de sa ligne.
+
+## 6. Qui peut faire quoi
 
 | Action | Citoyen | Agent d'un service | Administrateur général |
 |---|---|---|---|
-| Signaler, voter (pas sur le sien), commenter | Oui | Oui | Oui |
+| Signaler, commenter | Oui | Oui | Oui |
+| Soutenir (« Moi aussi ») | Oui, pas le sien | Oui, pas le sien | Oui, pas le sien |
 | Voir tous les signalements publics | Oui | Oui | Oui |
-| Recevoir les alertes d'une catégorie | — | Sa catégorie seulement | Toutes |
-| Priorité, urgence, statut, photo « après », rejet, suppression | — | Sa catégorie seulement | Toutes |
-| Transférer à un autre service (mauvaise catégorie) | — | Oui, avec un motif | Oui |
-| Masquer un commentaire | — | Sur sa catégorie | Partout |
-| Voir le nom d'un auteur anonyme | — | Non | Oui (abus seulement) |
-| Créer des comptes, gérer services et délais | — | — | Oui |
+| Voir les signalements sensibles | Les siens | Ceux de son service | Tous |
+| Notifications « nouveau signalement » et « en retard » | — | Sa catégorie | Récapitulatif des retards |
+| Statut, priorité, urgence, photo « après », rejet, suppression | — | Sa catégorie seulement | Toutes |
+| Transférer à un autre service | — | Oui, avec un motif | Oui |
+| Marquer comme doublon | — | Sa catégorie | Toutes |
+| Masquer un commentaire (motif obligatoire) | — | Sur sa catégorie | Partout |
+| Coordonnées de l'auteur | — | Oui, sauf s'il a publié anonymement | Oui |
+| Régler délais et priorités de départ | — | Ceux de sa catégorie | Tous |
+| Marquer une sous-catégorie « sensible » | — | — | Oui |
+| Créer et gérer les comptes | — | — | Oui |
 
-Chaque service a son propre espace de gestion : tableau de bord, file de
-traitement, retards, statistiques et rapports PDF, limités à sa catégorie.
-Les signalements des autres services restent visibles en lecture seule.
+Chaque service a son espace de gestion : tableau de bord, file de traitement,
+retards, statistiques et rapports PDF, limités à sa catégorie. Les
+signalements des autres services restent consultables en lecture seule
+(bouton « Mon service / Tous les services » dans la file). Toute tentative
+d'agir hors de son service est refusée par le serveur (code `hors_service`).
 
-## 6. Parcours d'un signalement
+## 7. Parcours d'un signalement
 
-1. **Le citoyen signale.** Il ne choisit plus la priorité. Avant l'envoi, le
-   site lui montre les signalements semblables à moins de 100 m : il peut
-   soutenir l'un d'eux au lieu de créer un doublon.
-2. **Le service est prévenu** par une notification et un email. La priorité
-   de départ et le délai cible viennent de la sous-catégorie.
-3. **Le service traite** : il met « en cours », ajuste la priorité et
-   l'urgence, transfère si la catégorie est mauvaise, ou rejette avec un
-   motif.
-4. **Le service clôture** avec une photo « après », obligatoire pour passer
-   à « résolu ».
-5. **Le citoyen est prévenu à chaque étape** (notification et email),
-   ainsi que les personnes qui ont soutenu le signalement.
-6. **Au-delà du délai cible**, le signalement passe « en retard », en rouge
-   dans le tableau de bord du service. L'administrateur général reçoit un
-   récapitulatif quotidien des retards.
+1. **Le citoyen signale.** Il ne choisit ni la priorité ni l'urgence. Le
+   formulaire lui indique le service destinataire et son délai. Dès que la
+   position est posée, le site lui montre les signalements ouverts de la même
+   catégorie à moins de 100 m : il peut les soutenir au lieu de créer un
+   doublon.
+2. **Le service est prévenu** (notification sur le site et email). La
+   priorité de départ et l'échéance viennent de la sous-catégorie.
+3. **Le service traite** : « en cours », priorité et urgence, transfert si la
+   catégorie est mauvaise (le délai repart de zéro), doublon (l'auteur et les
+   soutiens sont reportés sur l'original) ou rejet avec motif.
+4. **Le service clôture** avec une photo « après », obligatoire pour passer à
+   « résolu ». Elle est publiée à côté de la photo d'origine.
+5. **Le citoyen est prévenu à chaque étape**, y compris rejet, suppression
+   (avec le motif, visible dans l'onglet « Retirés » de « Mes
+   signalements »), transfert, doublon et nouveau commentaire. Les personnes
+   qui ont soutenu le signalement sont prévenues de sa résolution.
+6. **Au-delà de l'échéance**, le signalement passe « en retard » (en rouge
+   dans la file et le tableau de bord). La commande `alerter_retards`, à
+   lancer une fois par jour, prévient le service (une seule fois par
+   signalement) et envoie un récapitulatif aux administrateurs.
 
-## 7. Transparence
+## 8. Délais
 
-Une page publique « Transparence » présente :
+Page **Gestion › Délais** : pour chaque sous-catégorie, le délai cible en
+jours (1 à 365) et la priorité de départ. Un agent règle ceux de sa
+catégorie, l'administrateur général tous. Un changement s'applique aux
+nouveaux signalements ; les échéances déjà fixées ne bougent pas.
 
-- **par commune** : nombre de signalements, taux de résolution, délai moyen ;
-- **par service** : signalements traités, part traitée dans les délais,
-  retards en cours.
+## 9. Transparence
+
+Page publique **Transparence** (lien dans le menu), sur 30 jours, 3 mois,
+12 mois ou depuis le début :
+
+- **vue d'ensemble** : signalements, taux de résolution, délai moyen, part
+  résolue dans les délais, retards en cours ;
+- **par service** : signalés, résolus, délai moyen, dans les délais, en retard ;
+- **par commune** : mêmes chiffres, avec un lien vers les signalements de la
+  commune.
+
+Les signalements rejetés n'y sont pas comptés. Les sensibles comptent dans les
+totaux (le service doit en rendre compte) mais ne sont jamais détaillés.

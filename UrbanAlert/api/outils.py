@@ -10,6 +10,8 @@ from django.core.paginator import Paginator
 from django.http import Http404, JsonResponse
 from django.views.decorators.cache import never_cache
 
+from moderation.services import ActionInterdite, ActionRefusee
+
 
 class RequeteInvalide(Exception):
     """Corps de requête illisible : réponse 400."""
@@ -57,16 +59,33 @@ def donnees(request):
     return request.POST
 
 
+VRAI = {True, 1, '1', 'true', 'True', 'on', 'oui'}
+FAUX = {False, 0, '0', 'false', 'False', 'off', 'non', ''}
+
+
+def booleen(valeur, champ):
+    """
+    Lecture stricte d'un booléen envoyé par l'interface. Avant, « false »
+    (texte) était lu comme vrai par bool('false') : masquer un commentaire
+    ou désactiver un compte pouvait faire l'inverse de ce qui était demandé.
+    """
+    if valeur in VRAI:
+        return True
+    if valeur in FAUX or valeur is None:
+        return False
+    raise RequeteInvalide(f"Valeur invalide pour « {champ} » : vrai ou faux attendu.")
+
+
 ACCES = {
     None: None,
     'connecte': lambda u: True,
-    'moderateur': lambda u: u.est_moderateur,
+    'gestionnaire': lambda u: u.est_gestionnaire,
     'administrateur': lambda u: u.est_administrateur,
 }
 
 MESSAGES_INTERDIT = {
-    'moderateur': "Accès réservé aux modérateurs et administrateurs.",
-    'administrateur': "Accès réservé aux administrateurs.",
+    'gestionnaire': "Accès réservé aux agents des services et à l'administration.",
+    'administrateur': "Accès réservé à l'administrateur général.",
 }
 
 
@@ -74,8 +93,10 @@ def api(*methodes, acces=None):
     """
     Décorateur des vues de l'API :
     - méthodes HTTP autorisées
-    - accès : None (public), 'connecte', 'moderateur' ou 'administrateur'
-    - erreurs 404 et corps illisibles renvoyés en JSON
+    - accès : None (public), 'connecte', 'gestionnaire' (agent ou
+      administrateur) ou 'administrateur'
+    - erreurs 404, corps illisibles, règles métier (400) et actions hors
+      du service de l'agent (403) renvoyées en JSON
     - jamais mis en cache (données personnelles)
     """
     test = ACCES[acces]
@@ -94,6 +115,10 @@ def api(*methodes, acces=None):
                 return vue(request, *args, **kwargs)
             except RequeteInvalide as e:
                 return erreur(str(e), 400)
+            except ActionRefusee as e:
+                return erreur(str(e), 400, 'workflow')
+            except ActionInterdite as e:
+                return erreur(str(e), 403, 'hors_service')
             except Http404:
                 return erreur("Cette ressource n'existe pas ou n'est plus disponible.", 404, 'introuvable')
         return never_cache(enveloppe)

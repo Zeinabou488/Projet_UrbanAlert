@@ -113,7 +113,7 @@
   white-space: nowrap;
 }
 
-.col-titre { min-width: 18rem; }
+.col-titre { min-width: 14rem; }
 
 .titre-lien {
   font-weight: 700;
@@ -187,4 +187,19 @@
   .col-titre { grid-column: 1 / -1; min-width: 0; }
   .col-statut { grid-column: 1; }
   .col-actions { grid-column: 2; }
+}
+
+.perimetre { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+
+.date.retard { color: var(--laterite-texte); font-weight: 700; }
+
+.lecture-seule {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-s);
+  color: var(--texte-3);
+
+  &:hover { background: var(--surface-2); color: var(--encre); }
 }

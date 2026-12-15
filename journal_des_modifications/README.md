@@ -20,9 +20,9 @@ doit faire après un `git pull`.
 | [frontend-angular.md](frontend-angular.md) | La nouvelle interface Angular : organisation, design, **animations**, pages, carte, accessibilité, bugs trouvés en test |
 | [api.md](api.md) | L'API JSON de Django utilisée par Angular : routes, connexion, erreurs, tests |
 | [securite.md](securite.md) | Failles corrigées, rôles, CSRF, CSP, limites anti-spam, photos, production |
-| [base-de-donnees.md](base-de-donnees.md) | Règles en base : statuts, GPS à Conakry, votes, priorités, corbeille, utilisateur PostgreSQL dédié, commande `nettoyer_donnees` |
-| [categories-et-services.md](categories-et-services.md) | **Proposition à valider :** nouveau tri des 9 catégories, 102 sous-catégories avec délais, un service par catégorie, droits de chacun |
-| [bilan-et-audit.md](bilan-et-audit.md) | **Bilan du projet, pen test (failles trouvées et corrections), logique métier, design, fonctionnalités à ajouter** |
+| [base-de-donnees.md](base-de-donnees.md) | Règles en base : statuts, GPS à Conakry, votes, priorités, corbeille, **échéances, retards, doublons, les 8 nouvelles migrations**, utilisateur PostgreSQL dédié, commande `nettoyer_donnees` |
+| [categories-et-services.md](categories-et-services.md) | **Référence validée :** 9 catégories, 102 sous-catégories avec délais, un service par catégorie, rôles, droits de chacun, création des comptes d'agents, parcours d'un signalement, transparence |
+| [bilan-et-audit.md](bilan-et-audit.md) | **Bilan du projet, pen test (toutes les failles corrigées), logique métier, design, fonctionnalités faites et à faire** |
 | [donnees-locales.md](donnees-locales.md) | Nettoyage des données, des fichiers et du code (ce qui a été supprimé et pourquoi) |
 
 ## Où en est le projet
@@ -32,24 +32,29 @@ doit faire après un `git pull`.
 | Audit : sécurité, bugs, design | `correctifs-critiques` | Fusionné dans `main` (pull request #2) |
 | Règles de la base de données | `correctifs-critiques` | Fusionné dans `main` (pull request #2) |
 | Nettoyage des données et du code | `main` | Fait (commit `fd48c9e`) |
-| **Interface refaite en Angular** | `refonte-angular` | Terminée et testée en local, **en attente de validation** avant commit et push |
-| **Animations** | `refonte-angular` | Faites en local ; la lampe torche a été retirée. Proposition « plateforme nationale » en cours de validation |
+| Interface refaite en Angular | `refonte-angular` | Poussée sur GitHub, **à fusionner dans `main`** |
+| **Services, délais, notifications, doublons, transparence, failles du pen test** | `refonte-angular` | Faits, testés, vérifiés dans le navigateur, poussés sur GitHub ; base `alert` d'Ibrahima migrée. **À fusionner dans `main`** |
+| Proposition « plateforme nationale » | `maquettes/` (hors git) | En attente de décision |
 
 ## Tests automatiques
 
 | Partie | Commande | Résultat |
 |---|---|---|
-| Django (API, règles métier, sécurité) | `cd UrbanAlert && python manage.py test` | 62 tests, OK |
+| Django (API, règles métier, sécurité, services) | `cd UrbanAlert && python manage.py test` | 95 tests, OK |
 | Angular (gardes de navigation) | `cd frontend && npx ng test --watch=false` | 6 tests, OK |
 
 ## En résumé, après le `git pull` de la refonte
 
 ```bash
 pip install -r requirements.txt
+mkdir -p sauvegardes && pg_dump -Fc -U postgres -f sauvegardes/alert-$(date +%F).dump alert
 cd UrbanAlert && python manage.py migrate && cd ..
 cd frontend && npm install && npm run build && cd ..
 cd UrbanAlert && python manage.py runserver
 ```
 
 Puis ouvrir http://127.0.0.1:8000/. Le détail (dont le mode développement
-avec rechargement automatique) est dans [installation.md](installation.md).
+avec rechargement automatique et l'alerte quotidienne des retards) est dans
+[installation.md](installation.md). Les comptes des 9 services se créent
+ensuite depuis le site : **Gestion › Tableau de bord › Les services ›
+Créer son compte**.

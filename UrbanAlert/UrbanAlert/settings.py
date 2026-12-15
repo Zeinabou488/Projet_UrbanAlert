@@ -54,6 +54,7 @@ INSTALLED_APPS = [
     'interactions',
     'moderation',
     'rapports',
+    'notifications',
     'api',
 ]
 
@@ -105,6 +106,30 @@ DATABASES = {
         'PORT': env('DB_PORT', default='5432'),
     }
 }
+
+
+# ==========================================
+# CACHE (compteurs anti-spam et anti brute-force)
+# ==========================================
+# Par défaut : mémoire du processus, suffisant pour un seul processus
+# (serveur de développement). En production avec plusieurs processus
+# (gunicorn), les compteurs doivent être partagés, sinon chaque processus
+# a les siens et les limites sont multipliées. Exemples pour le .env :
+#   CACHE_URL=dbcache://urbanalert_cache   (puis : python manage.py createcachetable)
+#   CACHE_URL=rediscache://127.0.0.1:6379/1
+CACHES = {'default': env.cache('CACHE_URL', default='locmemcache://')}
+
+
+# ==========================================
+# ADRESSES
+# ==========================================
+# Adresse publique du site, utilisée dans les liens des emails envoyés
+# hors d'une requête (notifications, commande alerter_retards)
+SITE_URL = env('SITE_URL', default='http://localhost:8000')
+
+# Administration Django (corbeille, référentiels). Adresse modifiable :
+# en production, choisir une adresse difficile à deviner dans le .env.
+ADMIN_URL = env('ADMIN_URL', default='console-django/').strip('/') + '/'
 
 
 # Password validation
@@ -260,7 +285,7 @@ SECURE_CSP = {
 CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[])
 
 # Erreur CSRF : réponse JSON lisible par l'application (et page Django
-# habituelle pour /admin/)
+# habituelle pour l'administration Django)
 CSRF_FAILURE_VIEW = 'api.outils.echec_csrf'
 
 if DEBUG:

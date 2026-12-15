@@ -1,5 +1,5 @@
 // ==========================================
-// COQUE DE L'ESPACE DE GESTION (modérateurs, administrateurs)
+// COQUE DE L'ESPACE DE GESTION (agents des services, administrateur général)
 // Barre latérale encre, repliée en tiroir sur mobile.
 // ==========================================
 
@@ -10,23 +10,34 @@ import { filter } from 'rxjs';
 import { Notifications } from '../core/notifications';
 import { Session } from '../core/session';
 import { Pastille } from '../partage/animations';
-import { Icone } from '../partage/icone';
+import { Cloche } from '../partage/cloche';
+import { Icone, iconeCategorie } from '../partage/icone';
 import { Logo } from '../partage/logo';
 import { Avatar } from '../partage/outils';
 
 @Component({
   selector: 'ua-coque-gestion',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icone, Logo, Avatar, Pastille],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icone, Logo, Avatar, Pastille, Cloche],
   template: `
     <div class="cadre" [class.tiroir-ouvert]="tiroir()">
       <aside class="laterale" id="navigation-gestion" aria-label="Espace de gestion">
         <a routerLink="/gestion" class="marque"><ua-logo class="inverse" /></a>
-        <span class="espace">Espace de gestion</span>
+        @if (session.service(); as service) {
+          <div class="service" [style.--c]="service.couleur">
+            <span class="pictogramme"><ua-icone [nom]="iconeCat(service.icone)" [taille]="18" /></span>
+            <span><small>Service</small>{{ service.service || service.nom }}</span>
+          </div>
+        } @else {
+          <span class="espace">Administration générale</span>
+        }
 
         <nav class="liens pastille-sombre" uaPastille>
           <a routerLink="/gestion" [routerLinkActiveOptions]="{ exact: true }" routerLinkActive="actif"><ua-icone nom="tableau" />Tableau de bord</a>
           <a routerLink="/gestion/signalements" routerLinkActive="actif"><ua-icone nom="liste" />Signalements</a>
+          <a routerLink="/gestion/notifications" routerLinkActive="actif"><ua-icone nom="cloche" />Notifications
+            @if (session.nonLues()) { <span class="nb">{{ session.nonLues() }}</span> }</a>
           <a routerLink="/gestion/statistiques" routerLinkActive="actif"><ua-icone nom="graphique" />Statistiques</a>
+          <a routerLink="/gestion/delais" routerLinkActive="actif"><ua-icone nom="echeance" />Délais</a>
           <a routerLink="/gestion/rapports" routerLinkActive="actif"><ua-icone nom="document" />Rapports PDF</a>
           @if (session.administrateur()) {
             <a routerLink="/gestion/utilisateurs" routerLinkActive="actif"><ua-icone nom="utilisateurs" />Comptes</a>
@@ -40,7 +51,7 @@ import { Avatar } from '../partage/outils';
               <ua-avatar [photo]="u.photo" [initiales]="u.initiales" [taille]="36" />
               <div class="identite">
                 <strong>{{ u.username }}</strong>
-                <span>{{ u.role }}</span>
+                <span>{{ u.est_administrateur ? 'Administrateur général' : u.role }}</span>
               </div>
               <button type="button" class="sortir" (click)="deconnexion()" aria-label="Se déconnecter" title="Se déconnecter">
                 <ua-icone nom="deconnexion" [taille]="18" />
@@ -61,6 +72,7 @@ import { Avatar } from '../partage/outils';
             <ua-icone nom="menu" [taille]="24" />
           </button>
           <a routerLink="/gestion" class="marque-mobile"><ua-logo /></a>
+          <ua-cloche lienPage="/gestion/notifications" class="cloche-mobile" />
         </header>
         <main id="contenu" tabindex="-1">
           <router-outlet />
@@ -76,6 +88,7 @@ export class CoqueGestion {
   protected readonly session = inject(Session);
   private readonly notifications = inject(Notifications);
   protected readonly tiroir = signal(false);
+  protected readonly iconeCat = iconeCategorie;
 
   constructor() {
     const abonnement = inject(Router)

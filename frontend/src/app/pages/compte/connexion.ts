@@ -86,7 +86,7 @@ export class PageConnexion {
     try {
       const u = await this.session.connexion(this.username().trim(), this.password());
       this.notifications.succes(`Bienvenue, ${u.username} !`);
-      await this.router.navigateByUrl(suiteSure(this.suite()) ?? (u.est_moderateur ? '/gestion' : '/'));
+      await this.router.navigateByUrl(suiteSure(this.suite()) ?? (u.est_gestionnaire ? '/gestion' : '/'));
     } catch (e) {
       this.erreurs.charger(e);
       this.password.set('');

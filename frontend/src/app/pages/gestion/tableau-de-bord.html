@@ -1,7 +1,13 @@
 <header class="tete-gestion">
   <div>
     <h1>{{ salutation() }}, {{ session.utilisateur()?.username }}</h1>
-    <p class="texte-2">Voici l'état des signalements à Conakry.</p>
+    <p class="texte-2">
+      @if (session.service(); as service) {
+        Signalements du <strong>{{ service | service }}</strong> ({{ service.nom }}).
+      } @else {
+        Vue d'ensemble des services de la ville de Conakry.
+      }
+    </p>
   </div>
   @if (d(); as d) {
     @if (d.compteurs.a_traiter) {
@@ -36,20 +42,99 @@
       <strong><ua-compteur [valeur]="d.compteurs.resolus" /></strong>
       <span class="detail">{{ d.compteurs.taux_resolution | number: '1.0-1' }} % des signalements</span>
     </a>
-    <div class="indicateur" style="--i: 4">
-      <span class="libelle"><ua-icone nom="calendrier" [taille]="17" />Aujourd'hui</span>
-      <strong><ua-compteur [valeur]="d.compteurs.aujourd_hui" /></strong>
-      <span class="detail">nouveau{{ d.compteurs.aujourd_hui > 1 ? 'x' : '' }}</span>
-    </div>
-    <div class="indicateur" style="--i: 5">
-      <span class="libelle"><ua-icone nom="utilisateurs" [taille]="17" />Comptes actifs</span>
-      <strong><ua-compteur [valeur]="d.compteurs.utilisateurs_actifs" /></strong>
-      <span class="detail">{{ d.compteurs.total | pluriel: 'signalement' }} au total</span>
-    </div>
+    <a class="indicateur rouge reflet" style="--i: 4" uaPointeur routerLink="/gestion/signalements" [queryParams]="{ retard: 1, tri: 'echeance' }">
+      <span class="libelle"><ua-icone nom="echeance" [taille]="17" />En retard</span>
+      <strong><ua-compteur [valeur]="d.compteurs.en_retard" /></strong>
+      <span class="detail">délai cible dépassé</span>
+    </a>
+    @if (d.compteurs.utilisateurs_actifs !== null) {
+      <a class="indicateur reflet" style="--i: 5" uaPointeur routerLink="/gestion/utilisateurs">
+        <span class="libelle"><ua-icone nom="utilisateurs" [taille]="17" />Comptes actifs</span>
+        <strong><ua-compteur [valeur]="d.compteurs.utilisateurs_actifs" /></strong>
+        <span class="detail">{{ d.compteurs.aujourd_hui | pluriel: 'signalement' }} aujourd'hui</span>
+      </a>
+    } @else {
+      <a class="indicateur reflet" style="--i: 5" uaPointeur routerLink="/gestion/signalements" [queryParams]="{ tri: 'echeance' }">
+        <span class="libelle"><ua-icone nom="calendrier" [taille]="17" />Sous 7 jours</span>
+        <strong><ua-compteur [valeur]="d.compteurs.echeance_7_jours" /></strong>
+        <span class="detail">échéances proches · {{ d.compteurs.aujourd_hui }} reçu{{ d.compteurs.aujourd_hui > 1 ? 's' : '' }} aujourd'hui</span>
+      </a>
+    }
   </section>
+
+  @if (d.services; as services) {
+    <section class="panneau services" aria-labelledby="titre-services">
+      <div class="panneau-titre">
+        <h2 id="titre-services">Les services</h2>
+        <a routerLink="/gestion/delais" class="btn btn-fantome btn-sm"><ua-icone nom="echeance" [taille]="16" />Délais</a>
+      </div>
+      <div class="defilement">
+        <table class="tableau-services">
+          <thead>
+            <tr>
+              <th scope="col">Service</th>
+              <th scope="col" class="num">Ouverts</th>
+              <th scope="col" class="num">En retard</th>
+              <th scope="col" class="num">Résolus</th>
+              <th scope="col" class="num">Dans les délais</th>
+              <th scope="col">Agents</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (s of services; track s.id) {
+              <tr>
+                <th scope="row">
+                  <a routerLink="/gestion/signalements" [queryParams]="{ categorie: s.id }" class="nom-service">
+                    <ua-categorie [categorie]="s" [compact]="true" />
+                    <span><strong>{{ s.service || s.nom }}</strong><small>{{ s.nom }}</small></span>
+                  </a>
+                </th>
+                <td class="num chiffres">{{ s.en_attente + s.en_cours }}</td>
+                <td class="num chiffres" [class.alerte-retard]="s.en_retard > 0">{{ s.en_retard }}</td>
+                <td class="num chiffres">{{ s.taux_resolution | number: '1.0-0' }} %</td>
+                <td class="num chiffres">{{ s.respect_des_delais === null ? '–' : s.respect_des_delais + ' %' }}</td>
+                <td>
+                  @if (s.agents) {
+                    {{ s.agents | pluriel: 'agent' }}
+                  } @else {
+                    <a routerLink="/gestion/utilisateurs" [queryParams]="{ nouveau: s.id }" class="sans-agent">
+                      <ua-icone nom="inscription" [taille]="15" />Créer son compte
+                    </a>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
 
   <div class="grille-gestion">
     <div class="colonne">
+      @if (d.retards.length) {
+        <section class="panneau" aria-labelledby="titre-retards">
+          <div class="panneau-titre">
+            <h2 id="titre-retards">En retard</h2>
+            <a routerLink="/gestion/signalements" [queryParams]="{ retard: 1, tri: 'echeance' }" class="btn btn-fantome btn-sm">Tous</a>
+          </div>
+          <ul class="lignes">
+            @for (s of d.retards; track s.id) {
+              <li>
+                <a [routerLink]="['/gestion/signalements', s.id]" class="ligne">
+                  <ua-categorie [categorie]="s.categorie" [compact]="true" />
+                  <span class="ligne-corps">
+                    <strong>{{ s.titre }}</strong>
+                    <span class="texte-3 petit">{{ s.quartier.nom }} · échéance {{ s.echeance | relatif }}</span>
+                  </span>
+                  <ua-statut [statut]="s.statut" />
+                </a>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+
       <section class="panneau" aria-labelledby="titre-14j">
         <div class="panneau-titre">
           <h2 id="titre-14j">Nouveaux signalements, 14 derniers jours</h2>
@@ -123,12 +208,12 @@
       </section>
 
       <section class="panneau" aria-labelledby="titre-journal">
-        <div class="panneau-titre"><h2 id="titre-journal">Journal de modération</h2></div>
+        <div class="panneau-titre"><h2 id="titre-journal">Journal des actions</h2></div>
         @if (d.journal.length) {
           <ol class="journal">
             @for (a of d.journal; track a.id) {
               <li [attr.data-type]="a.type">
-                <span class="journal-icone"><ua-icone [nom]="a.type === 'suppression' ? 'poubelle' : 'interdit'" [taille]="15" /></span>
+                <span class="journal-icone"><ua-icone [nom]="iconesJournal[a.type] ?? 'info'" [taille]="15" /></span>
                 <div>
                   <p><strong>{{ a.par ?? 'Compte supprimé' }}</strong> · {{ a.libelle.toLowerCase() }}</p>
                   <p class="texte-2 petit">
@@ -145,7 +230,7 @@
             }
           </ol>
         } @else {
-          <ua-etat-vide icone="bouclier-ok" titre="Aucune action de modération" texte="Les rejets et suppressions apparaîtront ici." />
+          <ua-etat-vide icone="bouclier-ok" titre="Aucune action pour l'instant" texte="Rejets, transferts, doublons, priorités et masquages apparaîtront ici." />
         }
       </section>
     </div>

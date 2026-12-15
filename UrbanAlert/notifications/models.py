@@ -1,0 +1,69 @@
+# ==========================================
+# MODULE : NOTIFICATIONS
+# Messages reçus dans le site (la cloche de l'en-tête), doublés d'un
+# email pour les événements importants.
+# - Le citoyen est prévenu à chaque étape de son signalement
+#   (et de ceux qu'il a soutenus).
+# - Les agents d'un service sont prévenus des nouveaux signalements
+#   de leur catégorie et des retards.
+# ==========================================
+
+from django.conf import settings
+from django.db import models
+
+
+class Notification(models.Model):
+
+    # Types d'événements (l'interface choisit l'icône selon le type)
+    NOUVEAU = 'nouveau'          # nouveau signalement pour un service
+    STATUT = 'statut'            # en cours, résolu, rouvert
+    REJET = 'rejet'
+    SUPPRESSION = 'suppression'
+    TRANSFERT = 'transfert'      # changé de service
+    DOUBLON = 'doublon'
+    COMMENTAIRE = 'commentaire'  # nouveau commentaire sur son signalement
+    RETARD = 'retard'            # délai cible dépassé
+    TYPES = [
+        (NOUVEAU, 'Nouveau signalement'),
+        (STATUT, 'Changement de statut'),
+        (REJET, 'Signalement rejeté'),
+        (SUPPRESSION, 'Signalement supprimé'),
+        (TRANSFERT, 'Transfert de service'),
+        (DOUBLON, 'Doublon'),
+        (COMMENTAIRE, 'Nouveau commentaire'),
+        (RETARD, 'Retard'),
+    ]
+
+    destinataire = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='notifications'
+    )
+
+    # Signalement concerné (le lien de la notification y mène)
+    signalement = models.ForeignKey(
+        'signalements.Signalement',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='notifications'
+    )
+
+    type = models.CharField(max_length=15, choices=TYPES)
+    titre = models.CharField(max_length=200)
+    message = models.TextField(blank=True, default='')
+
+    # Adresse dans l'application (ex: /signalements/12)
+    lien = models.CharField(max_length=200, blank=True, default='')
+
+    lue = models.BooleanField(default=False)
+    date_creation = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Notification"
+        verbose_name_plural = "Notifications"
+        ordering = ['-date_creation', '-id']
+        indexes = [models.Index(fields=['destinataire', 'lue', 'date_creation'])]
+
+    def __str__(self):
+        return f"{self.destinataire} : {self.titre}"

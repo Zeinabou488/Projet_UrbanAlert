@@ -210,6 +210,31 @@
   100% { transform: scale(1.6); opacity: 0; }
 }
 
+// Groupe de signalements proches (beaucoup de points dans la zone)
+.groupe-reperes {
+  background: none;
+  border: 0;
+}
+
+.groupe-pastille {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--encre);
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  border: 3px solid var(--signal);
+  box-shadow: 0 0 0 5px rgb(255 194 26 / 0.3), 0 8px 18px -6px rgb(15 42 61 / 0.6);
+  cursor: pointer;
+  transition: transform var(--d-moyen) var(--ease-ressort);
+
+  &:hover { transform: scale(1.08); }
+}
+
 // Repère de position choisie dans le formulaire
 .repere-choix .repere-pastille {
   --couleur: var(--signal);

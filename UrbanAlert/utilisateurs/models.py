@@ -13,10 +13,14 @@ from django.core.validators import RegexValidator
 # =========================
 # NOMS DES RÔLES
 # =========================
-# Créés automatiquement par la migration 0002_roles_et_verification.
+# Créés par les migrations 0002 et 0003 de cette application.
+# - Citoyen : signale, vote, commente
+# - Agent de service : traite les signalements de la catégorie de son
+#   service (Utilisateur.service) ; lecture seule sur les autres
+# - Administrateur : administrateur général, tous les droits
 # Le superutilisateur Django a toujours tous les droits.
 ROLE_CITOYEN = 'Citoyen'
-ROLE_MODERATEUR = 'Modérateur'
+ROLE_AGENT = 'Agent de service'
 ROLE_ADMINISTRATEUR = 'Administrateur'
 
 
@@ -166,6 +170,31 @@ class Utilisateur(AbstractUser):
     # d'activation reçu par email après son inscription
     email_verifie = models.BooleanField(default=False)
 
+    # Nouvelle adresse demandée depuis le profil. Elle ne remplace
+    # l'adresse actuelle qu'après un clic sur le lien envoyé à la
+    # nouvelle adresse : on ne peut pas s'approprier l'email d'un autre.
+    nouvel_email = models.EmailField(blank=True, default='')
+
+    # Notifications par email (suivi des signalements). Les notifications
+    # dans le site restent toujours actives.
+    recevoir_emails = models.BooleanField(default=True)
+
+
+
+    # =========================
+    # SERVICE (agents uniquement)
+    # =========================
+
+    # Catégorie dont l'agent traite les signalements. Un service peut
+    # avoir plusieurs agents. Vide pour les citoyens et l'administrateur.
+    service = models.ForeignKey(
+        'signalements.CategorieProbleme',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='agents'
+    )
+
 
 
     # =========================
@@ -195,8 +224,29 @@ class Utilisateur(AbstractUser):
         )
 
     @property
-    def est_moderateur(self):
-        """Gestion des signalements, commentaires, statistiques et rapports."""
-        return self.est_administrateur or (
-            self.is_active and self._a_le_role(ROLE_MODERATEUR)
+    def est_agent(self):
+        """Agent d'un service : traite les signalements de sa catégorie."""
+        return (
+            self.is_active
+            and not self.est_administrateur
+            and self.service_id is not None
+            and self._a_le_role(ROLE_AGENT)
+        )
+
+    @property
+    def est_gestionnaire(self):
+        """Accès à l'espace de gestion (administrateur général ou agent)."""
+        return self.est_administrateur or self.est_agent
+
+    def peut_gerer(self, signalement):
+        """
+        Peut changer le statut, la priorité, ajouter la photo « après »,
+        transférer, rejeter... L'administrateur général : partout.
+        L'agent : seulement dans la catégorie de son service.
+        """
+        if self.est_administrateur:
+            return True
+        return (
+            self.est_agent
+            and signalement.sous_categorie.categorie_id == self.service_id
         )

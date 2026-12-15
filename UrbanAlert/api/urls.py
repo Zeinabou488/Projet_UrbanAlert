@@ -18,11 +18,13 @@ urlpatterns = [
     # Signalements (public)
     path('signalements/', public.signalements, name='api_signalements'),
     path('signalements/carte/', public.carte, name='api_carte'),
+    path('signalements/proches/', public.proches, name='api_proches'),
     path('signalements/<int:pk>/', public.detail, name='api_signalement'),
     path('signalements/<int:pk>/vote/', public.voter, name='api_vote'),
     path('signalements/<int:pk>/commentaires/', public.commenter, name='api_commenter'),
     path('commentaires/<int:pk>/', public.supprimer_commentaire, name='api_commentaire'),
     path('mes-signalements/', public.mes_signalements, name='api_mes_signalements'),
+    path('transparence/', public.transparence, name='api_transparence'),
 
     # Compte
     path('compte/connexion/', compte.connexion, name='api_connexion'),
@@ -31,16 +33,24 @@ urlpatterns = [
     path('compte/activation/', compte.activation, name='api_activation'),
     path('compte/activation/renvoyer/', compte.renvoyer_activation, name='api_renvoyer_activation'),
     path('compte/profil/', compte.profil, name='api_profil'),
+    path('compte/email/confirmer/', compte.confirmer_email, name='api_confirmer_email'),
+    path('notifications/', compte.notifications, name='api_notifications'),
+    path('notifications/lues/', compte.notifications_lues, name='api_notifications_lues'),
     path('compte/mot-de-passe/', compte.changer_mot_de_passe, name='api_mot_de_passe'),
     path('compte/mot-de-passe/oublie/', compte.mot_de_passe_oublie, name='api_mot_de_passe_oublie'),
     path('compte/mot-de-passe/reinitialiser/', compte.reinitialiser_mot_de_passe, name='api_reinitialiser'),
 
-    # Gestion (modérateurs et administrateurs)
+    # Gestion (agents des services et administrateur général)
     path('gestion/tableau-de-bord/', gestion.tableau_de_bord, name='api_tableau_de_bord'),
     path('gestion/signalements/', gestion.signalements, name='api_gestion_signalements'),
     path('gestion/signalements/<int:pk>/', gestion.signalement, name='api_gestion_signalement'),
     path('gestion/signalements/<int:pk>/statut/', gestion.statut, name='api_statut'),
+    path('gestion/signalements/<int:pk>/priorite/', gestion.priorite, name='api_priorite'),
+    path('gestion/signalements/<int:pk>/transfert/', gestion.transfert, name='api_transfert'),
+    path('gestion/signalements/<int:pk>/doublon/', gestion.doublon, name='api_doublon'),
     path('gestion/signalements/<int:pk>/moderation/', gestion.moderation, name='api_moderation'),
+    path('gestion/delais/', gestion.delais, name='api_delais'),
+    path('gestion/delais/<int:pk>/', gestion.delai, name='api_delai'),
     path('gestion/commentaires/<int:pk>/masquer/', gestion.masquer_commentaire, name='api_masquer_commentaire'),
     path('gestion/statistiques/', gestion.statistiques, name='api_statistiques'),
     path('gestion/rapports/', gestion.rapports, name='api_rapports'),

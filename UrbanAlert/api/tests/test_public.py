@@ -98,7 +98,7 @@ class DetailTests(ApiTestCase):
         self.assertEqual(self.client.get(url).status_code, 404)
         self.client.force_login(auteur)
         self.assertEqual(self.client.get(url).status_code, 200)
-        self.client.force_login(self.moderateur())
+        self.client.force_login(self.agent())
         self.assertEqual(self.client.get(url).status_code, 200)
 
     def test_auteur_anonyme_jamais_envoye_au_public(self):
@@ -110,7 +110,7 @@ class DetailTests(ApiTestCase):
 
     def test_signalement_dans_la_corbeille_introuvable(self):
         signalement = self.creer_signalement(date_suppression=timezone.now())
-        self.client.force_login(self.moderateur())
+        self.client.force_login(self.agent())
         self.assertEqual(self.client.get(f'/api/signalements/{signalement.pk}/').status_code, 404)
         self.assertEqual(
             self.client.get(f'/api/gestion/signalements/{signalement.pk}/').status_code, 404

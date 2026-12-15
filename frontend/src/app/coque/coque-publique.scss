@@ -181,6 +181,18 @@ main {
 
 // --- Menu mobile ---
 
+.nb-mobile {
+  margin-left: auto;
+  min-width: 24px;
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--r-rond);
+  background: var(--laterite);
+  color: #fff;
+  font-size: var(--t-xs);
+  font-weight: 800;
+  text-align: center;
+}
+
 .menu-mobile {
   display: flex;
   flex-direction: column;
@@ -238,6 +250,9 @@ main {
   }
 
   a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px; // cible tactile d'au moins 24 px (WCAG 2.5.8)
     color: #c9d3db;
     text-decoration: none;
 
@@ -255,7 +270,8 @@ main {
   > div {
     display: flex;
     flex-direction: column;
-    gap: 0.55rem;
+    align-items: flex-start;
+    gap: 0.25rem;
   }
 }
 
@@ -305,7 +321,10 @@ main {
     padding-inline: 0;
   }
 
-  .compte .chevron { display: none; }
+  // Le menu ☰ reprend tous les liens du compte : l'avatar est superflu
+  .compte { display: none; }
+
+  .actions { gap: 0.4rem; }
 
   .grille-pied { grid-template-columns: minmax(0, 1fr); }
 }

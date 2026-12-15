@@ -228,3 +228,6 @@ prive/
 staticfiles/
 # Interface Angular construite (npm run build dans frontend/)
 spa/
+
+# Sauvegardes locales de la base (données personnelles)
+sauvegardes/

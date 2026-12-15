@@ -5,7 +5,7 @@
 
 import { Routes } from '@angular/router';
 
-import { administrateur, connecte, invite, moderateur } from './core/gardes';
+import { administrateur, connecte, gestionnaire, invite } from './core/gardes';
 import { prechargerSignalement } from './core/resolveurs';
 
 export const routes: Routes = [
@@ -31,6 +31,17 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/signalements/signaler').then((m) => m.PageSignaler),
       },
       { path: 'carte', title: 'Carte', loadComponent: () => import('./pages/carte/carte').then((m) => m.PageCarte) },
+      {
+        path: 'transparence',
+        title: 'Transparence',
+        loadComponent: () => import('./pages/transparence/transparence').then((m) => m.PageTransparence),
+      },
+      {
+        path: 'notifications',
+        title: 'Notifications',
+        canActivate: [connecte],
+        loadComponent: () => import('./pages/compte/notifications').then((m) => m.PageNotifications),
+      },
       {
         path: 'mes-signalements',
         title: 'Mes signalements',
@@ -66,6 +77,11 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/compte/liens-email').then((m) => m.PageRenvoiActivation),
       },
       {
+        path: 'compte/email/:jeton',
+        title: 'Confirmation de l’adresse email',
+        loadComponent: () => import('./pages/compte/liens-email').then((m) => m.PageConfirmationEmail),
+      },
+      {
         path: 'mot-de-passe-oublie',
         title: 'Mot de passe oublié',
         loadComponent: () => import('./pages/compte/liens-email').then((m) => m.PageMotDePasseOublie),
@@ -79,7 +95,7 @@ export const routes: Routes = [
   },
   {
     path: 'gestion',
-    canActivate: [moderateur],
+    canActivate: [gestionnaire],
     loadComponent: () => import('./coque/coque-gestion').then((m) => m.CoqueGestion),
     children: [
       {
@@ -101,6 +117,16 @@ export const routes: Routes = [
         path: 'statistiques',
         title: 'Statistiques',
         loadComponent: () => import('./pages/gestion/statistiques').then((m) => m.PageStatistiques),
+      },
+      {
+        path: 'delais',
+        title: 'Délais de traitement',
+        loadComponent: () => import('./pages/gestion/delais').then((m) => m.PageDelais),
+      },
+      {
+        path: 'notifications',
+        title: 'Notifications',
+        loadComponent: () => import('./pages/compte/notifications').then((m) => m.PageNotifications),
       },
       {
         path: 'rapports',

@@ -6,13 +6,13 @@ import { EnvironmentInjector, runInInjectionContext } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, CanActivateFn, provideRouter, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
 
-import { administrateur, connecte, invite, moderateur } from './gardes';
-import { Utilisateur } from './modeles';
+import { administrateur, connecte, gestionnaire, invite } from './gardes';
+import { UtilisateurSession } from './modeles';
 import { Notifications } from './notifications';
 import { Session } from './session';
 
 /** Session simulée : charger() répond après un vrai tour de boucle, comme l'API. */
-function sessionAvec(utilisateur: Partial<Utilisateur> | null) {
+function sessionAvec(utilisateur: Partial<UtilisateurSession> | null) {
   return {
     charger: () => new Promise((resoudre) => setTimeout(() => resoudre(utilisateur), 0)),
   };
@@ -24,7 +24,7 @@ function lancer(garde: CanActivateFn, url = '/gestion') {
   return runInInjectionContext(injecteur, () => garde({} as ActivatedRouteSnapshot, etat)) as Promise<boolean | UrlTree>;
 }
 
-function configurer(utilisateur: Partial<Utilisateur> | null) {
+function configurer(utilisateur: Partial<UtilisateurSession> | null) {
   const erreur = vi.fn();
   TestBed.configureTestingModule({
     providers: [
@@ -49,25 +49,25 @@ describe('gardes de navigation', () => {
     expect(await lancer(connecte)).toBe(true);
   });
 
-  it('moderateur : un citoyen est renvoyé à l’accueil avec un message, sans planter', async () => {
-    const { erreur } = configurer({ username: 'awa', est_moderateur: false });
-    expect(url(await lancer(moderateur))).toBe('/');
+  it('gestionnaire : un citoyen est renvoyé à l’accueil avec un message, sans planter', async () => {
+    const { erreur } = configurer({ username: 'awa', est_gestionnaire: false });
+    expect(url(await lancer(gestionnaire))).toBe('/');
     expect(erreur).toHaveBeenCalledOnce();
   });
 
-  it('moderateur : un modérateur passe', async () => {
-    configurer({ username: 'mamadou', est_moderateur: true });
-    expect(await lancer(moderateur)).toBe(true);
+  it('gestionnaire : l’agent d’un service passe', async () => {
+    configurer({ username: 'mamadou', est_gestionnaire: true });
+    expect(await lancer(gestionnaire)).toBe(true);
   });
 
-  it('administrateur : un modérateur est renvoyé au tableau de bord avec un message', async () => {
-    const { erreur } = configurer({ username: 'mamadou', est_moderateur: true, est_administrateur: false });
+  it('administrateur : un agent est renvoyé au tableau de bord avec un message', async () => {
+    const { erreur } = configurer({ username: 'mamadou', est_gestionnaire: true, est_administrateur: false });
     expect(url(await lancer(administrateur, '/gestion/utilisateurs'))).toBe('/gestion');
     expect(erreur).toHaveBeenCalledOnce();
   });
 
-  it('invite : un modérateur déjà connecté est envoyé vers /gestion', async () => {
-    configurer({ username: 'mamadou', est_moderateur: true });
+  it('invite : un agent déjà connecté est envoyé vers /gestion', async () => {
+    configurer({ username: 'mamadou', est_gestionnaire: true });
     expect(url(await lancer(invite, '/connexion'))).toBe('/gestion');
   });
 });

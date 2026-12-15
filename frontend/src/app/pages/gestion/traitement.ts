@@ -1,7 +1,8 @@
 // ==========================================
 // ACTIONS DE TRAITEMENT D'UN SIGNALEMENT
-// Changer de statut (note obligatoire pour une réouverture), rejeter
-// ou supprimer (motif obligatoire, inscrit au journal de modération).
+// Changer de statut (note obligatoire pour une réouverture ; photo des
+// travaux terminés obligatoire pour « résolu »), rejeter ou supprimer
+// (motif obligatoire, inscrit au journal ; l'auteur est prévenu).
 // Compact : menu déroulant (liste) ; sinon : boutons (fiche).
 // ==========================================
 
@@ -13,6 +14,7 @@ import { firstValueFrom } from 'rxjs';
 import { Api } from '../../core/api';
 import { ActionsPossibles, DetailGestion, ErreurApi, Statut } from '../../core/modeles';
 import { Notifications } from '../../core/notifications';
+import { DepotPhotos } from '../../partage/depot-photos';
 import { Dialogue } from '../../partage/elements';
 import { Icone } from '../../partage/icone';
 
@@ -24,7 +26,7 @@ const ICONES_STATUT: Record<string, string> = {
 
 @Component({
   selector: 'ua-traitement',
-  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, FormsModule, Dialogue, Icone],
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, FormsModule, Dialogue, Icone, DepotPhotos],
   template: `
     @let a = actions();
     @if (compact()) {
@@ -72,16 +74,23 @@ const ICONES_STATUT: Record<string, string> = {
             @switch (d.type) {
               @case ('statut') {
                 Le signalement <strong>« {{ titre() }} »</strong> passera au statut <strong>{{ d.statut.libelle.toLowerCase() }}</strong>.
-                L'étape et votre note seront visibles publiquement dans son suivi.
+                L'étape et votre note seront visibles publiquement dans son suivi ; l'auteur et les habitants qui l'ont confirmé sont prévenus.
               }
               @case ('rejet') {
-                <strong>« {{ titre() }} »</strong> sera marqué comme rejeté et retiré des listes publiques. Le motif est inscrit au journal de modération.
+                <strong>« {{ titre() }} »</strong> sera marqué comme rejeté et retiré des listes publiques. L'auteur est prévenu avec le motif.
               }
               @case ('suppression') {
-                <strong>« {{ titre() }} »</strong> disparaîtra du site. L'action est inscrite au journal de modération avec son motif.
+                <strong>« {{ titre() }} »</strong> disparaîtra du site. L'auteur est prévenu avec le motif, inscrit au journal.
               }
             }
           </p>
+          @if (d.type === 'statut' && d.statut.code === 'resolu') {
+            <div class="champ">
+              <span class="etiquette">Photo des travaux terminés @if (photoRequise()) { * } @else { <span class="facultatif">(facultatif)</span> }</span>
+              <ua-depot-photos [max]="4" [(fichiers)]="photos" />
+              <p class="aide">Elle est publiée à côté de la photo d'origine : les habitants voient le résultat.</p>
+            </div>
+          }
           <div class="champ">
             <label class="etiquette" for="note-{{ id() }}">
               {{ d.type === 'statut' ? 'Note' : 'Motif' }}
@@ -94,7 +103,7 @@ const ICONES_STATUT: Record<string, string> = {
           <div class="actions-dialogue">
             <button type="button" class="btn btn-fantome" (click)="fermer()">Annuler</button>
             <button type="submit" class="btn" [class.btn-danger]="d.type !== 'statut'" [class.btn-encre]="d.type === 'statut'"
-              [disabled]="envoi() || (texteObligatoire() && !texte().trim())">
+              [disabled]="envoi() || (texteObligatoire() && !texte().trim()) || (photoRequise() && !photos().length)">
               @if (envoi()) { <span class="rouage"></span> }
               {{ libelleConfirmation() }}
             </button>
@@ -137,6 +146,13 @@ export class Traitement {
   protected readonly texte = signal('');
   protected readonly envoi = signal(false);
   protected readonly erreur = signal('');
+  protected readonly photos = signal<File[]>([]);
+
+  /** « Résolu » sans photo « après » déjà enregistrée : une photo est exigée. */
+  protected readonly photoRequise = computed(() => {
+    const d = this.demande();
+    return !!d && d.type === 'statut' && d.statut.code === 'resolu' && this.actions().photo_apres_requise;
+  });
 
   protected readonly texteObligatoire = computed(() => {
     const d = this.demande();
@@ -161,9 +177,9 @@ export class Traitement {
     const d = this.demande();
     if (!d) return '';
     if (d.type !== 'statut') return 'Ex. : doublon du signalement N° 42, hors du périmètre de la ville…';
-    if (d.statut.code === 'resolu') return 'Ex. : la canalisation a été réparée par la SEG le 12 mars.';
+    if (d.statut.code === 'resolu') return 'Ex. : conduite réparée et chaussée refaite le 12 mars.';
     if (this.actions().note_obligatoire) return 'Expliquez pourquoi ce signalement est rouvert.';
-    return 'Ex. : transmis au service de voirie de la commune.';
+    return 'Ex. : équipe envoyée sur place, intervention prévue jeudi.';
   });
 
   protected icone(code: string) {
@@ -178,6 +194,7 @@ export class Traitement {
   ouvrir(d: Demande) {
     this.texte.set('');
     this.erreur.set('');
+    this.photos.set([]);
     this.demande.set(d);
   }
 
@@ -188,6 +205,10 @@ export class Traitement {
   protected async confirmer() {
     const d = this.demande();
     if (!d || this.envoi()) return;
+    if (this.photoRequise() && !this.photos().length) {
+      this.erreur.set('Ajoutez une photo des travaux terminés.');
+      return;
+    }
     if (this.texteObligatoire() && !this.texte().trim()) {
       this.erreur.set(d.type === 'statut' ? 'Une note est obligatoire pour rouvrir un signalement.' : 'Indiquez le motif.');
       return;
@@ -196,7 +217,8 @@ export class Traitement {
     this.erreur.set('');
     try {
       if (d.type === 'statut') {
-        const r = await firstValueFrom(this.api.changerStatut(this.id(), d.statut.code, this.texte().trim()));
+        const photos = d.statut.code === 'resolu' ? this.photos() : [];
+        const r = await firstValueFrom(this.api.changerStatut(this.id(), d.statut.code, this.texte().trim(), photos));
         this.notifications.succes(`Statut mis à jour : ${d.statut.libelle.toLowerCase()}.`);
         this.modifie.emit(r);
       } else {

@@ -1,0 +1,246 @@
+// ==========================================
+// TRANSPARENCE : ce que fait chaque service, ce qui se passe dans
+// chaque commune. Chiffres calculés en direct (signalements rejetés exclus).
+// ==========================================
+
+import { DecimalPipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, effect, inject, signal, untracked } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+
+import { Api } from '../../core/api';
+import { Transparence } from '../../core/modeles';
+import { MessageErreur } from '../../partage/elements';
+import { Icone, iconeCategorie } from '../../partage/icone';
+
+type Periode = '30' | '90' | '365' | '';
+
+@Component({
+  selector: 'ua-page-transparence',
+  imports: [RouterLink, DecimalPipe, MessageErreur, Icone],
+  template: `
+    <div class="conteneur page">
+      <header class="tete">
+        <h1>Transparence</h1>
+        <p class="chapo">
+          Ce que fait chaque service de la ville, et ce qui se passe dans chaque commune de Conakry.
+          Les chiffres sont calculés en direct à partir des signalements des habitants.
+        </p>
+        <div class="periodes" role="group" aria-label="Période">
+          @for (p of periodes; track p.code) {
+            <button type="button" class="puce" [attr.aria-pressed]="periode() === p.code" (click)="periode.set(p.code)">{{ p.libelle }}</button>
+          }
+        </div>
+      </header>
+
+      @if (erreur()) {
+        <ua-erreur [message]="erreur()" (reessayer)="charger(periode())" />
+      } @else if (d(); as d) {
+        <section class="global" aria-label="Vue d'ensemble" [attr.aria-busy]="chargement()">
+          <div class="chiffre">
+            <strong class="chiffres">{{ d.global.total | number }}</strong>
+            <span>problèmes signalés</span>
+          </div>
+          <div class="chiffre vert">
+            <strong class="chiffres">{{ d.global.taux_resolution | number: '1.0-1' }} %</strong>
+            <span>résolus ({{ d.global.resolus | number }})</span>
+          </div>
+          <div class="chiffre">
+            <strong class="chiffres">{{ duree(d.global.delai_moyen_jours) }}</strong>
+            <span>délai moyen de résolution</span>
+          </div>
+          <div class="chiffre">
+            <strong class="chiffres">{{ d.global.respect_des_delais === null ? '–' : d.global.respect_des_delais + ' %' }}</strong>
+            <span>résolus dans les délais promis</span>
+          </div>
+          <div class="chiffre rouge">
+            <strong class="chiffres">{{ d.global.en_retard | number }}</strong>
+            <span>en retard aujourd'hui</span>
+          </div>
+        </section>
+
+        <section class="bloc" aria-labelledby="titre-services">
+          <h2 id="titre-services">Par service</h2>
+          <p class="texte-2 intro">Chaque catégorie de problème est traitée par un service, qui s'engage sur un délai pour chaque type de problème.</p>
+          <div class="defilement">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Service</th>
+                  <th scope="col" class="num">Signalés</th>
+                  <th scope="col">Résolus</th>
+                  <th scope="col" class="num">Délai moyen</th>
+                  <th scope="col" class="num">Dans les délais</th>
+                  <th scope="col" class="num">En retard</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (s of d.services; track s.id) {
+                  <tr>
+                    <th scope="row">
+                      <span class="service" [style.--c]="s.couleur">
+                        <span class="pastille"><ua-icone [nom]="iconeCat(s.icone)" [taille]="16" /></span>
+                        <span><strong>{{ s.nom }}</strong>@if (s.service) {<small>{{ s.service }}</small>}</span>
+                      </span>
+                    </th>
+                    <td class="num chiffres" data-libelle="Signalés">{{ s.total }}</td>
+                    <td data-libelle="Résolus">
+                      <span class="taux">
+                        <span class="piste"><span [style.width.%]="s.taux_resolution"></span></span>
+                        <span class="chiffres">{{ s.taux_resolution | number: '1.0-0' }} %</span>
+                      </span>
+                    </td>
+                    <td class="num chiffres" data-libelle="Délai moyen">{{ duree(s.delai_moyen_jours) }}</td>
+                    <td class="num chiffres" data-libelle="Dans les délais">{{ s.respect_des_delais === null ? '–' : s.respect_des_delais + ' %' }}</td>
+                    <td class="num chiffres" data-libelle="En retard" [class.alerte-retard]="s.en_retard > 0">{{ s.en_retard }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="bloc" aria-labelledby="titre-communes">
+          <h2 id="titre-communes">Par commune</h2>
+          <div class="defilement">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Commune</th>
+                  <th scope="col" class="num">Signalés</th>
+                  <th scope="col" class="num">En attente</th>
+                  <th scope="col" class="num">En cours</th>
+                  <th scope="col">Résolus</th>
+                  <th scope="col" class="num">En retard</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (c of d.communes; track c.id) {
+                  <tr>
+                    <th scope="row"><a [routerLink]="['/signalements']" [queryParams]="{ commune: c.id }">{{ c.nom }}</a></th>
+                    <td class="num chiffres" data-libelle="Signalés">{{ c.total }}</td>
+                    <td class="num chiffres" data-libelle="En attente">{{ c.en_attente }}</td>
+                    <td class="num chiffres" data-libelle="En cours">{{ c.en_cours }}</td>
+                    <td data-libelle="Résolus">
+                      <span class="taux">
+                        <span class="piste"><span [style.width.%]="c.taux_resolution"></span></span>
+                        <span class="chiffres">{{ c.taux_resolution | number: '1.0-0' }} %</span>
+                      </span>
+                    </td>
+                    <td class="num chiffres" data-libelle="En retard" [class.alerte-retard]="c.en_retard > 0">{{ c.en_retard }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="methode" aria-labelledby="titre-methode">
+          <h2 id="titre-methode">Comment lire ces chiffres</h2>
+          <ul>
+            <li><strong>Dans les délais</strong> : part des problèmes résolus avant l'échéance fixée à leur réception.</li>
+            <li><strong>En retard</strong> : problèmes encore ouverts dont l'échéance est dépassée.</li>
+            <li>Les signalements rejetés (doublons, hors sujet) ne sont pas comptés. Les sujets sensibles sont comptés, sans jamais être détaillés.</li>
+          </ul>
+        </section>
+      } @else {
+        <div class="squelette" style="height: 120px; border-radius: var(--r-l); margin-bottom: 2rem"></div>
+        <div class="squelette" style="height: 420px; border-radius: var(--r-l)"></div>
+      }
+    </div>
+  `,
+  styles: `
+    .page { padding-block: 2rem 1rem; }
+    .tete { max-width: 760px; margin-bottom: 1.75rem; }
+    .chapo { margin-top: 0.5rem; font-size: var(--t-md); color: var(--texte-2); }
+    .periodes { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 1.1rem; }
+    .global { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-bottom: 2.5rem;
+      border: 1px solid var(--trait); border-radius: var(--r-l); background: var(--surface); overflow: hidden; }
+    .global[aria-busy='true'] { opacity: 0.6; }
+    .chiffre { display: flex; flex-direction: column; gap: 0.2rem; padding: 1.2rem 1.25rem; border-left: 1px solid var(--trait); }
+    .chiffre:first-child { border-left: 0; }
+    .chiffre strong { font-size: var(--t-2xl); font-weight: 800; line-height: 1.1; color: var(--encre); }
+    .chiffre span { color: var(--texte-2); font-size: var(--t-sm); }
+    .chiffre.vert strong { color: var(--mangrove-texte); }
+    .chiffre.rouge strong { color: var(--laterite-texte); }
+    .bloc { margin-bottom: 2.5rem; }
+    .bloc h2 { font-size: var(--t-xl); }
+    .intro { margin-top: 0.3rem; max-width: 65ch; }
+    .defilement { margin-top: 1rem; overflow-x: auto; border: 1px solid var(--trait); border-radius: var(--r-l); background: var(--surface); }
+    table { width: 100%; border-collapse: collapse; font-size: var(--t-sm); }
+    th, td { padding: 0.8rem 1rem; text-align: left; border-top: 1px solid var(--trait); vertical-align: middle; }
+    thead th { border-top: 0; background: var(--surface-2); font-size: var(--t-xs); color: var(--texte-2); white-space: nowrap; }
+    tbody th { font-weight: 600; }
+    tbody th a { color: var(--encre); font-weight: 700; }
+    .num { text-align: right; white-space: nowrap; }
+    .alerte-retard { color: var(--laterite-texte); font-weight: 800; }
+    .service { display: flex; align-items: center; gap: 0.65rem; min-width: 14rem; }
+    .service small { display: block; color: var(--texte-3); font-weight: 500; font-size: var(--t-xs); }
+    .pastille { display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; border-radius: 9px;
+      color: var(--c); background: color-mix(in srgb, var(--c) 14%, white); }
+    .taux { display: flex; align-items: center; gap: 0.6rem; min-width: 10rem; }
+    .taux .piste { flex: 1; height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+    .taux .piste span { display: block; height: 100%; border-radius: 4px; background: var(--mangrove); }
+    .taux .chiffres { width: 2.8rem; text-align: right; font-weight: 700; }
+    .methode { padding: 1.25rem 1.4rem; border-radius: var(--r-l); background: var(--surface-2); max-width: 820px; }
+    .methode h2 { font-size: var(--t-md); }
+    .methode ul { margin: 0.6rem 0 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: 0.35rem; color: var(--texte-2); }
+    @media (max-width: 960px) {
+      .global { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .chiffre { border-left: 0; border-top: 1px solid var(--trait); }
+      .chiffre:nth-child(-n + 2) { border-top: 0; }
+      .chiffre:last-child { grid-column: 1 / -1; }
+    }
+    @media (max-width: 640px) {
+      .defilement { border: 0; background: none; overflow: visible; }
+      table, tbody, tr, th, td { display: block; }
+      thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      tr { margin-bottom: 0.75rem; border: 1px solid var(--trait); border-radius: var(--r-m); background: var(--surface); }
+      tbody th { border-top: 0; }
+      td { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.55rem 1rem; }
+      td::before { content: attr(data-libelle); color: var(--texte-2); font-weight: 600; }
+      .taux { min-width: 0; flex: 1; max-width: 12rem; }
+    }
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class PageTransparence {
+  private readonly api = inject(Api);
+  protected readonly iconeCat = iconeCategorie;
+  protected readonly d = signal<Transparence | null>(null);
+
+  /** « 2,5 j », « moins d'1 j » (réglé le jour même), « – » sans résolution */
+  protected duree(jours: number | null): string {
+    if (jours === null) return '–';
+    if (jours < 1) return 'moins d’1 j';
+    return `${jours.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} j`;
+  }
+  protected readonly erreur = signal('');
+  protected readonly chargement = signal(false);
+  protected readonly periode = signal<Periode>('');
+  protected readonly periodes: { code: Periode; libelle: string }[] = [
+    { code: '30', libelle: '30 derniers jours' },
+    { code: '90', libelle: '3 derniers mois' },
+    { code: '365', libelle: '12 derniers mois' },
+    { code: '', libelle: 'Depuis le début' },
+  ];
+
+  constructor() {
+    effect(() => {
+      const periode = this.periode();
+      untracked(() => this.charger(periode));
+    });
+  }
+
+  protected async charger(periode: Periode) {
+    this.erreur.set('');
+    this.chargement.set(true);
+    try {
+      this.d.set(await firstValueFrom(this.api.transparence(periode)));
+    } catch (e) {
+      this.erreur.set((e as { erreur: string }).erreur);
+    } finally {
+      this.chargement.set(false);
+    }
+  }
+}

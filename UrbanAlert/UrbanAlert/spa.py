@@ -1,6 +1,6 @@
 # ==========================================
 # APPLICATION ANGULAR
-# Toute adresse qui n'est ni /api/, ni /admin/, ni /media/ renvoie la
+# Toute adresse qui n'est ni /api/, ni l'administration, ni /media/ renvoie la
 # page de l'application Angular : c'est elle qui affiche la bonne page
 # (/signalements/12, /gestion, ...). Ses fichiers JS/CSS sont servis
 # par WhiteNoise depuis SPA_ROOT (réglage WHITENOISE_ROOT).

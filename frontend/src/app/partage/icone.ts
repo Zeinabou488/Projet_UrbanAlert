@@ -6,7 +6,8 @@
 
 import { ChangeDetectionStrategy, Component, ElementRef, Renderer2, effect, inject, input } from '@angular/core';
 import {
-  Activity, ArrowLeft, ArrowRight, Ban, Building2, Calendar, Camera, ChartColumn, Check, ChevronDown,
+  Activity, ArrowLeft, ArrowLeftRight, ArrowRight, Ban, Bell, Building2, Calendar, CalendarClock, Camera,
+  ChartColumn, Check, CheckCheck, ChevronDown, Copy, Scale, Waves,
   ChevronLeft, ChevronRight, CircleCheck, CircleHelp, CircleX, Clock, Construction, Download, Droplets,
   Eye, EyeOff, FileText, Funnel, Hand, HeartPulse, Hourglass, House, Image, Inbox, Info, KeyRound,
   Landmark, Layers, LayoutDashboard, Leaf, List, LocateFixed, Lock, LogIn, LogOut, Mail, Map, MapPin,
@@ -19,6 +20,8 @@ type NoeudIcone = [string, Record<string, string | number | undefined>][];
 
 const ICONES: Record<string, NoeudIcone> = {
   activite: Activity, 'fleche-gauche': ArrowLeft, 'fleche-droite': ArrowRight, interdit: Ban,
+  cloche: Bell, transfert: ArrowLeftRight, echeance: CalendarClock, 'double-coche': CheckCheck,
+  doublon: Copy, balance: Scale, vagues: Waves,
   batiment: Building2, calendrier: Calendar, photo: Camera, graphique: ChartColumn, coche: Check,
   'chevron-bas': ChevronDown, 'chevron-gauche': ChevronLeft, 'chevron-droite': ChevronRight,
   'cercle-coche': CircleCheck, aide: CircleHelp, 'cercle-croix': CircleX, horloge: Clock,
@@ -47,7 +50,9 @@ const ICONES_CATEGORIES: Record<string, string> = {
   'fa-landmark': 'institution',
 };
 
+/** Icône d'une catégorie : nom Lucide (« route ») ou ancien nom Font Awesome. */
 export function iconeCategorie(icone: string | undefined): string {
+  if (icone && icone in ICONES) return icone;
   return ICONES_CATEGORIES[icone ?? ''] ?? 'alerte';
 }
 

@@ -11,7 +11,9 @@ import { Filtres } from '../core/modeles';
 import { ReferentielStore } from '../core/referentiel';
 import { Icone } from './icone';
 
-const CLES = ['commune', 'categorie', 'statut', 'priorite', 'urgence', 'date_debut', 'date_fin', 'recherche', 'tri', 'page'] as const;
+const CLES = [
+  'commune', 'categorie', 'statut', 'priorite', 'urgence', 'retard', 'perimetre', 'date_debut', 'date_fin', 'recherche', 'tri', 'page',
+] as const;
 
 /** Lit les filtres depuis les paramètres de l'adresse. */
 export function lireFiltres(p: ParamMap): Filtres {
@@ -19,7 +21,8 @@ export function lireFiltres(p: ParamMap): Filtres {
   for (const cle of CLES) {
     const v = p.get(cle);
     if (v === null || v === '') continue;
-    if (cle === 'urgence') f.urgence = v === '1' || v === 'true';
+    if (cle === 'urgence' || cle === 'retard') f[cle] = v === '1' || v === 'true';
+    else if (cle === 'perimetre') f.perimetre = v === 'tous' ? 'tous' : null;
     else if (cle === 'page') f.page = Math.max(1, Number(v) || 1);
     else (f as Record<string, unknown>)[cle] = v;
   }
@@ -100,6 +103,11 @@ export function versParametres(f: Partial<Filtres>): Record<string, string | nul
         <button type="button" class="puce urgence" [attr.aria-pressed]="!!f.urgence" (click)="changer.emit({ urgence: !f.urgence, page: 1 })">
           <ua-icone nom="sirene" [taille]="16" />Urgences
         </button>
+        @if (gestion()) {
+          <button type="button" class="puce urgence" [attr.aria-pressed]="!!f.retard" (click)="changer.emit({ retard: !f.retard, page: 1 })">
+            <ua-icone nom="echeance" [taille]="16" />En retard
+          </button>
+        }
         <label class="champ-filtre tri">
           <span class="mini">Trier</span>
           <select class="controle controle-sm" (change)="changer.emit({ tri: valeur($event), page: 1 })">
@@ -107,6 +115,7 @@ export function versParametres(f: Partial<Filtres>): Record<string, string | nul
             <option value="recents" [selected]="f.tri === 'recents'">Plus récents</option>
             <option value="anciens" [selected]="f.tri === 'anciens'">Plus anciens</option>
             <option value="votes" [selected]="f.tri === 'votes'">Plus confirmés</option>
+            @if (gestion()) { <option value="echeance" [selected]="f.tri === 'echeance'">Échéance la plus proche</option> }
           </select>
         </label>
         @if (nbActifs()) {
@@ -133,7 +142,7 @@ export class BarreFiltres {
 
   protected readonly nbActifs = computed(() => {
     const f = this.filtres();
-    return [f.categorie, f.commune, f.statut, f.priorite, f.urgence, f.date_debut, f.date_fin, f.recherche].filter(Boolean).length;
+    return [f.categorie, f.commune, f.statut, f.priorite, f.urgence, f.retard, f.date_debut, f.date_fin, f.recherche].filter(Boolean).length;
   });
 
   constructor() {
@@ -162,7 +171,7 @@ export class BarreFiltres {
   protected effacer(champ: HTMLInputElement) {
     champ.value = '';
     this.changer.emit({
-      categorie: null, commune: null, statut: null, priorite: null, urgence: null,
+      categorie: null, commune: null, statut: null, priorite: null, urgence: null, retard: null,
       date_debut: null, date_fin: null, recherche: null, page: 1,
     });
   }

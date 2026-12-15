@@ -12,8 +12,10 @@ from UrbanAlert.images import valider_et_optimiser_image
 from .models import (
     CategorieProbleme,
     Signalement,
+    SousCategorie,
     StatutSignalement,
     STATUT_REJETE,
+    DESCRIPTION_LONGUEUR_MAX,
     dans_conakry,
 )
 
@@ -60,8 +62,6 @@ class SignalementForm(forms.ModelForm):
         fields = [
             'titre',
             'description',
-            'priorite',
-            'est_urgence',
             'est_anonyme',
             'sous_categorie',
             'quartier',
@@ -81,6 +81,11 @@ class SignalementForm(forms.ModelForm):
         if len(description) < 15:
             raise forms.ValidationError(
                 "Décrivez le problème en quelques mots de plus (15 caractères minimum)."
+            )
+        if len(description) > DESCRIPTION_LONGUEUR_MAX:
+            raise forms.ValidationError(
+                f"Description trop longue : {DESCRIPTION_LONGUEUR_MAX} caractères au maximum "
+                f"(actuellement {len(description)})."
             )
         return description
 
@@ -136,6 +141,7 @@ class FiltreSignalementForm(forms.Form):
         ('recents', 'Plus récents'),
         ('anciens', 'Plus anciens'),
         ('votes', 'Plus confirmés'),
+        ('echeance', 'Échéance la plus proche'),
     ]
 
     commune = forms.ModelChoiceField(queryset=Commune.objects.all(), required=False)
@@ -147,6 +153,9 @@ class FiltreSignalementForm(forms.Form):
         choices=[('', 'Toutes')] + Signalement.PRIORITE_CHOICES, required=False
     )
     urgence = forms.BooleanField(required=False)
+    # Délai cible dépassé (espace de gestion)
+    retard = forms.BooleanField(required=False)
+    sous_categorie = forms.ModelChoiceField(queryset=SousCategorie.objects.all(), required=False)
     date_debut = forms.DateField(required=False)
     date_fin = forms.DateField(required=False)
     recherche = forms.CharField(required=False, max_length=100)
@@ -180,6 +189,10 @@ class FiltreSignalementForm(forms.Form):
             signalements = signalements.filter(priorite=donnees['priorite'])
         if donnees.get('urgence'):
             signalements = signalements.urgences_ouvertes()
+        if donnees.get('retard'):
+            signalements = signalements.en_retard()
+        if donnees.get('sous_categorie'):
+            signalements = signalements.filter(sous_categorie=donnees['sous_categorie'])
         if donnees.get('date_debut'):
             signalements = signalements.filter(date_creation__date__gte=donnees['date_debut'])
         if donnees.get('date_fin'):
@@ -200,5 +213,6 @@ class FiltreSignalementForm(forms.Form):
             'recents': ('-date_creation',),
             'anciens': ('date_creation',),
             'votes': ('-nb_votes', '-date_creation'),
+            'echeance': ('date_echeance', '-date_creation'),
         }
         return signalements.order_by(*ordres.get(self.cleaned_data.get('tri'), par_defaut))

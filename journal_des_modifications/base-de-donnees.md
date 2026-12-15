@@ -16,8 +16,9 @@ python manage.py nettoyer_donnees        # simulation : affiche ce qui serait co
 - La migration `signalements/0005` **efface les coordonnées GPS situées hors
   de Conakry** (elle affiche chaque position effacée) et renomme la priorité
   « Urgent » en « Élevée ».
-- La refonte Angular n'ajoute **aucune migration** : le schéma de la base
-  est inchangé.
+- La refonte des services ajoute **8 migrations** (détail au § 9). Faire une
+  sauvegarde avant `migrate` : voir [installation.md](installation.md) § 2.
+  La base `alert` du poste d'Ibrahima a été migrée le 15 décembre 2026.
 
 ---
 
@@ -64,6 +65,10 @@ peut pas voter pour un signalement rejeté.
   (code `eleve` ; l'ancien `urgent` est converti par la migration).
 - **Urgence** = danger immédiat pour les personnes (`est_urgence`).
 - Le badge « Urgence » n'est affiché que si le signalement est encore ouvert.
+- **Ni l'une ni l'autre n'est choisie par le citoyen** : la priorité de
+  départ vient de la sous-catégorie (`priorite_defaut`), puis le service les
+  ajuste. La migration `0008` a remis à « non urgent » les 7 signalements
+  dont l'auteur avait coché l'urgence.
 
 ## 5. Suivi et corbeille
 
@@ -125,6 +130,34 @@ Chaque membre du binôme doit la lancer sur **sa** base (les données ne sont
 pas dans Git). Ce qui a été fait sur le poste d'Ibrahima est dans
 [donnees-locales.md](donnees-locales.md).
 
+## 9. Services, délais, doublons, notifications (refonte des services)
+
+| Migration | Ce qu'elle fait |
+|---|---|
+| `signalements.0007_services_delais_doublons` | Catégorie : `service`, `ordre`. Sous-catégorie : `delai_jours`, `priorite_defaut`, `sensible`, `ordre`. Signalement : `date_echeance` (indexée), `doublon_de`, `retard_signale`, index sur la position (carte par zone). Photo : `moment` (`avant` / `apres`) et `ajoutee_par` |
+| `signalements.0008_nomenclature_services` | Les 9 catégories et 102 sous-catégories (voir [categories-et-services.md](categories-et-services.md)), reprise des anciens signalements, calcul des échéances, urgences remises à zéro |
+| `localisation.0002_quartiers_conakry` | Les 112 quartiers des 5 communes de Conakry (remplace le fichier `fixtures` supprimé) |
+| `utilisateurs.0003_agents_de_service` | Compte : `service` (catégorie de l'agent), `nouvel_email` (en attente de confirmation), `recevoir_emails` |
+| `utilisateurs.0004_role_agent_de_service` | Le rôle « Modérateur » devient « Agent de service » |
+| `notifications.0001_initial` | Nouvelle table des notifications du site (destinataire, type, signalement, lue ou non) |
+| `rapports.0004_rapportpdf_categorie` | Un rapport PDF peut être limité à un service |
+| `moderation.0004` | Nouveaux types d'action au journal : priorité, transfert, doublon, masquage, affichage |
+
+Règles associées :
+
+- **Échéance** = date de création + `delai_jours` de la sous-catégorie, fixée
+  à la création. Changer un délai ne touche pas les échéances existantes ;
+  un transfert en recalcule une nouvelle.
+- **« En retard »** = ouvert (en attente ou en cours) et échéance dépassée.
+  `retard_signale` évite de prévenir deux fois le service.
+- **Résolu** exige au moins une photo `apres`.
+- **Doublon** : rejeté, relié à l'original par `doublon_de` ; ses soutiens
+  et son auteur sont reportés sur l'original (sans voter pour son propre
+  signalement).
+- Les fichiers `fixtures` (`categories_statuts.json`,
+  `communes_quartiers.json`) sont supprimés : tout est créé par les
+  migrations, y compris dans la base de test.
+
 ## Limites connues
 
 - Une contrainte « date de résolution ⇔ statut résolu » n'est pas possible en
@@ -132,3 +165,7 @@ pas dans Git). Ce qui a été fait sur le poste d'Ibrahima est dans
   code de changement de statut.
 - Une contrainte d'unicité de l'email en base pourra être ajoutée une fois
   qu'aucun email n'est partagé par deux comptes.
+- Le quartier choisi n'est pas comparé à la position GPS, et la zone acceptée
+  reste un rectangle autour de Conakry.
+- Le redécoupage de Conakry annoncé en 2024 n'est pas appliqué : il n'est
+  connu que par la presse, pas par un texte officiel publié.

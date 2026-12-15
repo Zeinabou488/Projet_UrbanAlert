@@ -304,53 +304,6 @@ legend { margin-bottom: 0.4rem; padding: 0; }
   font-weight: 600;
 }
 
-// --- Gravité ---
-
-.priorites {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.6rem;
-}
-
-.priorite {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  padding: 0.85rem 0.95rem;
-  border: 1.5px solid var(--trait);
-  border-radius: var(--r-m);
-  cursor: pointer;
-  transition: border-color var(--d-court) var(--ease), background-color var(--d-court) var(--ease);
-
-  input {
-    position: absolute;
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  &:hover { border-color: var(--trait-fort); }
-
-  &:has(input:checked) {
-    border-color: var(--encre);
-    border-width: 2px;
-    background: var(--signal-pale);
-  }
-
-  &:has(input:focus-visible) {
-    outline: 3px solid var(--lagune);
-    outline-offset: 2px;
-  }
-}
-
-.priorite-nom { font-weight: 800; }
-
-.priorite-texte {
-  font-size: var(--t-sm);
-  color: var(--texte-2);
-  line-height: 1.35;
-}
-
 // --- Options ---
 
 .options {
@@ -373,11 +326,6 @@ legend { margin-bottom: 0.4rem; padding: 0; }
   }
 
   input { margin-top: 2px; }
-
-  &.urgence-active {
-    border-color: var(--laterite);
-    background: var(--laterite-pale);
-  }
 }
 
 .anonyme input:checked { background: var(--encre); }
@@ -451,7 +399,6 @@ legend { margin-bottom: 0.4rem; padding: 0; }
   white-space: pre-line;
 }
 
-.rouge { color: var(--laterite-texte); }
 
 // --- Pied du formulaire ---
 
@@ -583,7 +530,6 @@ legend { margin-bottom: 0.4rem; padding: 0; }
   .progression { grid-template-columns: repeat(4, auto); }
 
   .deux,
-  .priorites { grid-template-columns: minmax(0, 1fr); }
 
   .tuiles { grid-template-columns: 1fr 1fr; }
 
@@ -592,4 +538,99 @@ legend { margin-bottom: 0.4rem; padding: 0; }
   .navigation-etapes .btn { flex: 1; }
 
   .envoyer { min-width: 0; }
+}
+
+// --- Service destinataire, sujet sensible ---
+
+.destinataire {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  margin-top: 0.9rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--r-m);
+  background: var(--lagune-pale);
+  color: var(--lagune-texte);
+
+  p { margin-top: 0.15rem; color: var(--texte-2); font-size: var(--t-sm); }
+
+  ua-icone { margin-top: 0.1rem; flex-shrink: 0; }
+
+  &.sensible {
+    background: var(--signal-pale);
+    color: var(--ambre-texte);
+    border: 1.5px solid var(--signal-fonce);
+  }
+}
+
+// --- Doublons possibles ---
+
+.proches {
+  margin-top: 1.25rem;
+  padding: 1rem 1.1rem;
+  border: 1.5px solid var(--signal-fonce);
+  border-radius: var(--r-m);
+  background: var(--signal-pale);
+
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: var(--t-md);
+  }
+
+  > p { margin-top: 0.3rem; }
+
+  ul {
+    list-style: none;
+    margin: 0.85rem 0 0.6rem;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding: 0.65rem 0.75rem;
+    border-radius: var(--r-s);
+    background: var(--surface);
+  }
+}
+
+.proche-texte {
+  flex: 1;
+  min-width: 12rem;
+  display: flex;
+  flex-direction: column;
+
+  a { font-weight: 700; color: var(--encre); }
+}
+
+.etat-soutien {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: var(--t-sm);
+  font-weight: 700;
+  color: var(--texte-2);
+
+  &.ok { color: var(--mangrove-texte); }
+}
+
+.note-gravite {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  margin: 1.25rem 0 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--r-m);
+  background: var(--surface-2);
+  color: var(--texte-2);
+  font-size: var(--t-sm);
+
+  ua-icone { margin-top: 0.1rem; flex-shrink: 0; color: var(--encre); }
 }
