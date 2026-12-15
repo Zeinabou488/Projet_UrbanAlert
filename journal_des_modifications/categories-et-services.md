@@ -1,8 +1,8 @@
 # Catégories, services et droits
 
-> **Statut : validé et appliqué** (branche `refonte-angular`, à fusionner
-> dans `main`). Cette fiche est la référence des catégories, des services et des
-> droits. Le tri est appliqué par la migration `signalements.0008_nomenclature_services` ;
+> **Statut : validé et appliqué** (dans `main` depuis la pull request #3).
+> Cette fiche est la référence des catégories, des services et des droits.
+> Le tri est appliqué par la migration `signalements.0008_nomenclature_services` ;
 > la base `alert` a été migrée le 15 décembre 2026 après une sauvegarde
 > (`sauvegardes/`, ignoré par git).
 

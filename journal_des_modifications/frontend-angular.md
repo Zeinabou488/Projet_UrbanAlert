@@ -5,7 +5,7 @@ pages HTML de Django (Bootstrap) ont été supprimées. Django ne sert plus que
 l'API JSON, l'administration technique (`/console-django/`) et l'interface
 construite.
 
-- **Branche :** `refonte-angular`
+- **Branche :** `refonte-angular`, fusionnée dans `main` (pull request #3)
 - **Lancer, construire, tester :** voir [installation.md](installation.md)
 - **API utilisée :** voir [api.md](api.md)
 

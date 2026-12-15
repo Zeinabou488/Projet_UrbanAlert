@@ -5,7 +5,7 @@ Cette fiche est réécrite à chaque nouveau bilan.
 
 - **Pen test :** 14 décembre 2026, branche `refonte-angular`
 - **Corrections et nouvelles fonctionnalités :** 15 décembre 2026, même
-  branche, poussée sur GitHub (à fusionner dans `main`)
+  branche, fusionnée dans `main` (pull request #3)
 - **Méthode :** relecture de tout le backend ; attaques réelles sur un
   serveur de test jetable (port 8002, copie temporaire de la base, supprimée
   ensuite, avec des comptes d'essai créés pour l'occasion) ; revue de
@@ -24,8 +24,9 @@ Cette fiche est réécrite à chaque nouveau bilan.
 | **Catégories et services** | 9 catégories, 102 sous-catégories avec délais, un service par catégorie : voir [categories-et-services.md](categories-et-services.md) | Inclus ci-dessus |
 | **Données** | Nettoyage, commande `nettoyer_donnees` ; base `alert` migrée le 15 décembre après sauvegarde | — |
 
-La refonte est poussée sur la branche `refonte-angular`. Prochaine étape :
-la relire à deux et la fusionner dans `main` (pull request).
+La refonte est dans `main` depuis la pull request #3, fusionnée le
+15 décembre 2026. Elle a été fusionnée avant la relecture du binôme : une
+relecture à deux reste à faire.
 
 ## 2. Pen test : ce qui a résisté
 
@@ -112,7 +113,7 @@ Reste à faire :
 
 ## 6. Technique et mise en production
 
-- **Fusionner `refonte-angular` dans `main`** après relecture à deux (voir § 1).
+- **Relire à deux** la refonte fusionnée dans `main` (voir § 1).
 - Aucune configuration de déploiement : serveur WSGI (gunicorn), nginx
   pour les photos et HTTPS, taille maximale des envois, sauvegardes
   automatiques de la base, tâche planifiée pour `alerter_retards`.

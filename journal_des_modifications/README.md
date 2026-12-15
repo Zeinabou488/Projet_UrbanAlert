@@ -32,8 +32,8 @@ doit faire après un `git pull`.
 | Audit : sécurité, bugs, design | `correctifs-critiques` | Fusionné dans `main` (pull request #2) |
 | Règles de la base de données | `correctifs-critiques` | Fusionné dans `main` (pull request #2) |
 | Nettoyage des données et du code | `main` | Fait (commit `fd48c9e`) |
-| Interface refaite en Angular | `refonte-angular` | Poussée sur GitHub, **à fusionner dans `main`** |
-| **Services, délais, notifications, doublons, transparence, failles du pen test** | `refonte-angular` | Faits, testés, vérifiés dans le navigateur, poussés sur GitHub ; base `alert` d'Ibrahima migrée. **À fusionner dans `main`** |
+| Interface refaite en Angular | `refonte-angular` | Fusionné dans `main` (pull request #3) |
+| **Services, délais, notifications, doublons, transparence, failles du pen test** | `refonte-angular` | Fusionné dans `main` (pull request #3) ; base `alert` d'Ibrahima migrée. **Après le `git pull` : sauvegarde puis `migrate`** (voir plus bas) |
 | Proposition « plateforme nationale » | `maquettes/` (hors git) | En attente de décision |
 
 ## Tests automatiques
