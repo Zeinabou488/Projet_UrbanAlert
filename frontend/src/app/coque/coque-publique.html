@@ -6,7 +6,7 @@
       <a routerLink="/signalements" routerLinkActive="actif">Signalements</a>
       <a routerLink="/carte" routerLinkActive="actif">Carte</a>
       <a routerLink="/transparence" routerLinkActive="actif">Transparence</a>
-      @if (session.connecte()) {
+      @if (session.connecte() && session.peutSignaler()) {
         <a routerLink="/mes-signalements" routerLinkActive="actif">Mes signalements</a>
       }
       @if (session.gestionnaire()) {
@@ -15,7 +15,9 @@
     </nav>
 
     <div class="actions">
-      <a routerLink="/signaler" class="btn btn-signal cta" aria-label="Signaler un problème"><ua-icone nom="plus" [taille]="19" [epaisseur]="2.6" /><span>Signaler</span></a>
+      @if (session.peutSignaler()) {
+        <a routerLink="/signaler" class="btn btn-signal cta" aria-label="Signaler un problème"><ua-icone nom="plus" [taille]="19" [epaisseur]="2.6" /><span>Signaler</span></a>
+      }
 
       @if (session.utilisateur(); as u) {
         <ua-cloche />
@@ -29,7 +31,9 @@
               <strong>{{ u.username }}</strong>
               <span>{{ u.service ? u.service.service || u.service.nom : u.role }}</span>
             </div>
-            <a cdkMenuItem routerLink="/mes-signalements"><ua-icone nom="liste" [taille]="18" />Mes signalements</a>
+            @if (!u.est_agent) {
+              <a cdkMenuItem routerLink="/mes-signalements"><ua-icone nom="liste" [taille]="18" />Mes signalements</a>
+            }
             <a cdkMenuItem routerLink="/profil"><ua-icone nom="utilisateur" [taille]="18" />Mon profil</a>
             <a cdkMenuItem routerLink="/notifications"><ua-icone nom="cloche" [taille]="18" />Notifications</a>
             @if (u.est_gestionnaire) {
@@ -59,7 +63,9 @@
       <a routerLink="/carte" routerLinkActive="actif"><ua-icone nom="carte" />Carte</a>
       <a routerLink="/transparence" routerLinkActive="actif"><ua-icone nom="balance" />Transparence</a>
       @if (session.utilisateur(); as u) {
-        <a routerLink="/mes-signalements" routerLinkActive="actif"><ua-icone nom="boite" />Mes signalements</a>
+        @if (!u.est_agent) {
+          <a routerLink="/mes-signalements" routerLinkActive="actif"><ua-icone nom="boite" />Mes signalements</a>
+        }
         <a routerLink="/notifications" routerLinkActive="actif"><ua-icone nom="cloche" />Notifications
           @if (u.notifications_non_lues) { <span class="nb-mobile">{{ u.notifications_non_lues }}</span> }</a>
         <a routerLink="/profil" routerLinkActive="actif"><ua-icone nom="utilisateur" />Mon profil</a>
@@ -87,7 +93,9 @@
     </div>
     <nav aria-label="Liens du site">
       <h2>Participer</h2>
-      <a routerLink="/signaler">Signaler un problème</a>
+      @if (session.peutSignaler()) {
+        <a routerLink="/signaler">Signaler un problème</a>
+      }
       <a routerLink="/signalements">Parcourir les signalements</a>
       <a routerLink="/carte">Voir la carte</a>
       <a routerLink="/transparence">Résultats des services</a>
@@ -95,7 +103,9 @@
     <nav aria-label="Compte">
       <h2>Mon compte</h2>
       @if (session.connecte()) {
-        <a routerLink="/mes-signalements">Mes signalements</a>
+        @if (session.peutSignaler()) {
+          <a routerLink="/mes-signalements">Mes signalements</a>
+        }
         <a routerLink="/profil">Mon profil</a>
       } @else {
         <a routerLink="/inscription">Créer un compte</a>

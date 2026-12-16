@@ -378,12 +378,27 @@ class PublicTests(ApiTestCase):
         vide = self.client.get('/api/signalements/carte/?sud=9.70&nord=9.75&ouest=-13.60&est=-13.55').json()
         self.assertEqual(vide['total'], 0)
 
-    def test_notifications_lues(self):
+    def test_notification_lue_seulement_a_l_ouverture(self):
         citoyen = self.citoyen()
-        Notification.objects.create(destinataire=citoyen, type='statut', titre='Test')
+        premiere = Notification.objects.create(destinataire=citoyen, type='statut', titre='Test')
+        Notification.objects.create(destinataire=citoyen, type='statut', titre='Autre')
+        autrui = Notification.objects.create(destinataire=self.citoyen('autre'), type='statut', titre='Pas à lui')
         self.client.force_login(citoyen)
-        self.assertEqual(self.client.get('/api/session/').json()['utilisateur']['notifications_non_lues'], 1)
-        self.assertEqual(self.post_json('/api/notifications/lues/', {}).json()['non_lues'], 0)
+        self.assertEqual(self.client.get('/api/session/').json()['utilisateur']['notifications_non_lues'], 2)
+        # Ouvrir une notification ne marque qu'elle
+        self.assertEqual(self.post_json(f'/api/notifications/{premiere.pk}/ouverte/', {}).json()['non_lues'], 1)
+        # Plus de « tout marquer comme lu »
+        self.assertEqual(self.post_json('/api/notifications/lues/', {}).status_code, 404)
+        # Ouvrir la notification d'un autre compte ne change rien
+        self.post_json(f'/api/notifications/{autrui.pk}/ouverte/', {})
+        autrui.refresh_from_db()
+        self.assertFalse(autrui.lue)
+
+    def test_un_agent_ne_peut_pas_signaler(self):
+        self.client.force_login(self.agent())
+        reponse = self.client.post('/api/signalements/', {'titre': 'Essai'})
+        self.assertEqual(reponse.status_code, 403)
+        self.assertEqual(Signalement.objects.count(), 0)
 
     def test_mes_signalements_montre_les_retires_avec_le_motif(self):
         auteur = self.citoyen('auteur')
@@ -394,4 +409,6 @@ class PublicTests(ApiTestCase):
         mes = self.client.get('/api/mes-signalements/').json()
         self.assertTrue(mes['resultats'][0]['supprime'])
         self.assertEqual(mes['resultats'][0]['motif_suppression'], 'Photo sans rapport')
-        self.assertTrue(Notification.objects.filter(destinataire=auteur, type='suppression').exists())
+        retrait = Notification.objects.get(destinataire=auteur, type='suppression')
+        # Le lien mène à une vraie page de l'application
+        self.assertEqual(retrait.lien, '/mes-signalements')

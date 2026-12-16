@@ -112,16 +112,16 @@ enlevé de l'en-tête et de la barre de gestion).
 | Adresse | Page |
 |---|---|
 | `/` | Accueil : carte de Conakry en fond, panneau jaune « Signalez ce qui ne va pas dans votre quartier », chiffres clés, problèmes les plus confirmés, répartition par catégorie, les 4 étapes du traitement, derniers problèmes résolus |
-| `/signalements` | Liste + carte côte à côte (une seule à la fois sur téléphone, bouton Liste / Carte), filtres, survol synchronisé liste ↔ carte, pagination |
-| `/signalements/:id` | Détail : photos avec agrandissement, **avant / après** une fois résolu, service chargé et échéance (badge « En retard »), bandeau « doublon de… », « Moi aussi, je l'ai vu » (pas pour l'auteur), partage, suivi des étapes, mini-carte, discussion |
-| `/signaler` | Formulaire en 4 étapes (le problème, le lieu, les détails, vérification) : 9 catégories puis le type précis, **service destinataire et délai affichés**, **signalements semblables à moins de 100 m proposés** (bouton « Moi aussi »), avertissement pour les sujets sensibles non publiés ; plus de choix de priorité ni d'urgence ; description de 15 à 3 000 caractères ; brouillon conservé si on recharge la page, géolocalisation, jusqu'à 4 photos, barre de progression |
+| `/signalements` | Liste + carte côte à côte (une seule à la fois sur téléphone, bouton Liste / Carte), filtres, survol synchronisé liste ↔ carte, pagination ; **le tri (« Trier : Pertinence ») est sur la ligne du nombre de résultats**, aligné à droite |
+| `/signalements/:id` | Détail : photos avec agrandissement, **avant / après** une fois résolu, service chargé et échéance (badge « En retard »), bandeau « doublon de… », « Moi aussi, je l'ai vu » (pas pour l'auteur), partage, suivi des étapes, mini-carte (le lien « Ouvrir dans OpenStreetMap » a été retiré), discussion |
+| `/signaler` | **Visiteurs et citoyens seulement** (un agent de service est renvoyé vers la gestion). Formulaire en 4 étapes (le problème, le lieu, les détails, vérification) : 9 catégories puis le type précis, **service destinataire et délai affichés**, **signalements semblables à moins de 100 m proposés** (bouton « Moi aussi »), avertissement pour les sujets sensibles non publiés ; plus de choix de priorité ni d'urgence ; description de 15 à 3 000 caractères ; brouillon conservé si on recharge la page, géolocalisation, jusqu'à 4 photos, barre de progression |
 | `/carte` | Carte plein écran avec filtres (statuts, urgences, catégories avec leur nombre) ; ne charge que la zone affichée et **regroupe les points** quand ils sont nombreux (pastille chiffrée, un clic zoome dessus) |
 | `/transparence` | Chiffres publics par service et par commune (30 jours, 3 mois, 12 mois, depuis le début), en cartes sur téléphone |
-| `/notifications` | Notifications du compte (aussi par la cloche de l'en-tête, rafraîchie chaque minute) |
+| `/notifications` | Notifications du compte (aussi par la cloche de l'en-tête, rafraîchie chaque minute). **Une notification devient lue quand on l'ouvre**, et seulement ainsi : plus de « Tout marquer comme lu » ni de bouton « Marquer comme lue » ; un badge « N à lire » les compte |
 | `/compte/email/:jeton` | Confirmation d'une nouvelle adresse email |
 | `/connexion`, `/inscription` | Comptes ; lien pour renvoyer l'email d'activation si besoin |
 | `/compte/activation/...`, `/mot-de-passe-oublie`, `/compte/mot-de-passe/nouveau/...` | Liens reçus par email |
-| `/mes-signalements`, `/profil` | Suivi de ses signalements (onglet « Retirés » avec le motif) ; profil, mot de passe, nouvelle adresse « en attente de confirmation », interrupteur des emails de notification |
+| `/mes-signalements`, `/profil` | Suivi de ses signalements (pas pour un agent de service) (onglet « Retirés » avec le motif) ; profil, mot de passe, nouvelle adresse « en attente de confirmation », interrupteur des emails de notification |
 
 Les anciennes adresses `/dashboard-admin` redirigent vers `/gestion`.
 
@@ -137,7 +137,7 @@ sa catégorie. L'administrateur général voit les 9 services.
 | `/gestion/signalements/:id` | Fiche : traitement (photo « après » exigée pour « résolu »), **priorité et urgence**, **transférer à un autre service**, **marquer comme doublon** (signalements proches proposés), contact de l'auteur, historique, journal, masquage des commentaires avec motif ; bandeau « lecture seule » pour un autre service |
 | `/gestion/delais` | **Délai cible et priorité de départ** de chaque type de problème ; case « sensible » pour l'administrateur |
 | `/gestion/notifications` | Nouveaux signalements, retards, transferts du service |
-| `/gestion/statistiques` | Évolution mensuelle, catégories (types de problème pour un agent), priorités, communes avec retards, **part résolue dans les délais** |
+| `/gestion/statistiques` | Évolution mensuelle, catégories (types de problème pour un agent : **les 7 plus fréquents en 7 couleurs distinctes**, vérifiées pour les daltoniens, le reste regroupé en gris « N autres types », détaillé au survol ; chaque libellé porte son nombre), priorités, communes avec retards, **part résolue dans les délais** |
 | `/gestion/rapports` | Rapports PDF (limités au service pour un agent) |
 | `/gestion/utilisateurs` | Comptes **(administrateur général)** : **créer un compte** (rôle, service, mot de passe initial généré), modifier rôle et service, filtres par rôle et service |
 
@@ -181,7 +181,7 @@ des travaux pour « résolu ».
 
 ## 8. Tests
 
-- `frontend/src/app/core/gardes.spec.ts` : 6 tests des gardes de navigation
+- `frontend/src/app/core/gardes.spec.ts` : 8 tests des gardes de navigation
   (Vitest). Ils échouent si le bug de la page blanche (ci-dessous) revient.
 - Animations vérifiées dans le navigateur, sur ordinateur et téléphone, en
   visiteur, citoyen (vote, envoi d'un signalement) et administrateur, sur une
@@ -227,6 +227,11 @@ des travaux pour « résolu ».
 | « Urgencedanger pour les personnes » | Angular supprime l'espace entre deux balises | Aide sur sa propre ligne |
 | Formulaire de création rouvert à chaque rechargement | `?nouveau=` restait dans l'adresse | Paramètre retiré après ouverture |
 | « 0 j » de délai moyen | Résolu le jour même | « moins d'1 j » |
+| Un agent de service pouvait signaler un problème | Aucune règle | Boutons masqués, garde `pasAgent`, refus du serveur (403) + tests |
+| Notifications marquées lues sans être vues | « Tout marquer comme lu » et bouton par ligne | Lue seulement à l'ouverture (`/api/notifications/<id>/ouverte/`) + test |
+| « Par type de problème » : toutes les parts de la même couleur | Les types d'un service héritaient de la couleur de sa catégorie | 7 couleurs distinctes, le reste en « autres types » |
+| « Trier : Pertinence » seul sur sa ligne, mal aligné | Le tri était le dernier élément de la barre de filtres | Composant `ua-tri` sur la ligne du nombre de résultats |
+| Notification de retrait menant à une page introuvable | Lien `/compte/mes-signalements` au lieu de `/mes-signalements` | Lien corrigé + redirection de l'ancienne adresse + test |
 
 ## 10. Limites connues
 

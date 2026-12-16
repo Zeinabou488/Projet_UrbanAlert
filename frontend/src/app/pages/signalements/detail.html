@@ -235,10 +235,6 @@
         @if (s.position) {
           <section class="panneau localisation" aria-label="Localisation">
             <ua-carte class="mini-carte" [position]="s.position" [zoom]="16" libelle="Position du signalement" />
-            <a class="itineraire" [href]="'https://www.openstreetmap.org/?mlat=' + s.position.lat + '&mlon=' + s.position.lng + '#map=18/' + s.position.lat + '/' + s.position.lng"
-              target="_blank" rel="noopener noreferrer">
-              <ua-icone nom="carte" [taille]="16" />Ouvrir dans OpenStreetMap
-            </a>
           </section>
         }
       </aside>

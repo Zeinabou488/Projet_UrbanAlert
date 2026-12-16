@@ -140,7 +140,8 @@ export class Api {
   notifications(page = 1, nonLues = false) {
     return this.get<PageNotifications>('notifications/', parametres({ page, non_lues: nonLues }));
   }
-  notificationsLues(ids?: number[]) { return this.post<{ non_lues: number }>('notifications/lues/', ids ? { ids } : {}); }
+  /** Une notification devient lue quand on l'ouvre (pas de « tout marquer comme lu »). */
+  notificationOuverte(id: number) { return this.post<{ non_lues: number }>(`notifications/${id}/ouverte/`, {}); }
 
   // --- Gestion ---
   tableauDeBord() { return this.get<TableauDeBord>('gestion/tableau-de-bord/'); }

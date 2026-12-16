@@ -71,7 +71,9 @@ Le détail (preuves, gravité) est dans [bilan-et-audit.md](bilan-et-audit.md) �
     espace de gestion limité à son service ; il agit uniquement sur sa
     catégorie, consulte les autres en lecture seule, et ne voit pas les
     coordonnées d'un auteur anonyme. Sans service, il n'a pas accès à la
-    gestion ;
+    gestion. Il **ne peut pas créer de signalement** : le serveur refuse
+    l'envoi (403, code `interdit`) et la garde Angular `pasAgent` le renvoie
+    vers la gestion depuis `/signaler` et `/mes-signalements` ;
   - **Administrateur général** (ou superutilisateur) : tous les services,
     création et gestion des comptes. Seul un superutilisateur peut nommer un
     administrateur. Un administrateur ne peut ni modifier ni désactiver un

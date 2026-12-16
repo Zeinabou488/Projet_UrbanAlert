@@ -40,6 +40,20 @@ export const administrateur: CanActivateFn = async () => {
   return router.createUrlTree(['/gestion']);
 };
 
+/**
+ * Signaler, « Mes signalements » : réservés aux citoyens (et visiteurs pour
+ * signaler). Un agent de service suit les signalements depuis la gestion.
+ */
+export const pasAgent: CanActivateFn = async () => {
+  const session = inject(Session);
+  const router = inject(Router);
+  const notifications = inject(Notifications);
+  const utilisateur = await session.charger();
+  if (!utilisateur?.est_agent) return true;
+  notifications.erreur('Les comptes des services suivent les signalements depuis l’espace de gestion : ils n’en créent pas.');
+  return router.createUrlTree(['/gestion']);
+};
+
 /** Pages connexion / inscription : inutile si déjà connecté. */
 export const invite: CanActivateFn = async () => {
   const session = inject(Session);

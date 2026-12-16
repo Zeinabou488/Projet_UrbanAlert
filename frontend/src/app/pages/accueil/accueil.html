@@ -22,7 +22,11 @@
         Une photo, la position, et c'est envoyé. Les équipes de la ville prennent le relais et vous suivez chaque étape jusqu'à la résolution.
       </p>
       <div class="vitrine-actions">
-        <a routerLink="/signaler" class="btn btn-encre btn-lg" uaAimant><ua-icone nom="plus" [epaisseur]="2.6" />Signaler un problème</a>
+        @if (session.peutSignaler()) {
+          <a routerLink="/signaler" class="btn btn-encre btn-lg" uaAimant><ua-icone nom="plus" [epaisseur]="2.6" />Signaler un problème</a>
+        } @else {
+          <a routerLink="/gestion" class="btn btn-encre btn-lg" uaAimant><ua-icone nom="tableau" />Espace de gestion</a>
+        }
         <a routerLink="/carte" class="btn btn-contour btn-lg plaque-secondaire" uaAimant><ua-icone nom="carte" />Explorer la carte</a>
       </div>
     </div>
@@ -79,7 +83,9 @@
           <h3>Aucun signalement ouvert pour l'instant</h3>
           <p class="texte-2">Vous avez repéré un problème ? Soyez le premier à le signaler.</p>
         </div>
-        <a routerLink="/signaler" class="btn btn-signal">Signaler un problème</a>
+        @if (session.peutSignaler()) {
+          <a routerLink="/signaler" class="btn btn-signal">Signaler un problème</a>
+        }
       </div>
     }
   } @else if (!erreur()) {
@@ -161,17 +167,19 @@
   </section>
 }
 
-<section class="conteneur bloc">
-  <div class="appel" uaApparition="zoom" uaPointeur>
-    <div>
-      <h2>Un problème près de chez vous ?</h2>
-      <p>Plus il est signalé tôt, plus il est traité vite.</p>
+@if (session.peutSignaler()) {
+  <section class="conteneur bloc">
+    <div class="appel" uaApparition="zoom" uaPointeur>
+      <div>
+        <h2>Un problème près de chez vous ?</h2>
+        <p>Plus il est signalé tôt, plus il est traité vite.</p>
+      </div>
+      <div class="appel-actions">
+        <a routerLink="/signaler" class="btn btn-signal btn-lg" uaAimant><ua-icone nom="plus" [epaisseur]="2.6" />Signaler un problème</a>
+        @if (!session.connecte()) {
+          <a routerLink="/inscription" class="btn btn-lg appel-secondaire" uaAimant>Créer un compte</a>
+        }
+      </div>
     </div>
-    <div class="appel-actions">
-      <a routerLink="/signaler" class="btn btn-signal btn-lg" uaAimant><ua-icone nom="plus" [epaisseur]="2.6" />Signaler un problème</a>
-      @if (!session.connecte()) {
-        <a routerLink="/inscription" class="btn btn-lg appel-secondaire" uaAimant>Créer un compte</a>
-      }
-    </div>
-  </div>
-</section>
+  </section>
+}

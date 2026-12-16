@@ -258,7 +258,8 @@ changer le service d'un agent depuis le crayon de sa ligne.
 
 | Action | Citoyen | Agent d'un service | Administrateur général |
 |---|---|---|---|
-| Signaler, commenter | Oui | Oui | Oui |
+| Signaler | Oui | **Non** (voir plus bas) | Oui |
+| Commenter | Oui | Oui | Oui |
 | Soutenir (« Moi aussi ») | Oui, pas le sien | Oui, pas le sien | Oui, pas le sien |
 | Voir tous les signalements publics | Oui | Oui | Oui |
 | Voir les signalements sensibles | Les siens | Ceux de son service | Tous |
@@ -271,6 +272,12 @@ changer le service d'un agent depuis le crayon de sa ligne.
 | Régler délais et priorités de départ | — | Ceux de sa catégorie | Tous |
 | Marquer une sous-catégorie « sensible » | — | — | Oui |
 | Créer et gérer les comptes | — | — | Oui |
+
+Un compte de service **suit et traite** les signalements, il n'en crée pas :
+le bouton « Signaler » et « Mes signalements » n'apparaissent pas pour lui,
+les adresses `/signaler` et `/mes-signalements` le renvoient vers l'espace de
+gestion, et le serveur refuse l'envoi (403). Un agent qui constate un
+problème hors de son travail le signale avec un compte citoyen personnel.
 
 Chaque service a son espace de gestion : tableau de bord, file de traitement,
 retards, statistiques et rapports PDF, limités à sa catégorie. Les

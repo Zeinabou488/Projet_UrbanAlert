@@ -26,6 +26,8 @@ export class Session {
   readonly gestionnaire = computed(() => this._utilisateur()?.est_gestionnaire ?? false);
   readonly agent = computed(() => this._utilisateur()?.est_agent ?? false);
   readonly administrateur = computed(() => this._utilisateur()?.est_administrateur ?? false);
+  /** Les agents suivent et traitent les signalements : ils n'en créent pas. */
+  readonly peutSignaler = computed(() => !this.agent());
   /** Service de l'agent connecté (null : citoyen ou administrateur général). */
   readonly service = computed(() => this._utilisateur()?.service ?? null);
   readonly nonLues = computed(() => this._utilisateur()?.notifications_non_lues ?? 0);

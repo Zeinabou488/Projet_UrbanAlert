@@ -156,15 +156,13 @@ def notifications(request):
 
 
 @api('POST', acces='connecte')
-def notifications_lues(request):
-    """Marque comme lues les notifications indiquées (toutes si aucune)."""
-    ids = donnees(request).get('ids')
-    a_marquer = Notification.objects.filter(destinataire=request.user, lue=False)
-    if ids:
-        if not isinstance(ids, list) or not all(isinstance(i, int) for i in ids):
-            return erreur("Liste de notifications invalide.", 400)
-        a_marquer = a_marquer.filter(pk__in=ids)
-    a_marquer.update(lue=True)
+def notification_ouverte(request, pk):
+    """
+    Une notification devient lue quand son destinataire l'ouvre, et
+    seulement à ce moment : il n'y a pas de « tout marquer comme lu »,
+    chaque notification doit être vue.
+    """
+    Notification.objects.filter(pk=pk, destinataire=request.user, lue=False).update(lue=True)
     return JsonResponse({'non_lues': request.user.notifications.filter(lue=False).count()})
 
 

@@ -5,7 +5,7 @@
 
 import { Routes } from '@angular/router';
 
-import { administrateur, connecte, gestionnaire, invite } from './core/gardes';
+import { administrateur, connecte, gestionnaire, invite, pasAgent } from './core/gardes';
 import { prechargerSignalement } from './core/resolveurs';
 
 export const routes: Routes = [
@@ -28,6 +28,7 @@ export const routes: Routes = [
       {
         path: 'signaler',
         title: 'Signaler un problème',
+        canActivate: [pasAgent],
         loadComponent: () => import('./pages/signalements/signaler').then((m) => m.PageSignaler),
       },
       { path: 'carte', title: 'Carte', loadComponent: () => import('./pages/carte/carte').then((m) => m.PageCarte) },
@@ -45,7 +46,7 @@ export const routes: Routes = [
       {
         path: 'mes-signalements',
         title: 'Mes signalements',
-        canActivate: [connecte],
+        canActivate: [connecte, pasAgent],
         loadComponent: () => import('./pages/compte/mes-signalements').then((m) => m.PageMesSignalements),
       },
       {
@@ -144,6 +145,8 @@ export const routes: Routes = [
   // Anciennes adresses du site Django
   { path: 'dashboard-admin', redirectTo: 'gestion' },
   { path: 'mot-de-passe-oublie/envoye', redirectTo: 'mot-de-passe-oublie' },
+  // Ancien lien des notifications de retrait
+  { path: 'compte/mes-signalements', redirectTo: 'mes-signalements' },
   {
     path: '**',
     title: 'Page introuvable',

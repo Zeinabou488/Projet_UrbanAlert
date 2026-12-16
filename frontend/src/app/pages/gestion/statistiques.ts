@@ -17,6 +17,10 @@ import { Graphique } from '../../partage/graphique';
 import { Icone, iconeCategorie } from '../../partage/icone';
 import { PlurielPipe, NomServicePipe } from '../../partage/outils';
 
+/** 7 couleurs distinctes, vérifiées pour les daltoniens (outil de validation de palette). */
+const COULEURS_TYPES = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2'];
+const COULEUR_AUTRES = '#aab4bc';
+
 @Component({
   selector: 'ua-page-statistiques',
   imports: [NomServicePipe, RouterLink, BadgeStatut, MessageErreur, Graphique, Icone, PlurielPipe, DecimalPipe, Apparition, Compteur],
@@ -71,7 +75,10 @@ import { PlurielPipe, NomServicePipe } from '../../partage/outils';
         <section class="panneau">
           <div class="panneau-titre"><h2>{{ d.repartition_par === 'sous_categorie' ? 'Par type de problème' : 'Par catégorie' }}</h2></div>
           <div class="panneau-pad">
-            @if (categories(); as c) { <ua-graphique [config]="c" description="Répartition des signalements par catégorie" style="--hauteur: 300px" /> }
+            @if (categories(); as c) {
+              <ua-graphique [config]="c" style="--hauteur: 300px"
+                [description]="d.repartition_par === 'sous_categorie' ? 'Répartition des signalements par type de problème' : 'Répartition des signalements par catégorie'" />
+            }
           </div>
         </section>
 
@@ -187,16 +194,47 @@ export class PageStatistiques {
     };
   });
 
+  /**
+   * Par catégorie : chaque catégorie garde sa couleur. Par type de problème
+   * (vue d'un service, toutes ses sous-catégories ont la même couleur) : les
+   * 7 types les plus fréquents en 7 couleurs distinctes, le reste regroupé
+   * en gris (le survol de la part grise détaille les types regroupés).
+   * Au-delà de 7, les couleurs ne se distinguent plus.
+   * Chaque libellé porte son nombre : la couleur seule ne suffit pas.
+   */
   protected readonly categories = computed<ChartConfiguration<'doughnut'> | null>(() => {
     const d = this.d();
     if (!d) return null;
+    let parts = d.par_categorie.filter((c) => c.nb > 0).map((c) => ({ nom: `${c.nom} : ${c.nb}`, nb: c.nb, couleur: c.couleur }));
+    let regroupes: string[] = [];
+    if (d.repartition_par === 'sous_categorie') {
+      const tries = [...parts].sort((a, b) => b.nb - a.nb);
+      const tete = tries.slice(0, COULEURS_TYPES.length).map((p, i) => ({ ...p, couleur: COULEURS_TYPES[i] }));
+      const reste = tries.slice(COULEURS_TYPES.length);
+      const nbReste = reste.reduce((total, p) => total + p.nb, 0);
+      regroupes = reste.map((p) => p.nom);
+      parts = reste.length
+        ? [...tete, { nom: `${reste.length} autre${reste.length > 1 ? 's' : ''} type${reste.length > 1 ? 's' : ''} : ${nbReste}`, nb: nbReste, couleur: COULEUR_AUTRES }]
+        : tete;
+    }
     return {
       type: 'doughnut',
       data: {
-        labels: d.par_categorie.map((c) => c.nom),
-        datasets: [{ data: d.par_categorie.map((c) => c.nb), backgroundColor: d.par_categorie.map((c) => c.couleur), borderColor: '#fff', borderWidth: 2 }],
+        labels: parts.map((p) => p.nom),
+        datasets: [{ data: parts.map((p) => p.nb), backgroundColor: parts.map((p) => p.couleur), borderColor: '#fff', borderWidth: 2 }],
       },
-      options: { cutout: '62%', plugins: { legend: { position: 'right' } } },
+      options: {
+        cutout: '62%',
+        plugins: {
+          legend: { position: 'right' },
+          tooltip: {
+            callbacks: {
+              // La part grise liste les types qu'elle regroupe
+              afterLabel: (ctx) => (regroupes.length && ctx.dataIndex === parts.length - 1 ? regroupes : ''),
+            },
+          },
+        },
+      },
     };
   });
 
