@@ -35,7 +35,7 @@ doit faire après un `git pull`.
 | Nettoyage des données et du code | `main` | Fait (commit `fd48c9e`) |
 | Interface refaite en Angular | `refonte-angular` | Fusionné dans `main` (pull request #3) |
 | **Services, délais, notifications, doublons, transparence, failles du pen test** | `refonte-angular` | Fusionné dans `main` (pull request #3) ; base `alert` d'Ibrahima migrée. **Après le `git pull` : sauvegarde puis `migrate`** (voir plus bas) |
-| Données de démonstration (commande `generer_demo`) | `donnees-demo` | Faites et testées, base `alert` d'Ibrahima remplie ; pull request à relire |
+| Données de démonstration (commande `generer_demo`) | `donnees-demo` | Fusionné dans `main` (pull request #4) ; base `alert` d'Ibrahima remplie. Pour remplir la sienne : `python manage.py generer_demo` |
 | Proposition « plateforme nationale » | `maquettes/` (hors git) | En attente de décision |
 
 ## Tests automatiques
