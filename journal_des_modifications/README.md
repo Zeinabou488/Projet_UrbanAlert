@@ -36,7 +36,7 @@ doit faire après un `git pull`.
 | Interface refaite en Angular | `refonte-angular` | Fusionné dans `main` (pull request #3) |
 | **Services, délais, notifications, doublons, transparence, failles du pen test** | `refonte-angular` | Fusionné dans `main` (pull request #3) ; base `alert` d'Ibrahima migrée. **Après le `git pull` : sauvegarde puis `migrate`** (voir plus bas) |
 | Données de démonstration (commande `generer_demo`) | `donnees-demo` | Fusionné dans `main` (pull request #4) ; base `alert` d'Ibrahima remplie. Pour remplir la sienne : `python manage.py generer_demo` |
-| Retours d'Ibrahima : agents sans « Signaler », notifications lues à l'ouverture, couleurs des statistiques, tri aligné, lien OpenStreetMap retiré | `retours-agent-et-affichage` | Pull request ouverte, en attente de relecture |
+| Retours d'Ibrahima : agents sans « Signaler », notifications lues à l'ouverture, couleurs des statistiques, tri aligné, lien OpenStreetMap retiré | `retours-agent-et-affichage` | Fusionné dans `main` (pull request #5) ; rien à migrer, relancer `npm run build` après le `git pull` |
 | Proposition « plateforme nationale » | `maquettes/` (hors git) | En attente de décision |
 
 ## Tests automatiques
