@@ -70,6 +70,13 @@ Résultat de la génération du 16 décembre 2026 dans la base `alert` :
 
 Avec : 1 390 changements de statut, 914 photos, 1 495 soutiens,
 422 commentaires, 3 435 notifications, 167 lignes du journal de modération.
+
+**Points** : la commande attribue aussi leurs points aux citoyens de
+démonstration, avec les mêmes règles que le site, datés du jour où chaque
+problème a été résolu (sans notification). Dans la base `alert` :
+324 gains de points, 44 citoyens classés ; `ibrag` (136 signalements,
+93 résolus) est premier avec 2 955 points, niveau « Pilier de la ville ».
+Voir [points-et-niveaux.md](points-et-niveaux.md).
 Les numéros vont de 10 à 579 (les signalements n° 1 à 9 d'origine sont
 conservés tels quels).
 

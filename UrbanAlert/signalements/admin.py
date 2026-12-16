@@ -91,8 +91,15 @@ class SignalementAdmin(admin.ModelAdmin):
 
     @admin.action(description="Restaurer les signalements sélectionnés (sortir de la corbeille)")
     def restaurer(self, request, queryset):
-        nombre = queryset.filter(date_suppression__isnull=False).update(date_suppression=None)
-        self.message_user(request, f"{nombre} signalement(s) restauré(s).")
+        from points.services import ajuster as ajuster_points
+
+        a_restaurer = list(queryset.filter(date_suppression__isnull=False).select_related('utilisateur', 'statut'))
+        for signalement in a_restaurer:
+            signalement.date_suppression = None
+            signalement.save(update_fields=['date_suppression'])
+            # La pénalité du retrait est annulée, les points gagnés rendus
+            ajuster_points(signalement)
+        self.message_user(request, f"{len(a_restaurer)} signalement(s) restauré(s).")
 
 
 @admin.register(PhotoSignalement)

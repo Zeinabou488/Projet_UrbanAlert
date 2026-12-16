@@ -16,6 +16,7 @@ import { BadgeStatut, BadgeUrgence, JaugePriorite, PuceCategorie } from '../../p
 import { Carte } from '../../partage/carte';
 import { Dialogue, EtatVide, MessageErreur } from '../../partage/elements';
 import { Icone } from '../../partage/icone';
+import { BadgeNiveau } from '../../partage/niveau';
 import { Aimant, Apparition, Pointeur } from '../../partage/animations';
 import { Avatar, DateLonguePipe, PlurielPipe, TempsRelatifPipe } from '../../partage/outils';
 
@@ -23,7 +24,7 @@ import { Avatar, DateLonguePipe, PlurielPipe, TempsRelatifPipe } from '../../par
   selector: 'ua-page-detail',
   imports: [
     RouterLink, FormsModule, BadgeStatut, BadgeUrgence, JaugePriorite, PuceCategorie, Carte, Dialogue, EtatVide,
-    MessageErreur, Icone, Avatar, DateLonguePipe, PlurielPipe, TempsRelatifPipe, Aimant, Apparition, Pointeur,
+    MessageErreur, Icone, BadgeNiveau, Avatar, DateLonguePipe, PlurielPipe, TempsRelatifPipe, Aimant, Apparition, Pointeur,
   ],
   templateUrl: './detail.html',
   styleUrl: './detail.scss',

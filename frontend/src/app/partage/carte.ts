@@ -74,6 +74,8 @@ export class Carte {
   /** Recadrer sur les repères à chaque changement de la liste. */
   readonly ajuster = input(true);
   readonly zoom = input(12);
+  /** Centre de départ (sinon Conakry) : ouverture de la carte sur un quartier. */
+  readonly centre = input<Position | null>(null);
   /** Coin des boutons + et − (à droite quand un panneau occupe la gauche) */
   readonly coinZoom = input<L.ControlPosition>('topleft');
   /** Marges (haut, droite, bas, gauche) laissées libres au recadrage. */
@@ -85,6 +87,11 @@ export class Carte {
   readonly horsZone = output<void>();
   /** Zone affichée après chaque déplacement ou zoom (chargement par zone). */
   readonly zoneChange = output<ZoneCarte>();
+  /**
+   * Clic sur une pastille d'une carte non interactive (accueil) : la page
+   * ouvre la carte complète à cet endroit, où l'on peut zoomer et dézoomer.
+   */
+  readonly groupeChoisi = output<{ lat: number; lng: number; zoom: number }>();
 
   private readonly zone = viewChild.required<ElementRef<HTMLDivElement>>('zone');
   private readonly router = inject(Router);
@@ -127,7 +134,7 @@ export class Carte {
     const limites = this.limites();
     const interactive = this.interactive();
     this.carte = L.map(this.zone().nativeElement, {
-      center: CENTRE_CONAKRY,
+      center: this.centre() ? [this.centre()!.lat, this.centre()!.lng] : CENTRE_CONAKRY,
       zoom: this.zoom(),
       minZoom: 10,
       maxBounds: limites?.pad(0.25),
@@ -164,13 +171,16 @@ export class Carte {
       attente = setTimeout(() => this.signalerZone(), 250);
     });
     this.detruire.onDestroy(() => clearTimeout(attente));
+    // Zone de départ : la page charge tout de suite les bons groupes pour ce zoom
+    if (interactive && !this.ajuster()) setTimeout(() => this.signalerZone());
 
     const observateur = new ResizeObserver(() => {
       this.carte?.invalidateSize();
       // Carte d'abord masquée (onglet « Carte » sur mobile) : recadrer à l'apparition
       if (this.recadrageEnAttente && this.zone().nativeElement.clientWidth > 0) {
         this.recadrageEnAttente = false;
-        this.recadrer(this.points(), this.groupes());
+        // Demandé pendant que la carte était masquée : à faire maintenant
+        this.recadrer(this.points(), this.groupes(), true);
       }
     });
     observateur.observe(this.zone().nativeElement);
@@ -248,10 +258,15 @@ export class Carte {
           iconSize: [taille, taille],
           iconAnchor: [taille / 2, taille / 2],
         }),
-        title: `${g.nb} signalements : zoomer pour les voir`,
+        title: this.interactive() ? `${g.nb} signalements : zoomer pour les voir` : `${g.nb} signalements : les voir sur la carte`,
         alt: `${g.nb} signalements`,
       });
-      groupe.on('click', () => this.carte?.flyTo([g.lat, g.lng], Math.min((this.carte?.getZoom() ?? 12) + 2, 18), { duration: 0.5 }));
+      groupe.on('click', () => {
+        const zoom = Math.min((this.carte?.getZoom() ?? 12) + 2, 18);
+        // Carte figée (accueil) : on ne zoome pas ici, sans moyen de revenir en arrière
+        if (!this.interactive()) this.groupeChoisi.emit({ lat: g.lat, lng: g.lng, zoom });
+        else this.carte?.flyTo([g.lat, g.lng], zoom, { duration: 0.5 });
+      });
       groupe.addTo(this.couche);
     }
     const animer = this.animer() && this.premierAffichage;
@@ -277,9 +292,9 @@ export class Carte {
     if (points.length || groupes.length) this.premierAffichage = false;
   }
 
-  private recadrer(points: PointCarte[], groupes: GroupeCarte[] = []) {
+  private recadrer(points: PointCarte[], groupes: GroupeCarte[] = [], forcer = false) {
     const positions = [...points, ...groupes].map((p) => [p.lat, p.lng] as L.LatLngTuple);
-    if (!this.carte || !positions.length || !this.ajuster()) return;
+    if (!this.carte || !positions.length || (!this.ajuster() && !forcer)) return;
     if (this.zone().nativeElement.clientWidth === 0) {
       this.recadrageEnAttente = true;
       return;

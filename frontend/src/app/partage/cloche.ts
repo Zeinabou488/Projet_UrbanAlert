@@ -27,6 +27,7 @@ export const ICONES_NOTIFICATION: Record<NotificationSite['type'], string> = {
   doublon: 'doublon',
   commentaire: 'bulle',
   retard: 'echeance',
+  points: 'medaille',
 };
 
 @Component({
@@ -103,7 +104,8 @@ export const ICONES_NOTIFICATION: Record<NotificationSite['type'], string> = {
       background: var(--gris-pale); color: var(--encre);
       &[data-type='statut'] { background: var(--mangrove-pale); color: var(--mangrove-texte); }
       &[data-type='rejet'], &[data-type='suppression'], &[data-type='retard'] { background: var(--laterite-pale); color: var(--laterite-texte); }
-      &[data-type='nouveau'], &[data-type='transfert'] { background: var(--lagune-pale); color: var(--lagune-texte); } }
+      &[data-type='nouveau'], &[data-type='transfert'] { background: var(--lagune-pale); color: var(--lagune-texte); }
+      &[data-type='points'] { background: var(--signal-pale); color: var(--ambre-texte); } }
     .texte { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
     .titre { font-weight: 650; line-height: 1.3; }
     .message { color: var(--texte-2); font-size: var(--t-sm); line-height: 1.35;

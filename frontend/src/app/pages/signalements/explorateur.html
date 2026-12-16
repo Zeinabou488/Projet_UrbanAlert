@@ -49,6 +49,7 @@
 
   <aside class="colonne-carte" aria-label="Carte des résultats">
     <ua-carte class="carte" [points]="points()" [groupes]="groupes()" [selection]="survol()" (survol)="survol.set($event)"
+      [ajuster]="recadrer()" (zoneChange)="zone.set($event)"
       libelle="Carte des signalements correspondant aux filtres" />
     <div class="legende">
       <span><i class="ouvert"></i>Ouvert</span>

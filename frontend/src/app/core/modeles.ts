@@ -52,6 +52,70 @@ export interface AuteurPublic {
   username: string;
   initiales: string;
   photo: string | null;
+  /** Niveau du citoyen (null s'il n'a pas encore de points, ou anonyme) */
+  niveau?: NiveauPublic | null;
+}
+
+// --- Points et niveaux (citoyens) ---
+
+export type CodeNiveau = 'habitant' | 'vigilant' | 'sentinelle' | 'gardien' | 'pilier';
+
+export interface NiveauPublic {
+  code: CodeNiveau;
+  nom: string;
+}
+
+export interface Niveau extends NiveauPublic {
+  /** 1 (Habitant) à 5 (Pilier de la ville) */
+  rang: number;
+  /** Progression vers le niveau suivant, de 0 à 100 */
+  progression: number;
+  suivant: { nom: string; seuil: number; manque: number } | null;
+}
+
+export interface Bareme {
+  faible: number;
+  moyen: number;
+  eleve: number;
+  urgence: number;
+  /** Négatif : signalement retiré du site (faux, abusif) */
+  retrait: number;
+}
+
+export interface MouvementPoints {
+  id: number;
+  date: string;
+  points: number;
+  motif: 'resolution' | 'retrait' | 'restauration';
+  libelle: string;
+  /** Numéro du signalement (null s'il a été retiré du site) */
+  signalement: number | null;
+}
+
+export interface MesPoints {
+  gagne_des_points: boolean;
+  points: number;
+  niveau: Niveau;
+  resolus: number;
+  bareme: Bareme;
+  historique: MouvementPoints[];
+  pagination: Pagination;
+}
+
+export interface LigneClassement {
+  rang: number;
+  utilisateur: AuteurPublic;
+  points: number;
+  resolus: number;
+  niveau: Niveau;
+  est_moi: boolean;
+}
+
+export interface Classement {
+  classement: LigneClassement[];
+  moi: { points: number; niveau: Niveau; rang: number | null } | null;
+  bareme: Bareme;
+  niveaux: { seuil: number; code: CodeNiveau; nom: string }[];
 }
 
 export interface Utilisateur {
@@ -78,6 +142,10 @@ export interface UtilisateurSession extends Utilisateur {
   nouvel_email: string;
   recevoir_emails: boolean;
   notifications_non_lues: number;
+  /** Citoyen : gagne des points (pas les agents ni l'administration) */
+  gagne_des_points: boolean;
+  points: number;
+  niveau: Niveau;
 }
 
 export interface UtilisateurGestion extends Utilisateur {
@@ -379,7 +447,7 @@ export interface Delais {
 
 export interface NotificationSite {
   id: number;
-  type: 'nouveau' | 'statut' | 'rejet' | 'suppression' | 'transfert' | 'doublon' | 'commentaire' | 'retard';
+  type: 'nouveau' | 'statut' | 'rejet' | 'suppression' | 'transfert' | 'doublon' | 'commentaire' | 'retard' | 'points';
   titre: string;
   message: string;
   lien: string;

@@ -101,7 +101,7 @@ DJANGO_PORT=8001 npm start
 ## 5. Tests
 
 ```bash
-cd UrbanAlert && python manage.py test               # 101 tests Django
+cd UrbanAlert && python manage.py test               # 112 tests Django
 ```
 
 ```bash

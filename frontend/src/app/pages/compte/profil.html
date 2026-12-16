@@ -11,6 +11,10 @@
       </div>
     </header>
 
+    @if (u.gagne_des_points) {
+      <ua-mes-points />
+    }
+
     <section class="panneau section" aria-labelledby="titre-infos">
       <h2 id="titre-infos">Informations</h2>
       <form class="pile" (ngSubmit)="enregistrerInfos()" novalidate>
