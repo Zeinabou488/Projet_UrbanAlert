@@ -1,0 +1,880 @@
+# ==========================================
+# COMMANDE : DONNÉES DE DÉMONSTRATION
+# Remplit la base de développement avec des comptes et des signalements
+# réalistes, d'août à décembre 2026, pour tester l'application et ses
+# statistiques. Réservée au poste de développement (DEBUG=True) : les
+# mots de passe des comptes créés sont connus de tous.
+#
+#   python manage.py generer_demo                  # crée les données
+#   python manage.py generer_demo --reinitialiser  # les recrée
+#   python manage.py generer_demo --supprimer      # les retire
+#
+# Comptes créés :
+# - un agent par service : « ibra » + 4 premières lettres du service
+#   (ibravoir, ibraeaup, ibraelec...), mot de passe 123456789 ;
+# - 52 citoyens : ibraa à ibraz puis ibraaa à ibraaz, mot de passe 1234.
+#
+# Les données suivent les règles du site : historique des statuts,
+# notifications, échéances, journal de modération, photo de fin de
+# travaux pour chaque signalement résolu. Les photos sont des images
+# unies (couleur pâle de la catégorie avant, blanche après).
+#
+# Repères pour les retrouver (et les retirer) : les comptes ont une
+# adresse @demo.urbanalert.test, les signalements une photo dans
+# media/signalements/demo/.
+# ==========================================
+
+import random
+import re
+import shutil
+import string
+import unicodedata
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from datetime import datetime, time, timedelta
+from decimal import Decimal
+from io import BytesIO
+from pathlib import Path
+
+from django.conf import settings
+from django.contrib.auth.hashers import make_password
+from django.core.management.base import BaseCommand, CommandError
+from django.core.management.color import no_style
+from django.db import connection, transaction
+from django.utils import timezone
+from PIL import Image
+
+from interactions.models import Commentaire, Vote
+from localisation.models import Quartier
+from moderation.models import ActionModeration
+from notifications.models import Notification
+from notifications.services import lien_signalement
+from signalements.models import (
+    PRIORITE_ELEVEE,
+    PRIORITE_FAIBLE,
+    PRIORITE_MOYENNE,
+    PRIORITES,
+    STATUT_EN_ATTENTE,
+    STATUT_EN_COURS,
+    STATUT_REJETE,
+    STATUT_RESOLU,
+    CategorieProbleme,
+    HistoriqueStatut,
+    PhotoSignalement,
+    Signalement,
+    StatutSignalement,
+)
+from utilisateurs.models import ROLE_AGENT, Role, Utilisateur
+
+from . import _textes_demo as textes
+
+
+# Tables remplies par la commande
+MODELES_GENERES = (
+    Utilisateur, Signalement, HistoriqueStatut, PhotoSignalement, ActionModeration,
+    Vote, Commentaire, Notification,
+)
+
+DOMAINE_EMAIL = 'demo.urbanalert.test'
+DOSSIER_PHOTOS = 'signalements/demo'
+MOT_DE_PASSE_AGENTS = '123456789'
+MOT_DE_PASSE_CITOYENS = '1234'
+CITOYENS = (
+    [f'ibra{lettre}' for lettre in string.ascii_lowercase]
+    + [f'ibraa{lettre}' for lettre in string.ascii_lowercase]
+)
+
+# Période couverte : du 1er août à aujourd'hui (au plus tard le 31 décembre)
+DEBUT = datetime(2026, 8, 1)
+FIN_MAX = datetime(2026, 12, 31, 23, 59)
+
+SUPPLEMENT_MAX = 22       # signalements en plus du minimum, par service
+PART_ANONYMES = 0.08
+PART_TRANSFERTS = 0.05    # envoyés au mauvais service, puis transférés
+PART_DOUBLONS = 0.03      # problème déjà signalé par quelqu'un d'autre
+PART_REJETS = 0.065
+PART_ABANDONNES = 0.22    # jamais menés à terme : ils finissent en retard
+PART_DIRECTS = 0.12       # résolus sans passer par « en cours »
+
+# Saison des pluies : plus d'inondations et de caniveaux en août-septembre
+SAISON_DES_PLUIES = {8: 2.0, 9: 1.7, 10: 1.1, 11: 0.7, 12: 0.6}
+CATEGORIES_PLUIE = {'Assainissement et drainage', 'Environnement et risques naturels'}
+
+# Heures d'envoi, de 6 h à 22 h (pics le matin et en fin d'après-midi)
+HEURES = range(6, 23)
+POIDS_HEURES = [1, 3, 5, 5, 4, 3, 3, 2, 2, 3, 4, 5, 4, 3, 2, 1, 1]
+
+MESSAGE_DOUBLON = (
+    "Il a été regroupé avec le signalement d'origine : vous en suivez "
+    "maintenant le traitement."
+)
+
+
+def identifiant_service(categorie):
+    """« ibra » + 4 premières lettres du service (Service de la voirie → ibravoir)."""
+    nom = re.sub(
+        r"^service\s+(de\s+la\s+|de\s+l['’]\s*|des\s+|du\s+|de\s+)?", '',
+        (categorie.service or categorie.nom).strip(), flags=re.IGNORECASE,
+    )
+    lettres = ''.join(
+        c for c in unicodedata.normalize('NFKD', nom.lower()) if c in string.ascii_lowercase
+    )
+    return 'ibra' + lettres[:4]
+
+
+def comptes_demo():
+    return Utilisateur.objects.filter(email__endswith='@' + DOMAINE_EMAIL)
+
+
+def supprimer_demo():
+    """
+    Retire les comptes et les signalements de démonstration, et eux seuls.
+    Les fichiers photo sont effacés à part, une fois la transaction validée.
+    """
+    ids = list(
+        Signalement.tous.filter(photos__fichier__startswith=DOSSIER_PHOTOS + '/')
+        .values_list('pk', flat=True).distinct()
+    )
+    # Le journal garde ses lignes quand un signalement disparaît : on retire
+    # celles des signalements de démonstration
+    ActionModeration.objects.filter(signalement_id__in=ids).delete()
+    Signalement.tous.filter(pk__in=ids).delete()
+    comptes = comptes_demo()
+    nb_comptes = comptes.count()
+    comptes.delete()
+    # Les numéros repartent après le dernier signalement conservé : une
+    # nouvelle génération ne saute pas des centaines de numéros
+    with connection.cursor() as curseur:
+        for requete in connection.ops.sequence_reset_sql(no_style(), MODELES_GENERES):
+            curseur.execute(requete)
+    return len(ids), nb_comptes
+
+
+@contextmanager
+def dates_libres(*modeles):
+    """
+    Désactive auto_now / auto_now_add pendant la génération : les dates
+    d'août à décembre sont fixées par la commande, pas par l'horloge.
+    """
+    champs = [
+        (champ, champ.auto_now, champ.auto_now_add)
+        for modele in modeles for champ in modele._meta.concrete_fields
+        if getattr(champ, 'auto_now', False) or getattr(champ, 'auto_now_add', False)
+    ]
+    for champ, _, _ in champs:
+        champ.auto_now = champ.auto_now_add = False
+    try:
+        yield
+    finally:
+        for champ, auto_now, auto_now_add in champs:
+            champ.auto_now, champ.auto_now_add = auto_now, auto_now_add
+
+
+def image_unie(couleur):
+    tampon = BytesIO()
+    Image.new('RGB', (640, 480), couleur).save(tampon, 'JPEG', quality=80)
+    return tampon.getvalue()
+
+
+def couleur_pale(hexa):
+    """Couleur de la catégorie, très éclaircie."""
+    try:
+        rouge, vert, bleu = (int(hexa[i:i + 2], 16) for i in (1, 3, 5))
+    except (TypeError, ValueError):
+        rouge, vert, bleu = 200, 200, 200
+    return tuple(round(c + (255 - c) * 0.7) for c in (rouge, vert, bleu))
+
+
+def heure_ouvree(moment):
+    """Les agents travaillent de 8 h à 18 h : une action de nuit passe au matin suivant."""
+    local = timezone.localtime(moment)
+    if 8 <= local.hour < 18:
+        return moment
+    jour = local.date() + timedelta(days=1 if local.hour >= 18 else 0)
+    return timezone.make_aware(datetime.combine(jour, time(8, local.minute % 30)))
+
+
+def libelle_priorite(priorite, urgence):
+    """Même format que le journal de modifier_priorite()."""
+    return f"{dict(PRIORITES).get(priorite)}{', urgent' if urgence else ''}"
+
+
+@dataclass(eq=False)
+class Plan:
+    """Déroulé prévu d'un signalement, avant son enregistrement."""
+    categorie: CategorieProbleme          # catégorie finale (après transfert)
+    sous_categorie: object
+    auteur: object                        # None : envoyé sans compte
+    quartier: object
+    latitude: Decimal
+    longitude: Decimal
+    titre: str
+    description: str
+    adresse: str
+    creation: datetime
+    priorite: str
+    statut: str = STATUT_EN_ATTENTE
+    echeance: datetime = None
+    # Transfert depuis un autre service
+    categorie_initiale: CategorieProbleme = None
+    initiale: object = None               # sous-catégorie choisie à l'envoi
+    transfert: datetime = None
+    motif_transfert: str = ''
+    # Traitement
+    prise_en_charge: datetime = None
+    note_prise_en_charge: str = None
+    resolution: datetime = None
+    note_resolution: str = ''
+    rejet: datetime = None
+    motif_rejet: str = ''
+    original: 'Plan' = None               # doublon de ce signalement
+    urgence: bool = False
+    changement_priorite: datetime = None
+    journal_priorite: str = ''
+    alerte_retard: datetime = None
+    votes: list = field(default_factory=list)          # (citoyen, date)
+    commentaires: list = field(default_factory=list)   # (auteur, date, texte)
+    objet: Signalement = None
+
+    @property
+    def depart(self):
+        """Arrivée chez le service qui traite (après un éventuel transfert)."""
+        return self.transfert or self.creation
+
+    @property
+    def cloture(self):
+        return self.resolution or self.rejet
+
+
+class Generateur:
+
+    def __init__(self, graine, par_service):
+        self.hasard = random.Random(graine)
+        self.par_service = par_service
+        self.debut = timezone.make_aware(DEBUT)
+        self.fin = min(timezone.now() - timedelta(minutes=10), timezone.make_aware(FIN_MAX))
+        if self.fin < self.debut + timedelta(days=30):
+            raise CommandError("La période août-décembre 2026 n'a pas encore commencé.")
+
+        self.categories = list(
+            CategorieProbleme.objects.prefetch_related('sous_categories').order_by('ordre', 'nom')
+        )
+        self.statuts = {s.code: s for s in StatutSignalement.objects.all()}
+        self.quartiers = {}
+        for quartier in Quartier.objects.select_related('commune').order_by('commune__nom', 'nom'):
+            self.quartiers.setdefault(quartier.commune.nom, []).append(quartier)
+        if not self.categories or len(self.statuts) < 4 or not self.quartiers:
+            raise CommandError(
+                "Catégories, statuts ou quartiers absents : lancez d'abord "
+                "python manage.py migrate."
+            )
+
+        self.noms_agents = {c.pk: identifiant_service(c) for c in self.categories}
+        if len(set(self.noms_agents.values())) != len(self.noms_agents):
+            raise CommandError("Deux services donnent le même identifiant d'agent.")
+        pris = Utilisateur.objects.filter(
+            username__in=[*self.noms_agents.values(), *CITOYENS]
+        ).exclude(email__endswith='@' + DOMAINE_EMAIL)
+        if pris.exists():
+            noms = ', '.join(pris.values_list('username', flat=True)[:10])
+            raise CommandError(f"Identifiants déjà utilisés par de vrais comptes : {noms}.")
+
+        # Part des signalements traités dans les délais, propre à chaque service
+        self.profils = {c.pk: self.hasard.uniform(0.55, 0.9) for c in self.categories}
+        self.images_avant = {c.pk: image_unie(couleur_pale(c.couleur)) for c in self.categories}
+        self.image_apres = image_unie((255, 255, 255))
+        self.notifications = []
+        self.fichiers = []
+
+    # ------------------------------------------
+    # Comptes
+    # ------------------------------------------
+
+    def creer_comptes(self):
+        role_agent = Role.objects.filter(nom=ROLE_AGENT).first()
+        if role_agent is None:
+            raise CommandError(f"Rôle « {ROLE_AGENT} » absent : lancez python manage.py migrate.")
+        # Un seul calcul de hachage par mot de passe (le calcul est lent)
+        mdp_agents = make_password(MOT_DE_PASSE_AGENTS)
+        mdp_citoyens = make_password(MOT_DE_PASSE_CITOYENS)
+
+        arrivee_agents = self.debut - timedelta(days=5)
+        self.agents = {
+            categorie.pk: Utilisateur(
+                username=self.noms_agents[categorie.pk],
+                email=f'{self.noms_agents[categorie.pk]}@{DOMAINE_EMAIL}',
+                role=role_agent, service=categorie, password=mdp_agents,
+                email_verifie=True, recevoir_emails=False,
+                date_joined=arrivee_agents, date_creation=arrivee_agents,
+            )
+            for categorie in self.categories
+        }
+
+        # Inscriptions étalées : une douzaine avant le 1er août, puis au fil des mois
+        duree = (self.fin - self.debut).days
+        citoyens = []
+        for rang, nom in enumerate(CITOYENS):
+            if rang < 12:
+                arrivee = self.debut - timedelta(days=self.hasard.uniform(1, 12))
+            else:
+                arrivee = self.debut + timedelta(days=self.hasard.uniform(0, duree * 0.8))
+            citoyens.append(Utilisateur(
+                username=nom, email=f'{nom}@{DOMAINE_EMAIL}', password=mdp_citoyens,
+                email_verifie=True, recevoir_emails=False,
+                date_joined=arrivee, date_creation=arrivee,
+            ))
+        Utilisateur.objects.bulk_create([*self.agents.values(), *citoyens])
+
+        self.citoyens = sorted(citoyens, key=lambda u: u.date_joined)
+        # Quelques citoyens très actifs, beaucoup d'occasionnels
+        melange = self.hasard.sample(citoyens, len(citoyens))
+        self.activite = {u.pk: 1 / (rang + 1) ** 0.8 for rang, u in enumerate(melange)}
+
+    def citoyen(self, avant, sauf=()):
+        """Un citoyen inscrit avant cette date (les plus actifs plus souvent)."""
+        exclus = {u.pk for u in sauf if u is not None}
+        inscrits = [u for u in self.citoyens if u.date_joined < avant and u.pk not in exclus]
+        if not inscrits:
+            return None
+        return self.hasard.choices(inscrits, weights=[self.activite[u.pk] for u in inscrits])[0]
+
+    # ------------------------------------------
+    # Signalements : contenu
+    # ------------------------------------------
+
+    def date_creation(self, categorie):
+        jours = (self.fin.date() - self.debut.date()).days + 1
+        dates = [self.debut.date() + timedelta(days=i) for i in range(jours)]
+        pluie = categorie.nom in CATEGORIES_PLUIE
+        # De plus en plus d'habitants utilisent le site au fil des mois
+        poids = [
+            (1 + 0.6 * i / jours) * (SAISON_DES_PLUIES.get(jour.month, 1) if pluie else 1)
+            for i, jour in enumerate(dates)
+        ]
+        while True:
+            jour = self.hasard.choices(dates, weights=poids)[0]
+            heure = self.hasard.choices(HEURES, weights=POIDS_HEURES)[0]
+            moment = timezone.make_aware(datetime.combine(jour, time(heure, self.hasard.randrange(60))))
+            if moment < self.fin:
+                return moment
+
+    def choisir_sous_categorie(self, categorie):
+        liste = list(categorie.sous_categories.all())
+        poids = [
+            0.3 if sc.nom.startswith('Autre') else 0.4 if sc.sensible else 2 if rang < 3 else 1
+            for rang, sc in enumerate(liste)
+        ]
+        return self.hasard.choices(liste, weights=poids)[0]
+
+    def position(self):
+        communes = [c for c in textes.POIDS_COMMUNES if c in self.quartiers] or list(self.quartiers)
+        commune = self.hasard.choices(
+            communes, weights=[textes.POIDS_COMMUNES.get(c, 10) for c in communes]
+        )[0]
+        latitude, longitude = self.hasard.choice(
+            textes.REPERES_COMMUNES.get(commune, textes.REPERE_PAR_DEFAUT)
+        )
+        return (
+            self.hasard.choice(self.quartiers[commune]),
+            self.coordonnee(latitude, 0.003),
+            self.coordonnee(longitude, 0.003),
+        )
+
+    def coordonnee(self, valeur, ecart):
+        return Decimal(f'{float(valeur) + self.hasard.uniform(-ecart, ecart):.6f}')
+
+    def rediger(self, sous_categorie, categorie, quartier):
+        if sous_categorie.nom.startswith('Autre'):
+            probleme = self.hasard.choice(textes.AUTRES.get(categorie.nom, textes.AUTRES_PAR_DEFAUT))
+        else:
+            probleme = re.sub(r'\s*\(.*\)\s*$', '', sous_categorie.nom)
+        lieu = self.hasard.choice(textes.LIEUX).format(q=quartier.nom)
+        if self.hasard.random() < 0.2:
+            titre = f"{quartier.nom} : {probleme[0].lower()}{probleme[1:]}"
+        else:
+            titre = f"{probleme} {lieu}"
+        description = ' '.join(filter(None, [
+            f"{probleme} {lieu}.",
+            self.hasard.choice(textes.CONSTATS).format(n=self.hasard.randint(3, 20)),
+            self.hasard.choice(textes.IMPACTS.get(categorie.nom, textes.IMPACTS_PAR_DEFAUT)),
+            self.hasard.choice(textes.DEMANDES),
+        ]))
+        adresse = lieu[0].upper() + lieu[1:] if self.hasard.random() < 0.6 else None
+        return titre[:200], description, adresse
+
+    # ------------------------------------------
+    # Signalements : déroulé
+    # ------------------------------------------
+
+    def planifier_tout(self):
+        plans = []
+        for categorie in self.categories:
+            du_service = [
+                self.planifier(categorie)
+                for _ in range(self.par_service + self.hasard.randint(0, SUPPLEMENT_MAX))
+            ]
+            for plan in du_service:
+                self.planifier_interactions(plan)
+            for _ in range(max(1, round(len(du_service) * PART_DOUBLONS))):
+                doublon = self.planifier_doublon(categorie, du_service)
+                if doublon:
+                    du_service.append(doublon)
+            plans.extend(du_service)
+        return sorted(plans, key=lambda p: p.creation)
+
+    def planifier(self, categorie):
+        sous_categorie = self.choisir_sous_categorie(categorie)
+        creation = self.date_creation(categorie)
+        quartier, latitude, longitude = self.position()
+        auteur = None if self.hasard.random() < PART_ANONYMES else self.citoyen(creation)
+        titre, description, adresse = self.rediger(sous_categorie, categorie, quartier)
+        plan = Plan(
+            categorie=categorie, sous_categorie=sous_categorie, auteur=auteur,
+            quartier=quartier, latitude=latitude, longitude=longitude,
+            titre=titre, description=description, adresse=adresse,
+            creation=creation, priorite=sous_categorie.priorite_defaut,
+        )
+        if self.hasard.random() < PART_TRANSFERTS:
+            self.planifier_transfert(plan)
+        self.planifier_traitement(plan)
+        self.planifier_retard(plan)
+        return plan
+
+    def planifier_transfert(self, plan):
+        """Le citoyen a choisi le mauvais service, qui transfère au bon."""
+        moment = heure_ouvree(plan.creation + timedelta(hours=self.hasard.uniform(2, 48)))
+        if moment >= self.fin:
+            return
+        mauvaise = self.hasard.choice([c for c in self.categories if c.pk != plan.categorie.pk])
+        liste = list(mauvaise.sous_categories.all())
+        plan.initiale = next((sc for sc in liste if sc.nom.startswith('Autre')), None) or self.hasard.choice(liste)
+        plan.categorie_initiale = mauvaise
+        plan.transfert = moment
+        plan.motif_transfert = self.hasard.choice(textes.MOTIFS_TRANSFERT).format(
+            service=plan.categorie.service or plan.categorie.nom
+        )
+
+    def planifier_traitement(self, plan):
+        hasard = self.hasard
+        delai = timedelta(days=plan.sous_categorie.delai_jours)
+        plan.echeance = plan.depart + delai
+
+        if hasard.random() < PART_REJETS:
+            prise = heure_ouvree(plan.depart + timedelta(hours=hasard.uniform(1, 24)))
+            avec_prise = hasard.random() < 0.2
+            moment = heure_ouvree(
+                (prise if avec_prise else plan.depart) + timedelta(hours=hasard.uniform(4, 96))
+            )
+            if avec_prise:
+                moment = heure_ouvree(max(moment, prise + timedelta(hours=1)))
+            if moment < self.fin:
+                if avec_prise:
+                    plan.prise_en_charge = prise
+                    plan.note_prise_en_charge = hasard.choice(textes.NOTES_PRISE_EN_CHARGE)
+                plan.statut = STATUT_REJETE
+                plan.rejet = moment
+                plan.motif_rejet = hasard.choice(textes.MOTIFS_REJET)
+                return
+
+        dans_les_delais = hasard.random() < self.profils[plan.categorie.pk]
+        facteur = hasard.uniform(0.15, 0.95) if dans_les_delais else hasard.uniform(1.05, 2.2)
+        duree = max(delai * facteur, timedelta(hours=4))
+        prise = heure_ouvree(plan.depart + duree * hasard.uniform(0.05, 0.35))
+        resolution = heure_ouvree(max(plan.depart + duree, prise + timedelta(hours=1)))
+        abandonne = hasard.random() < PART_ABANDONNES
+
+        if not abandonne and resolution < self.fin:
+            plan.statut = STATUT_RESOLU
+            plan.resolution = resolution
+            plan.note_resolution = hasard.choice(textes.NOTES_RESOLUTION)
+            if hasard.random() >= PART_DIRECTS:
+                plan.prise_en_charge = prise
+        elif prise < self.fin and not (abandonne and hasard.random() < 0.6):
+            plan.statut = STATUT_EN_COURS
+            plan.prise_en_charge = prise
+        if plan.prise_en_charge:
+            plan.note_prise_en_charge = hasard.choice(textes.NOTES_PRISE_EN_CHARGE)
+        self.planifier_priorite(plan)
+
+    def planifier_priorite(self, plan):
+        """Le service ajuste la priorité, ou déclare l'urgence, avant la clôture."""
+        hasard = self.hasard
+        if plan.prise_en_charge:
+            moment = heure_ouvree(plan.prise_en_charge + timedelta(minutes=5))
+        else:
+            moment = heure_ouvree(plan.depart + timedelta(hours=hasard.uniform(1, 12)))
+        if moment >= (plan.cloture or self.fin):
+            return
+        avant = libelle_priorite(plan.priorite, plan.urgence)
+        if plan.priorite == PRIORITE_ELEVEE and hasard.random() < 0.25:
+            plan.urgence = True
+        elif hasard.random() < 0.08:
+            plan.priorite = hasard.choice(
+                [p for p in (PRIORITE_FAIBLE, PRIORITE_MOYENNE, PRIORITE_ELEVEE) if p != plan.priorite]
+            )
+        else:
+            return
+        plan.changement_priorite = moment
+        plan.journal_priorite = f"{avant} → {libelle_priorite(plan.priorite, plan.urgence)}"
+
+    def planifier_retard(self, plan):
+        """Alerte de retard, comme la commande quotidienne alerter_retards (7 h)."""
+        alerte = timezone.make_aware(
+            datetime.combine((plan.echeance + timedelta(days=1)).date(), time(7))
+        )
+        if alerte < (plan.cloture or self.fin):
+            plan.alerte_retard = alerte
+
+    def planifier_doublon(self, categorie, plans):
+        """Un autre citoyen signale un problème déjà signalé ; le service le rattache."""
+        hasard = self.hasard
+        originaux = [
+            p for p in plans
+            if p.statut != STATUT_REJETE and p.original is None and not p.sous_categorie.sensible
+        ]
+        for _ in range(20):
+            if not originaux:
+                return None
+            original = hasard.choice(originaux)
+            fenetre = ((original.resolution or self.fin) - original.creation).total_seconds() / 3600
+            if fenetre < 8:
+                continue
+            creation = original.creation + timedelta(hours=hasard.uniform(2, min(fenetre - 4, 24 * 6)))
+            marquage = heure_ouvree(creation + timedelta(hours=hasard.uniform(1, 36)))
+            if marquage >= self.fin or marquage >= (original.resolution or self.fin):
+                continue
+            auteur = None if hasard.random() < PART_ANONYMES else self.citoyen(creation, sauf=[original.auteur])
+            titre, description, adresse = self.rediger(original.sous_categorie, categorie, original.quartier)
+            plan = Plan(
+                categorie=categorie, sous_categorie=original.sous_categorie, auteur=auteur,
+                quartier=original.quartier,
+                latitude=self.coordonnee(original.latitude, 0.0002),
+                longitude=self.coordonnee(original.longitude, 0.0002),
+                titre=titre, description=description, adresse=adresse, creation=creation,
+                priorite=original.sous_categorie.priorite_defaut, statut=STATUT_REJETE,
+                echeance=creation + timedelta(days=original.sous_categorie.delai_jours),
+                rejet=marquage, original=original,
+            )
+            # L'auteur du doublon devient un soutien du signalement d'origine
+            votants = {u.pk for u, _ in original.votes}
+            if auteur and auteur.pk != getattr(original.auteur, 'pk', None) and auteur.pk not in votants:
+                original.votes.append((auteur, marquage))
+            return plan
+        return None
+
+    def planifier_interactions(self, plan):
+        """Soutiens et commentaires des citoyens (jamais sur un signalement rejeté ou sensible)."""
+        hasard = self.hasard
+        if plan.statut == STATUT_REJETE or plan.sous_categorie.sensible:
+            return
+        fin = plan.resolution or self.fin
+
+        nombre = hasard.choices([0, 1, 2, 3, 5, 8, 12], weights=[30, 20, 15, 12, 12, 7, 4])[0]
+        if plan.urgence or plan.priorite == PRIORITE_ELEVEE:
+            nombre += hasard.randint(1, 4)
+        deja = [plan.auteur]
+        for _ in range(nombre):
+            moment = plan.creation + timedelta(hours=hasard.expovariate(1 / 48))
+            votant = self.citoyen(moment, sauf=deja) if moment < fin else None
+            if votant:
+                deja.append(votant)
+                plan.votes.append((votant, moment))
+
+        if hasard.random() < 0.3:
+            for _ in range(hasard.randint(1, 3)):
+                moment = plan.creation + timedelta(hours=hasard.uniform(1, 240))
+                auteur = self.citoyen(moment) if moment < fin else None
+                if auteur:
+                    plan.commentaires.append((auteur, moment, hasard.choice(textes.COMMENTAIRES_SOUTIEN)))
+        if plan.resolution and hasard.random() < 0.35:
+            moment = plan.resolution + timedelta(hours=hasard.uniform(2, 72))
+            auteur = (plan.auteur or self.citoyen(moment)) if moment < self.fin else None
+            if auteur:
+                plan.commentaires.append((auteur, moment, hasard.choice(textes.COMMENTAIRES_RESOLU)))
+        if plan.auteur and plan.alerte_retard and not plan.resolution and hasard.random() < 0.4:
+            moment = plan.echeance + timedelta(hours=hasard.uniform(24, 120))
+            if moment < self.fin:
+                plan.commentaires.append((plan.auteur, moment, hasard.choice(textes.COMMENTAIRES_RETARD)))
+
+    # ------------------------------------------
+    # Enregistrement
+    # ------------------------------------------
+
+    def enregistrer(self, plans):
+        for plan in plans:
+            evenements = [
+                plan.creation, plan.transfert, plan.prise_en_charge, plan.resolution,
+                plan.rejet, plan.changement_priorite,
+            ]
+            plan.objet = Signalement(
+                titre=plan.titre, description=plan.description,
+                priorite=plan.priorite, est_urgence=plan.urgence,
+                est_anonyme=plan.auteur is None, utilisateur=plan.auteur,
+                sous_categorie=plan.sous_categorie, quartier=plan.quartier,
+                latitude=plan.latitude, longitude=plan.longitude,
+                adresse_manuelle=plan.adresse, statut=self.statuts[plan.statut],
+                date_creation=plan.creation, date_resolution=plan.resolution,
+                date_modification=max(e for e in evenements if e),
+                date_echeance=plan.echeance, retard_signale=plan.alerte_retard is not None,
+            )
+        # Créés dans l'ordre chronologique : les numéros suivent les dates
+        Signalement.objects.bulk_create([p.objet for p in plans], batch_size=500)
+        doublons = [p for p in plans if p.original]
+        for plan in doublons:
+            plan.objet.doublon_de = plan.original.objet
+        Signalement.objects.bulk_update([p.objet for p in doublons], ['doublon_de'])
+
+        historiques, photos, actions, votes, commentaires = [], [], [], [], []
+        for plan in plans:
+            self.suites(plan, historiques, photos, actions, votes, commentaires)
+        HistoriqueStatut.objects.bulk_create(historiques, batch_size=1000)
+        PhotoSignalement.objects.bulk_create(photos, batch_size=1000)
+        ActionModeration.objects.bulk_create(actions, batch_size=1000)
+        Vote.objects.bulk_create(votes, batch_size=1000)
+        Commentaire.objects.bulk_create(commentaires, batch_size=1000)
+        Notification.objects.bulk_create(self.notifications, batch_size=1000)
+        return {
+            'historiques': len(historiques), 'photos': len(photos), 'actions': len(actions),
+            'votes': len(votes), 'commentaires': len(commentaires),
+            'notifications': len(self.notifications),
+        }
+
+    def suites(self, plan, historiques, photos, actions, votes, commentaires):
+        """Historique, photos, journal, notifications, votes et commentaires d'un signalement."""
+        signalement = plan.objet
+        agent = self.agents[plan.categorie.pk]
+        titre = plan.titre[:80]
+        statut = self.statuts
+
+        def historique(ancien, nouveau, admin, note, moment):
+            historiques.append(HistoriqueStatut(
+                signalement=signalement, ancien_statut=ancien, nouveau_statut=statut[nouveau],
+                admin=admin, commentaire_admin=note or None, date_changement=moment,
+            ))
+
+        def journal(admin, type_action, motif, moment):
+            actions.append(ActionModeration(
+                signalement=signalement, signalement_numero=signalement.pk,
+                signalement_titre=signalement.titre[:200], admin=admin,
+                type_action=type_action, motif=motif, date_action=moment,
+            ))
+
+        def suiveurs(moment):
+            """Auteur et citoyens qui soutenaient déjà le signalement à ce moment."""
+            return [plan.auteur] + [u for u, quand in plan.votes if quand < moment]
+
+        # Envoi
+        historique(None, STATUT_EN_ATTENTE, None, "Signalement créé", plan.creation)
+        self.photo(photos, signalement, 'avant', self.images_avant[plan.categorie.pk], None, plan.creation)
+        arrivee = plan.initiale or plan.sous_categorie
+        categorie_arrivee = plan.categorie_initiale if plan.transfert else plan.categorie
+        echeance_arrivee = plan.creation + timedelta(days=arrivee.delai_jours)
+        self.notifier(
+            [self.agents[categorie_arrivee.pk]], Notification.NOUVEAU,
+            f"Nouveau signalement : « {titre} »",
+            f"{arrivee.nom} — {plan.quartier.nom}. "
+            f"À traiter avant le {timezone.localtime(echeance_arrivee):%d/%m/%Y}.",
+            signalement, plan.creation, gestion=True,
+        )
+
+        if plan.transfert:
+            ancien_service = plan.categorie_initiale.service or plan.categorie_initiale.nom
+            journal(
+                self.agents[categorie_arrivee.pk], 'transfert',
+                f"{plan.categorie_initiale.nom} › {plan.initiale.nom} → "
+                f"{plan.categorie.nom} › {plan.sous_categorie.nom}. {plan.motif_transfert}",
+                plan.transfert,
+            )
+            self.notifier(
+                [agent], Notification.TRANSFERT,
+                f"Signalement transféré à votre service : « {titre} »",
+                f"Transféré par {ancien_service}. {plan.motif_transfert}",
+                signalement, plan.transfert, gestion=True,
+            )
+            self.notifier(
+                [plan.auteur], Notification.TRANSFERT,
+                f"Votre signalement « {titre} » est confié à "
+                f"{plan.categorie.service or plan.categorie.nom}",
+                plan.motif_transfert, signalement, plan.transfert,
+            )
+
+        if plan.changement_priorite:
+            journal(agent, 'priorite', plan.journal_priorite, plan.changement_priorite)
+
+        precedent = statut[STATUT_EN_ATTENTE]
+        if plan.prise_en_charge:
+            historique(precedent, STATUT_EN_COURS, agent, plan.note_prise_en_charge, plan.prise_en_charge)
+            self.notifier(
+                suiveurs(plan.prise_en_charge), Notification.STATUT,
+                f"Le signalement « {titre} » est pris en charge par "
+                f"{plan.categorie.service or 'Le service concerné'}",
+                plan.note_prise_en_charge or '', signalement, plan.prise_en_charge,
+            )
+            precedent = statut[STATUT_EN_COURS]
+
+        if plan.resolution:
+            self.photo(
+                photos, signalement, 'apres', self.image_apres, agent,
+                plan.resolution - timedelta(minutes=2),
+            )
+            historique(precedent, STATUT_RESOLU, agent, plan.note_resolution, plan.resolution)
+            self.notifier(
+                suiveurs(plan.resolution), Notification.STATUT,
+                f"Le signalement « {titre} » est résolu",
+                plan.note_resolution, signalement, plan.resolution,
+            )
+
+        if plan.rejet:
+            if plan.original:
+                original = plan.original.objet
+                motif = f"Doublon du signalement n° {original.pk} « {original.titre[:80]} »"
+                journal(agent, 'doublon', motif, plan.rejet)
+                historique(precedent, STATUT_REJETE, agent, motif, plan.rejet)
+                self.notifier(
+                    [plan.auteur], Notification.DOUBLON,
+                    f"Votre signalement « {titre} » était déjà signalé",
+                    MESSAGE_DOUBLON, original, plan.rejet,
+                )
+            else:
+                journal(agent, 'rejet', plan.motif_rejet, plan.rejet)
+                historique(precedent, STATUT_REJETE, agent, plan.motif_rejet, plan.rejet)
+                self.notifier(
+                    [plan.auteur], Notification.REJET,
+                    f"Votre signalement « {titre} » n'a pas été retenu",
+                    f"Motif : {plan.motif_rejet}", signalement, plan.rejet,
+                )
+
+        if plan.alerte_retard:
+            jours = (plan.alerte_retard - plan.echeance).days
+            self.notifier(
+                [agent], Notification.RETARD, f"En retard : « {titre} »",
+                f"Délai cible dépassé depuis {jours} jour{'s' if jours > 1 else ''} "
+                f"({plan.sous_categorie.nom}, {plan.quartier.nom}).",
+                signalement, plan.alerte_retard, gestion=True,
+            )
+
+        for votant, moment in plan.votes:
+            votes.append(Vote(utilisateur=votant, signalement=signalement, date_vote=moment))
+        for auteur, moment, texte in plan.commentaires:
+            commentaires.append(Commentaire(
+                utilisateur=auteur, signalement=signalement, contenu=texte, date_commentaire=moment,
+            ))
+            if plan.auteur and auteur.pk != plan.auteur.pk:
+                self.notifier(
+                    [plan.auteur], Notification.COMMENTAIRE,
+                    f"Nouveau commentaire sur « {titre} »", texte[:200], signalement, moment,
+                )
+
+    def photo(self, photos, signalement, moment, octets, auteur, date):
+        chemin = f'{DOSSIER_PHOTOS}/s{signalement.pk}-{moment}.jpg'
+        photos.append(PhotoSignalement(
+            signalement=signalement, fichier=chemin, moment=moment,
+            ajoutee_par=auteur, date_upload=date,
+        ))
+        self.fichiers.append((chemin, octets))
+
+    def notifier(self, destinataires, type_notification, titre, message, signalement, moment, gestion=False):
+        """Comme notifications.services.notifier(), sans email, à la date de l'action."""
+        vus = set()
+        for destinataire in destinataires:
+            if destinataire is None or destinataire.pk in vus:
+                continue
+            vus.add(destinataire.pk)
+            recente = moment > self.fin - timedelta(days=3)
+            self.notifications.append(Notification(
+                destinataire=destinataire, signalement=signalement, type=type_notification,
+                titre=titre[:200], message=message,
+                lien=lien_signalement(signalement, gestion=gestion),
+                lue=self.hasard.random() < (0.3 if recente else 0.9),
+                date_creation=moment,
+            ))
+
+    def ecrire_photos(self):
+        dossier = Path(settings.MEDIA_ROOT) / DOSSIER_PHOTOS
+        shutil.rmtree(dossier, ignore_errors=True)
+        dossier.mkdir(parents=True, exist_ok=True)
+        for chemin, octets in self.fichiers:
+            (Path(settings.MEDIA_ROOT) / chemin).write_bytes(octets)
+
+
+class Command(BaseCommand):
+    help = (
+        "Crée des comptes et des signalements de démonstration (août à décembre "
+        "2026) dans la base de développement. Réservé à DEBUG=True."
+    )
+
+    def add_arguments(self, parser):
+        parser.add_argument(
+            '--par-service', type=int, default=50,
+            help="Nombre minimum de signalements par service (50 par défaut).",
+        )
+        parser.add_argument(
+            '--graine', type=int, default=2026,
+            help="Graine du hasard : la même graine donne les mêmes données.",
+        )
+        parser.add_argument(
+            '--reinitialiser', action='store_true',
+            help="Retire d'abord les données de démonstration existantes.",
+        )
+        parser.add_argument(
+            '--supprimer', action='store_true',
+            help="Retire les données de démonstration, sans en recréer.",
+        )
+
+    def handle(self, *args, par_service, graine, reinitialiser, supprimer, **options):
+        if not settings.DEBUG:
+            raise CommandError(
+                "Réservé au poste de développement (DEBUG=True) : les comptes de "
+                "démonstration ont des mots de passe publics, jamais en production."
+            )
+        if par_service < 1:
+            raise CommandError("--par-service doit valoir au moins 1.")
+
+        if supprimer:
+            with transaction.atomic():
+                nb_signalements, nb_comptes = supprimer_demo()
+            shutil.rmtree(Path(settings.MEDIA_ROOT) / DOSSIER_PHOTOS, ignore_errors=True)
+            self.stdout.write(self.style.SUCCESS(
+                f"{nb_signalements} signalement(s) et {nb_comptes} compte(s) de démonstration retirés."
+            ))
+            return
+        if comptes_demo().exists() and not reinitialiser:
+            raise CommandError(
+                "Les données de démonstration existent déjà. Relancez avec "
+                "--reinitialiser pour les recréer, ou --supprimer pour les retirer."
+            )
+
+        with transaction.atomic(), dates_libres(*MODELES_GENERES):
+            if reinitialiser:
+                supprimer_demo()
+            generateur = Generateur(graine, par_service)
+            generateur.creer_comptes()
+            plans = generateur.planifier_tout()
+            totaux = generateur.enregistrer(plans)
+        generateur.ecrire_photos()
+        self.bilan(generateur, plans, totaux)
+
+    def bilan(self, generateur, plans, totaux):
+        for categorie in generateur.categories:
+            du_service = [p for p in plans if p.categorie.pk == categorie.pk]
+            compte = {code: sum(p.statut == code for p in du_service) for code in generateur.statuts}
+            retards = sum(
+                p.statut not in (STATUT_RESOLU, STATUT_REJETE) and p.echeance < generateur.fin
+                for p in du_service
+            )
+            self.stdout.write(
+                f"{categorie.service or categorie.nom} ({generateur.noms_agents[categorie.pk]}) : "
+                f"{len(du_service)} signalements — {compte[STATUT_RESOLU]} résolus, "
+                f"{compte[STATUT_EN_COURS]} en cours, {compte[STATUT_EN_ATTENTE]} en attente, "
+                f"{compte[STATUT_REJETE]} rejetés, {retards} en retard"
+            )
+        self.stdout.write(
+            f"{totaux['historiques']} changements de statut, {totaux['photos']} photos, "
+            f"{totaux['votes']} soutiens, {totaux['commentaires']} commentaires, "
+            f"{totaux['notifications']} notifications, {totaux['actions']} lignes de journal."
+        )
+        self.stdout.write(self.style.SUCCESS(
+            f"{len(plans)} signalements du {generateur.debut:%d/%m/%Y} au {generateur.fin:%d/%m/%Y}. "
+            f"Comptes : {len(generateur.agents)} agents (mot de passe {MOT_DE_PASSE_AGENTS}), "
+            f"{len(CITOYENS)} citoyens ibraa à ibraaz (mot de passe {MOT_DE_PASSE_CITOYENS})."
+        ))

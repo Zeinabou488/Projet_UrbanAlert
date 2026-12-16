@@ -1,0 +1,105 @@
+# ==========================================
+# TESTS : COMMANDE generer_demo (données de démonstration)
+# ==========================================
+
+import shutil
+import tempfile
+from datetime import datetime
+from io import StringIO
+from pathlib import Path
+
+from django.core.management import call_command
+from django.core.management.base import CommandError
+from django.test import TestCase, override_settings
+from django.utils import timezone
+
+from notifications.models import Notification
+from signalements.models import CategorieProbleme, HistoriqueStatut, Signalement
+from utilisateurs.models import Utilisateur
+
+DOSSIER_MEDIA = tempfile.mkdtemp(prefix='urbanalert-demo-')
+DEMO = '@demo.urbanalert.test'
+
+
+@override_settings(MEDIA_ROOT=DOSSIER_MEDIA)
+class GenererDemoTests(TestCase):
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(DOSSIER_MEDIA, ignore_errors=True)
+        super().tearDownClass()
+
+    def lancer(self, *options):
+        with override_settings(DEBUG=True):
+            call_command('generer_demo', '--par-service', '3', *options, stdout=StringIO())
+
+    def test_refusee_hors_du_poste_de_developpement(self):
+        with self.assertRaises(CommandError):
+            call_command('generer_demo', stdout=StringIO())
+        self.assertFalse(Utilisateur.objects.filter(email__endswith=DEMO).exists())
+
+    def test_comptes_des_services_et_des_citoyens(self):
+        self.lancer()
+        voirie = Utilisateur.objects.get(username='ibravoir')
+        self.assertTrue(voirie.est_agent)
+        self.assertEqual(voirie.service.service, 'Service de la voirie')
+        self.assertTrue(voirie.check_password('123456789'))
+        self.assertEqual(
+            Utilisateur.objects.get(username='ibraeaup').service.nom, 'Eau potable'
+        )
+        self.assertEqual(Utilisateur.objects.filter(role__nom='Agent de service').count(), 9)
+
+        citoyens = Utilisateur.objects.filter(username__in=['ibraa', 'ibraz', 'ibraaa', 'ibraaz'])
+        self.assertEqual(citoyens.count(), 4)
+        self.assertTrue(citoyens.first().check_password('1234'))
+        self.assertEqual(Utilisateur.objects.filter(email__endswith=DEMO).count(), 9 + 52)
+
+    def test_signalements_coherents(self):
+        self.lancer()
+        for categorie in CategorieProbleme.objects.all():
+            self.assertGreaterEqual(
+                Signalement.objects.filter(sous_categorie__categorie=categorie).count(), 3
+            )
+        debut = timezone.make_aware(datetime(2026, 8, 1))
+        self.assertFalse(Signalement.objects.filter(date_creation__lt=debut).exists())
+        self.assertFalse(Signalement.objects.filter(date_creation__gt=timezone.now()).exists())
+
+        # Règle du site : pas de « résolu » sans photo de fin de travaux
+        resolus = Signalement.objects.filter(statut__code='resolu')
+        self.assertTrue(resolus.exists())
+        self.assertFalse(resolus.exclude(photos__moment='apres').exists())
+        self.assertFalse(resolus.filter(date_resolution__isnull=True).exists())
+
+        # Chaque signalement a son historique, qui part de la création
+        self.assertEqual(
+            HistoriqueStatut.objects.filter(ancien_statut__isnull=True).count(),
+            Signalement.objects.count(),
+        )
+        # Un doublon est rejeté et pointe vers son original
+        for doublon in Signalement.objects.filter(doublon_de__isnull=False):
+            self.assertEqual(doublon.statut.code, 'rejete')
+        # Les agents sont prévenus des nouveaux signalements
+        self.assertTrue(Notification.objects.filter(
+            type=Notification.NOUVEAU, destinataire__username='ibravoir'
+        ).exists())
+        # Les photos existent sur le disque
+        photo = Signalement.objects.first().photos.first()
+        self.assertTrue((Path(DOSSIER_MEDIA) / photo.fichier.name).exists())
+
+    def test_relance_reinitialisation_et_suppression(self):
+        self.lancer()
+        with self.assertRaises(CommandError):
+            self.lancer()
+        self.lancer('--reinitialiser')
+        self.assertEqual(Utilisateur.objects.filter(username='ibravoir').count(), 1)
+
+        self.lancer('--supprimer')
+        self.assertFalse(Utilisateur.objects.filter(email__endswith=DEMO).exists())
+        self.assertFalse(Signalement.tous.exists())
+        self.assertFalse((Path(DOSSIER_MEDIA) / 'signalements' / 'demo').exists())
+
+    def test_ne_touche_pas_aux_vrais_comptes(self):
+        Utilisateur.objects.create_user('ibravoir', 'vrai@exemple.test', 'x')
+        with self.assertRaises(CommandError):
+            self.lancer()
+        self.assertEqual(Utilisateur.objects.filter(username='ibravoir').count(), 1)
