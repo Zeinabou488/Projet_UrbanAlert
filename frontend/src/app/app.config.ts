@@ -1,4 +1,4 @@
-import { registerLocaleData } from '@angular/common';
+import { ViewportScroller, registerLocaleData } from '@angular/common';
 import { provideHttpClient, withXsrfConfiguration } from '@angular/common/http';
 import localeFr from '@angular/common/locales/fr';
 import {
@@ -31,6 +31,13 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(withXsrfConfiguration({ cookieName: 'csrftoken', headerName: 'X-CSRFToken' })),
     { provide: LOCALE_ID, useValue: 'fr' },
     { provide: TitleStrategy, useClass: TitreUrbanAlert },
+    // Les ancres (/profil#points) s'arrêtent sous l'en-tête collant
+    provideAppInitializer(() => {
+      inject(ViewportScroller).setOffset(() => {
+        const entete = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--entete'));
+        return [0, (entete || 64) + 16];
+      });
+    }),
     // Session et référentiel connus avant le premier affichage
     provideAppInitializer(() => {
       const session = inject(Session);

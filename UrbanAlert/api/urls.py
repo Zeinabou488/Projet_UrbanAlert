@@ -25,6 +25,7 @@ urlpatterns = [
     path('commentaires/<int:pk>/', public.supprimer_commentaire, name='api_commentaire'),
     path('mes-signalements/', public.mes_signalements, name='api_mes_signalements'),
     path('transparence/', public.transparence, name='api_transparence'),
+    path('classement/', public.classement, name='api_classement'),
 
     # Compte
     path('compte/connexion/', compte.connexion, name='api_connexion'),
@@ -36,6 +37,7 @@ urlpatterns = [
     path('compte/email/confirmer/', compte.confirmer_email, name='api_confirmer_email'),
     path('notifications/', compte.notifications, name='api_notifications'),
     path('notifications/<int:pk>/ouverte/', compte.notification_ouverte, name='api_notification_ouverte'),
+    path('compte/points/', compte.mes_points, name='api_mes_points'),
     path('compte/mot-de-passe/', compte.changer_mot_de_passe, name='api_mot_de_passe'),
     path('compte/mot-de-passe/oublie/', compte.mot_de_passe_oublie, name='api_mot_de_passe_oublie'),
     path('compte/mot-de-passe/reinitialiser/', compte.reinitialiser_mot_de_passe, name='api_reinitialiser'),

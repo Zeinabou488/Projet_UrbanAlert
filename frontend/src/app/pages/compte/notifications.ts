@@ -84,6 +84,7 @@ import { DateLonguePipe, TempsRelatifPipe, NomServicePipe } from '../../partage/
     .pictogramme[data-type='statut'] { background: var(--mangrove-pale); color: var(--mangrove-texte); }
     .pictogramme[data-type='rejet'], .pictogramme[data-type='suppression'], .pictogramme[data-type='retard'] { background: var(--laterite-pale); color: var(--laterite-texte); }
     .pictogramme[data-type='nouveau'], .pictogramme[data-type='transfert'] { background: var(--lagune-pale); color: var(--lagune-texte); }
+    .pictogramme[data-type='points'] { background: var(--signal-pale); color: var(--ambre-texte); }
     .texte { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.2rem; }
     .texte a { color: var(--encre); font-weight: 650; text-decoration: none; }
     .texte a:hover { text-decoration: underline; }

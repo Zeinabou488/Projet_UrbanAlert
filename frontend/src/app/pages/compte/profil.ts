@@ -13,10 +13,11 @@ import { Icone } from '../../partage/icone';
 import { Avatar, DateLonguePipe } from '../../partage/outils';
 import { ErreursFormulaire } from './cadre';
 import { LIBELLES_ROBUSTESSE, robustesse } from './inscription';
+import { MesPointsComposant } from './mes-points';
 
 @Component({
   selector: 'ua-page-profil',
-  imports: [FormsModule, Icone, Avatar, DateLonguePipe],
+  imports: [FormsModule, Icone, Avatar, DateLonguePipe, MesPointsComposant],
   templateUrl: './profil.html',
   styleUrls: ['./formulaires.scss', './profil.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

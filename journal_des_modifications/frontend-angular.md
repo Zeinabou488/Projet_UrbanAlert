@@ -117,11 +117,12 @@ enlevé de l'en-tête et de la barre de gestion).
 | `/signaler` | **Visiteurs et citoyens seulement** (un agent de service est renvoyé vers la gestion). Formulaire en 4 étapes (le problème, le lieu, les détails, vérification) : 9 catégories puis le type précis, **service destinataire et délai affichés**, **signalements semblables à moins de 100 m proposés** (bouton « Moi aussi »), avertissement pour les sujets sensibles non publiés ; plus de choix de priorité ni d'urgence ; description de 15 à 3 000 caractères ; brouillon conservé si on recharge la page, géolocalisation, jusqu'à 4 photos, barre de progression |
 | `/carte` | Carte plein écran avec filtres (panneau à gauche, boutons + et − en haut à droite pour ne pas le chevaucher) (statuts, urgences, catégories avec leur nombre) ; ne charge que la zone affichée et **regroupe les points** quand ils sont nombreux (pastille chiffrée, un clic zoome dessus) |
 | `/transparence` | Chiffres publics par service et par commune (30 jours, 3 mois, 12 mois, depuis le début), en cartes sur téléphone |
+| `/classement` | **Classement des citoyens** : les 20 premiers (rang, podium, niveau, problèmes résolus, points), « Votre place », barème et niveaux. Voir [points-et-niveaux.md](points-et-niveaux.md) |
 | `/notifications` | Notifications du compte (aussi par la cloche de l'en-tête, rafraîchie chaque minute). **Une notification devient lue quand on l'ouvre**, et seulement ainsi : plus de « Tout marquer comme lu » ni de bouton « Marquer comme lue » ; un badge « N à lire » les compte |
 | `/compte/email/:jeton` | Confirmation d'une nouvelle adresse email |
 | `/connexion`, `/inscription` | Comptes ; lien pour renvoyer l'email d'activation si besoin |
 | `/compte/activation/...`, `/mot-de-passe-oublie`, `/compte/mot-de-passe/nouveau/...` | Liens reçus par email |
-| `/mes-signalements`, `/profil` | Suivi de ses signalements (pas pour un agent de service) (onglet « Retirés » avec le motif) ; profil, mot de passe, nouvelle adresse « en attente de confirmation », interrupteur des emails de notification |
+| `/mes-signalements`, `/profil` | Suivi de ses signalements (pas pour un agent de service) (onglet « Retirés » avec le motif) ; profil, **section « Mes points »** pour un citoyen (`/profil#points` : total, niveau et progression, barème, historique), mot de passe, nouvelle adresse « en attente de confirmation », interrupteur des emails de notification |
 
 Les anciennes adresses `/dashboard-admin` redirigent vers `/gestion`.
 
@@ -180,9 +181,20 @@ des travaux pour « résolu ».
 - Repères colorés par statut ; les urgences ouvertes pulsent ; les résolus
   sont estompés.
 - **Chargement par zone** : à chaque déplacement (après 250 ms d'arrêt), la
-  carte demande seulement les signalements de la zone visible. Au-delà de
-  300 points (sous le zoom 17), le serveur les regroupe par cases : une
-  pastille indique le nombre, un clic zoome de deux niveaux dessus.
+  carte demande seulement les signalements de la zone visible. C'est vrai
+  pour la carte plein écran **et pour la carte de la liste** `/signalements`.
+- **Les nombres des pastilles** : quand la zone affichée contient plus de
+  300 signalements (et sous le zoom 17), le serveur découpe la zone en cases
+  d'un quart de tuile de carte au zoom courant. Une case de plus de
+  3 signalements devient une pastille ; son nombre est le nombre de
+  signalements de la case, placée à leur position moyenne. En zoomant, les
+  cases rétrécissent : les pastilles se séparent, puis disparaissent au
+  zoom 17.
+- **Clic sur une pastille** : sur la carte plein écran et la carte de la
+  liste, zoom de deux niveaux dessus. Sur l'accueil (carte vitrine sans
+  boutons de zoom), le clic **ouvre la carte plein écran au niveau du
+  quartier** (`/carte?lat=…&lng=…&zoom=15`), où les signalements
+  apparaissent un par un et où l'on peut dézoomer.
 
 ## 7. Accessibilité et confort
 
@@ -255,6 +267,10 @@ des travaux pour « résolu ».
 | Boutons + et − de la carte plein écran par-dessus le panneau des filtres | Les deux en haut à gauche | Boutons déplacés en haut à droite (`coinZoom`) |
 | Filtres de la page des comptes collés au bord du panneau | Les marges de la barre n'existaient que dans la page des signalements | Marges et séparation propres à la page des comptes |
 | Notification de retrait menant à une page introuvable | Lien `/compte/mes-signalements` au lieu de `/mes-signalements` | Lien corrigé + redirection de l'ancienne adresse + test |
+| Accueil : un clic sur une pastille zoomait encore et encore, sans moyen de dézoomer | La carte de l'accueil ne redemandait jamais les signalements : la pastille ne se séparait pas, et cette carte n'a pas de boutons de zoom | Le clic ouvre la carte plein écran sur le quartier (zoom 15) |
+| Carte de la liste : les pastilles ne se séparaient jamais en zoomant | Elle ne chargeait qu'une vue d'ensemble, une seule fois | Elle recharge la zone affichée à chaque zoom ou déplacement |
+| « Mes signalements » sur deux lignes dans le menu à 1024 px | Un lien de plus (« Classement ») dans le menu | Liens resserrés entre 900 et 1180 px, jamais coupés |
+| Le lien `/profil#points` arrêtait la section sous l'en-tête collant | Le défilement vers une ancre d'Angular ignore `scroll-padding-top` | Décalage de la hauteur de l'en-tête réglé pour tout le site (`app.config.ts`) |
 
 ## 10. Limites connues
 

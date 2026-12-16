@@ -25,6 +25,7 @@ doit faire après un `git pull`.
 | [bilan-et-audit.md](bilan-et-audit.md) | **Bilan du projet, pen test (toutes les failles corrigées), logique métier, design, fonctionnalités faites et à faire** |
 | [donnees-locales.md](donnees-locales.md) | Nettoyage des données, des fichiers et du code (ce qui a été supprimé et pourquoi) |
 | [donnees-de-demonstration.md](donnees-de-demonstration.md) | **Commande `generer_demo` :** comptes de test des 9 services et de 52 citoyens, 570 signalements d'août à décembre 2026 pour tester les statistiques |
+| [points-et-niveaux.md](points-et-niveaux.md) | **Points des citoyens :** gagnés à la résolution selon la gravité, niveaux (Habitant → Pilier de la ville), classement public, historique pour une future rémunération, commande `recalculer_points` |
 
 ## Où en est le projet
 
@@ -38,13 +39,14 @@ doit faire après un `git pull`.
 | Données de démonstration (commande `generer_demo`) | `donnees-demo` | Fusionné dans `main` (pull request #4) ; base `alert` d'Ibrahima remplie. Pour remplir la sienne : `python manage.py generer_demo` |
 | Retours d'Ibrahima : agents sans « Signaler », notifications lues à l'ouverture, couleurs des statistiques, tri aligné, lien OpenStreetMap retiré | `retours-agent-et-affichage` | Fusionné dans `main` (pull request #5) ; rien à migrer, relancer `npm run build` après le `git pull` |
 | Filtres alignés sur toutes les pages (grille de menus, tri sur la ligne des résultats, zoom de la carte) | `filtres-alignes` | Fusionné dans `main` (pull request #6) ; rien à migrer, relancer `npm run build` après le `git pull` |
+| **Carte : les pastilles ne bloquent plus le zoom ; points, niveaux et classement des citoyens** | `carte-accueil-et-points` | Pull request en attente. **Après le `git pull` : `migrate`, `recalculer_points`, `npm run build`** (voir [points-et-niveaux.md](points-et-niveaux.md)) |
 | Proposition « plateforme nationale » | `maquettes/` (hors git) | En attente de décision |
 
 ## Tests automatiques
 
 | Partie | Commande | Résultat |
 |---|---|---|
-| Django (API, règles métier, sécurité, services, données de démonstration) | `cd UrbanAlert && python manage.py test` | 101 tests, OK |
+| Django (API, règles métier, sécurité, services, points, données de démonstration) | `cd UrbanAlert && python manage.py test` | 112 tests, OK |
 | Angular (gardes de navigation) | `cd frontend && npx ng test --watch=false` | 8 tests, OK |
 
 ## En résumé, après le `git pull` de la refonte

@@ -7,11 +7,13 @@
 # Cela vaut aussi pour ses commentaires sur son propre signalement.
 # ==========================================
 
+from points.services import gagne_des_points, niveau
 from signalements.models import PhotoSignalement, Signalement
 
 LIBELLES_PRIORITE = dict(Signalement.PRIORITE_CHOICES)
 
-AUTEUR_MASQUE = {'username': "Auteur du signalement", 'initiales': 'AS', 'photo': None}
+# Sans niveau non plus : il pourrait aider à reconnaître l'auteur
+AUTEUR_MASQUE = {'username': "Auteur du signalement", 'initiales': 'AS', 'photo': None, 'niveau': None}
 
 
 def date_iso(valeur):
@@ -48,12 +50,21 @@ def service_de(utilisateur):
     return categorie(utilisateur.service)
 
 
+def niveau_public(utilisateur):
+    """Niveau affiché à côté du nom (citoyens ayant déjà gagné des points)."""
+    if utilisateur.points <= 0:
+        return None
+    n = niveau(utilisateur.points)
+    return {'code': n['code'], 'nom': n['nom']}
+
+
 def utilisateur_public(utilisateur):
     """Ce que tout le monde peut voir d'un compte (commentaires...)."""
     return {
         'username': utilisateur.username,
         'initiales': initiales(utilisateur.username),
         'photo': url_fichier(utilisateur.photo_profil),
+        'niveau': niveau_public(utilisateur),
     }
 
 
@@ -76,6 +87,10 @@ def utilisateur_session(utilisateur):
         'recevoir_emails': utilisateur.recevoir_emails,
         'notifications_non_lues': utilisateur.notifications.filter(lue=False).count(),
         'date_creation': date_iso(utilisateur.date_creation),
+        # Points et niveau : citoyens seulement (les services n'en gagnent pas)
+        'gagne_des_points': gagne_des_points(utilisateur),
+        'points': utilisateur.points,
+        'niveau': niveau(utilisateur.points),
     }
 
 
@@ -283,4 +298,23 @@ def detail_signalement(s, utilisateur, gestion=False, identite=False):
         'commentaires': [
             commentaire(c, utilisateur, s, gestion, identite) for c in commentaires
         ],
+    }
+
+
+# ------------------------------------------
+# Points
+# ------------------------------------------
+
+def mouvement_points(m):
+    """Une ligne de l'historique des points."""
+    lien = None
+    if m.signalement_id and m.signalement.date_suppression is None:
+        lien = m.signalement_id
+    return {
+        'id': m.pk,
+        'date': date_iso(m.date),
+        'points': m.points,
+        'motif': m.motif,
+        'libelle': m.libelle,
+        'signalement': lien,
     }

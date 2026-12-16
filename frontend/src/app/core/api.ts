@@ -11,12 +11,14 @@ import { Observable, catchError, throwError } from 'rxjs';
 import {
   Accueil,
   Carte,
+  Classement,
   Commentaire,
   Delais,
   DetailGestion,
   DetailPublic,
   ErreurApi,
   Filtres,
+  MesPoints,
   MesSignalements,
   Page,
   PageGestion,
@@ -100,6 +102,8 @@ export class Api {
     return this.get<{ resultats: SignalementProche[] }>('signalements/proches/', parametres({ lat, lng, categorie }));
   }
   transparence(periode = '') { return this.get<Transparence>('transparence/', parametres({ periode })); }
+  /** Citoyens qui ont fait résoudre le plus de problèmes. */
+  classement() { return this.get<Classement>('classement/'); }
   signalement(id: number) { return this.get<DetailPublic>(`signalements/${id}/`); }
 
   /** Envoi avec suivi de progression (photos sur réseau mobile). */
@@ -142,6 +146,8 @@ export class Api {
   }
   /** Une notification devient lue quand on l'ouvre (pas de « tout marquer comme lu »). */
   notificationOuverte(id: number) { return this.post<{ non_lues: number }>(`notifications/${id}/ouverte/`, {}); }
+  /** Total, niveau et historique de mes points (citoyen). */
+  mesPoints(page = 1) { return this.get<MesPoints>('compte/points/', parametres({ page })); }
 
   // --- Gestion ---
   tableauDeBord() { return this.get<TableauDeBord>('gestion/tableau-de-bord/'); }

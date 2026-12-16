@@ -94,6 +94,7 @@
           <p class="auteur">
             @if (s.auteur; as a) {
               <ua-avatar [photo]="a.photo" [initiales]="a.initiales" [taille]="28" />Signalé par <strong>{{ a.username }}</strong>
+              @if (a.niveau; as n) { <ua-niveau [niveau]="n" [compact]="true" /> }
             } @else {
               <span class="anonyme"><ua-icone nom="oeil-barre" [taille]="15" /></span>Signalement anonyme
             }
@@ -113,6 +114,7 @@
                   <div class="bulle-commentaire">
                     <div class="tete-commentaire">
                       <strong>{{ c.auteur.username }}</strong>
+                      @if (c.auteur.niveau; as n) { <ua-niveau [niveau]="n" [compact]="true" /> }
                       @if (c.de_l_auteur && c.auteur.username !== 'Auteur du signalement') { <span class="mention-auteur">auteur</span> }
                       <time [attr.datetime]="c.date" [title]="c.date | dateLongue: true">{{ c.date | relatif }}</time>
                       @if (c.est_a_moi) {
