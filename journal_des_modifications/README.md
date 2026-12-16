@@ -36,14 +36,15 @@ doit faire après un `git pull`.
 | Interface refaite en Angular | `refonte-angular` | Fusionné dans `main` (pull request #3) |
 | **Services, délais, notifications, doublons, transparence, failles du pen test** | `refonte-angular` | Fusionné dans `main` (pull request #3) ; base `alert` d'Ibrahima migrée. **Après le `git pull` : sauvegarde puis `migrate`** (voir plus bas) |
 | Données de démonstration (commande `generer_demo`) | `donnees-demo` | Fusionné dans `main` (pull request #4) ; base `alert` d'Ibrahima remplie. Pour remplir la sienne : `python manage.py generer_demo` |
+| Retours d'Ibrahima : agents sans « Signaler », notifications lues à l'ouverture, couleurs des statistiques, tri aligné, lien OpenStreetMap retiré | `retours-agent-et-affichage` | Pull request ouverte, en attente de relecture |
 | Proposition « plateforme nationale » | `maquettes/` (hors git) | En attente de décision |
 
 ## Tests automatiques
 
 | Partie | Commande | Résultat |
 |---|---|---|
-| Django (API, règles métier, sécurité, services, données de démonstration) | `cd UrbanAlert && python manage.py test` | 100 tests, OK |
-| Angular (gardes de navigation) | `cd frontend && npx ng test --watch=false` | 6 tests, OK |
+| Django (API, règles métier, sécurité, services, données de démonstration) | `cd UrbanAlert && python manage.py test` | 101 tests, OK |
+| Angular (gardes de navigation) | `cd frontend && npx ng test --watch=false` | 8 tests, OK |
 
 ## En résumé, après le `git pull` de la refonte
 

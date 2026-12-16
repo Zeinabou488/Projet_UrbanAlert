@@ -1,6 +1,7 @@
 // ==========================================
 // CLOCHE DES NOTIFICATIONS (en-tête du site et de l'espace de gestion)
 // Le compteur est relu toutes les minutes quand l'onglet est visible.
+// Une notification devient lue quand on l'ouvre, jamais en bloc.
 // ==========================================
 
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
@@ -45,7 +46,7 @@ export const ICONES_NOTIFICATION: Record<NotificationSite['type'], string> = {
         <div class="tete">
           <strong>Notifications</strong>
           @if (session.nonLues() > 0) {
-            <button cdkMenuItem type="button" class="tout-lire" (cdkMenuItemTriggered)="toutLire()">Tout marquer comme lu</button>
+            <span class="a-lire">{{ session.nonLues() }} à lire</span>
           }
         </div>
         @if (chargement()) {
@@ -91,9 +92,7 @@ export const ICONES_NOTIFICATION: Record<NotificationSite['type'], string> = {
     }
     .tete { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
       padding: 0.55rem 0.6rem 0.6rem; border-bottom: 1px solid var(--trait); margin-bottom: 0.25rem; }
-    .tout-lire { border: 0; background: none; color: var(--lagune-texte); font-weight: 700; font-size: var(--t-sm);
-      padding: 0.35rem 0.4rem; min-height: 32px; border-radius: var(--r-s);
-      &:hover, &:focus { outline: none; background: var(--lagune-pale); } }
+    .a-lire { color: var(--texte-2); font-size: var(--t-sm); font-weight: 600; }
     .ligne {
       display: flex; gap: 0.7rem; padding: 0.6rem; border-radius: var(--r-s); color: var(--texte); text-decoration: none;
       &:hover, &:focus { outline: none; background: var(--surface-2); }
@@ -167,16 +166,10 @@ export class Cloche {
     if (n.lue) return;
     this.liste.update((l) => l.map((x) => (x.id === n.id ? { ...x, lue: true } : x)));
     try {
-      const r = await firstValueFrom(this.api.notificationsLues([n.id]));
+      const r = await firstValueFrom(this.api.notificationOuverte(n.id));
       this.session.definirNonLues(r.non_lues);
     } catch {
       // sans gravité : elle restera non lue
     }
-  }
-
-  protected async toutLire() {
-    this.liste.update((l) => l.map((x) => ({ ...x, lue: true })));
-    const r = await firstValueFrom(this.api.notificationsLues());
-    this.session.definirNonLues(r.non_lues);
   }
 }

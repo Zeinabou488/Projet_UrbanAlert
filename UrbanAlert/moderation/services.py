@@ -347,7 +347,7 @@ def moderer(signalement, action, motif, admin):
                     [signalement.utilisateur], Notification.SUPPRESSION,
                     f"Votre signalement « {signalement.titre[:80]} » a été retiré du site",
                     message=f"Motif : {motif}", signalement=None,
-                    lien='/compte/mes-signalements', sauf=admin,
+                    lien='/mes-signalements', sauf=admin,
                 )
             return
 

@@ -11,6 +11,7 @@ import { Subscription } from 'rxjs';
 
 import { Api } from '../../core/api';
 import { CodeStatut, GroupeCarte, PointCarte, ZoneCarte } from '../../core/modeles';
+import { Session } from '../../core/session';
 import { ReferentielStore } from '../../core/referentiel';
 import { Carte } from '../../partage/carte';
 import { Icone, iconeCategorie } from '../../partage/icone';
@@ -66,7 +67,9 @@ import { PlurielPipe } from '../../partage/outils';
             </ul>
             <div class="pied">
               <button type="button" class="btn btn-fantome btn-sm" (click)="reinitialiser()">Tout afficher</button>
-              <a routerLink="/signaler" class="btn btn-signal btn-sm"><ua-icone nom="plus" [taille]="16" [epaisseur]="2.6" />Signaler</a>
+              @if (session.peutSignaler()) {
+                <a routerLink="/signaler" class="btn btn-signal btn-sm"><ua-icone nom="plus" [taille]="16" [epaisseur]="2.6" />Signaler</a>
+              }
             </div>
           </div>
         }
@@ -78,6 +81,7 @@ import { PlurielPipe } from '../../partage/outils';
 })
 export class PageCarte {
   private readonly api = inject(Api);
+  protected readonly session = inject(Session);
   protected readonly referentiel = inject(ReferentielStore);
   protected readonly iconeCat = iconeCategorie;
 

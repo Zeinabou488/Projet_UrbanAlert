@@ -101,11 +101,11 @@ DJANGO_PORT=8001 npm start
 ## 5. Tests
 
 ```bash
-cd UrbanAlert && python manage.py test               # 100 tests Django
+cd UrbanAlert && python manage.py test               # 101 tests Django
 ```
 
 ```bash
-cd frontend && npx ng test --watch=false             # 6 tests Angular
+cd frontend && npx ng test --watch=false             # 8 tests Angular
 ```
 
 - Les tests Django créent puis détruisent une base `test_alert`. Si une

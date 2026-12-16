@@ -6,7 +6,7 @@ import { EnvironmentInjector, runInInjectionContext } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, CanActivateFn, provideRouter, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
 
-import { administrateur, connecte, gestionnaire, invite } from './gardes';
+import { administrateur, connecte, gestionnaire, invite, pasAgent } from './gardes';
 import { UtilisateurSession } from './modeles';
 import { Notifications } from './notifications';
 import { Session } from './session';
@@ -69,5 +69,19 @@ describe('gardes de navigation', () => {
   it('invite : un agent déjà connecté est envoyé vers /gestion', async () => {
     configurer({ username: 'mamadou', est_gestionnaire: true });
     expect(url(await lancer(invite, '/connexion'))).toBe('/gestion');
+  });
+
+  it('pasAgent : l’agent d’un service est renvoyé vers la gestion avec un message', async () => {
+    const { erreur } = configurer({ username: 'ibravoir', est_agent: true, est_gestionnaire: true });
+    expect(url(await lancer(pasAgent, '/signaler'))).toBe('/gestion');
+    expect(erreur).toHaveBeenCalledOnce();
+  });
+
+  it('pasAgent : un citoyen et un visiteur peuvent signaler', async () => {
+    configurer({ username: 'awa', est_agent: false });
+    expect(await lancer(pasAgent, '/signaler')).toBe(true);
+    TestBed.resetTestingModule();
+    configurer(null);
+    expect(await lancer(pasAgent, '/signaler')).toBe(true);
   });
 });

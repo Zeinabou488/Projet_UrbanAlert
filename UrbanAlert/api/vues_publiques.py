@@ -199,6 +199,13 @@ def signalements(request):
 
 def soumettre(request):
     """Nouveau signalement (citoyen connecté ou visiteur anonyme)."""
+    # Les agents suivent et traitent les signalements de leur service :
+    # ils n'en créent pas (l'administrateur général, lui, le peut)
+    if request.user.is_authenticated and request.user.est_agent:
+        return erreur(
+            "Les comptes des services suivent et traitent les signalements : "
+            "ils n'en créent pas.", 403, 'interdit',
+        )
     form = SignalementForm(request.POST, request.FILES)
     try:
         verifier_limite(request)

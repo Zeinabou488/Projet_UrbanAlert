@@ -8,17 +8,20 @@
           <button type="button" [attr.aria-pressed]="vue() === 'carte'" (click)="vue.set('carte')"><ua-icone nom="carte" [taille]="17" />Carte</button>
         </div>
       </div>
-      <ua-filtres [filtres]="filtres()" (changer)="changer($event)" />
+      <ua-filtres [filtres]="filtres()" [avecTri]="false" (changer)="changer($event)" />
     </header>
 
     <h2 class="lecteur-seul">Résultats</h2>
     <div id="resultats" class="resultats" aria-live="polite" [attr.aria-busy]="chargement()">
-      @if (pagination(); as p) {
+      <div class="ligne-resultats">
         <p class="total texte-2">
-          {{ p.total | pluriel: 'signalement' }}
-          @if (p.pages > 1) { <span class="texte-3">· page {{ p.page }} sur {{ p.pages }}</span> }
+          @if (pagination(); as p) {
+            {{ p.total | pluriel: 'signalement' }}
+            @if (p.pages > 1) { <span class="texte-3">· page {{ p.page }} sur {{ p.pages }}</span> }
+          }
         </p>
-      }
+        <ua-tri [tri]="filtres().tri" (changer)="changer({ tri: $event, page: 1 })" />
+      </div>
 
       @if (erreur()) {
         <ua-erreur [message]="erreur()" (reessayer)="reessayer()" />
@@ -27,7 +30,9 @@
       } @else if (!resultats().length) {
         <ua-etat-vide icone="chercher" titre="Aucun signalement ne correspond" texte="Essayez d'élargir votre recherche ou de retirer un filtre.">
           <button type="button" class="btn btn-contour" (click)="changer({ categorie: null, commune: null, statut: null, urgence: null, recherche: null, page: 1 })">Retirer les filtres</button>
-          <a routerLink="/signaler" class="btn btn-signal">Signaler un problème</a>
+          @if (session.peutSignaler()) {
+            <a routerLink="/signaler" class="btn btn-signal">Signaler un problème</a>
+          }
         </ua-etat-vide>
       } @else {
         <ul class="liste" [class.estompee]="chargement()">

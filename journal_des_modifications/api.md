@@ -14,7 +14,7 @@ Code : application `UrbanAlert/api/`.
 | `vues_gestion.py` | Espace des services et de l'administrateur général |
 | `serialiseurs.py` | Transformation des objets Django en dictionnaires JSON |
 | `outils.py` | Réponses d'erreur communes, pagination, échec CSRF en JSON |
-| `tests/` | 100 tests (voir plus bas) |
+| `tests/` | 101 tests (voir plus bas) |
 
 La logique métier est sortie des vues pour être réutilisable et testable :
 
@@ -67,7 +67,7 @@ Toutes les erreurs ont la même forme :
 | GET | `/api/signalements/carte/` | Points de la **zone affichée** (`sud`, `ouest`, `nord`, `est`, `zoom`, `categories`, + filtres) ; regroupés par cases au-delà de 300 points sous le zoom 17 ; renvoie `points`, `groupes`, `total`, `par_categorie` |
 | GET | `/api/signalements/proches/` | Signalements ouverts à moins de 100 m (`lat`, `lng`, `categorie`) : doublons possibles |
 | GET | `/api/signalements/<id>/` | Détail public (photos avant / après, service, échéance, doublon) |
-| POST | `/api/signalements/` | Nouveau signalement (multipart, jusqu'à 4 photos ; ni priorité ni urgence) ; renvoie `publie`, `service`, `echeance` |
+| POST | `/api/signalements/` | Nouveau signalement (multipart, jusqu'à 4 photos ; ni priorité ni urgence) ; renvoie `publie`, `service`, `echeance`. **Refusé à un agent de service** (403, code `interdit`) : un compte de service suit et traite, il ne signale pas |
 | POST | `/api/signalements/<id>/vote/` | Soutenir (« moi aussi ») ou retirer son soutien ; refusé à l'auteur (`auteur`) ; 30 par minute au plus |
 | POST | `/api/signalements/<id>/commentaires/` | Commenter (l'auteur du signalement est prévenu) |
 | DELETE | `/api/commentaires/<id>/` | Supprimer son commentaire |
@@ -86,7 +86,7 @@ Toutes les erreurs ont la même forme :
 | GET / POST | `/api/compte/profil/` | Voir / modifier son profil (photo, préférence emails). Une nouvelle adresse email reste « à confirmer » (`email_a_confirmer`) |
 | POST | `/api/compte/email/confirmer/` | Confirmer la nouvelle adresse avec le lien reçu |
 | GET | `/api/notifications/` | Ses notifications, paginées (`?non_lues=1`) |
-| POST | `/api/notifications/lues/` | Marquer comme lues (`ids`, ou toutes) |
+| POST | `/api/notifications/<id>/ouverte/` | Marque **cette** notification comme lue, quand son destinataire l'ouvre ; renvoie `non_lues`. Il n'y a plus de « tout marquer comme lu » (l'ancienne route `/api/notifications/lues/` est supprimée) : chaque notification doit être vue |
 | POST | `/api/compte/mot-de-passe/` | Changer son mot de passe |
 | POST | `/api/compte/mot-de-passe/oublie/` | Demander un lien de réinitialisation |
 | POST | `/api/compte/mot-de-passe/reinitialiser/` | Choisir un nouveau mot de passe |
@@ -129,13 +129,13 @@ ailleurs, les actions répondent 403 avec le code `hors_service`. Chaque
 - Les fichiers d'Angular (polices, images) sont dans `/ressources/` et non
   `/media/`, pour ne pas se mélanger avec les photos des signalements.
 
-## Tests (95)
+## Tests (101)
 
 | Fichier | Nombre | Ce qui est vérifié |
 |---|---|---|
 | `api/tests/test_public.py` | 33 | Référentiel, filtres et recherche (400 si filtre invalide), liste à nombre de requêtes constant, carte, rejetés et corbeille invisibles au public (sauf le rejet pour son auteur), auteur anonyme jamais envoyé, commentaires masqués absents, soumission avec photos allégées, 5 photos refusées, honeypot, faux fichier image, limite anti-spam, position hors Conakry refusée, votes (pas d'auto-vote, retrait possible), commentaires (longueur, limite, suppression par l'auteur), CSRF refusé en JSON, 404 JSON pour `/api/` inconnu, pages Angular servies par Django |
 | `api/tests/test_gestion.py` | 19 | Accès par rôle (visiteur, citoyen, agent de service, administrateur), superutilisateur protégé, impossible de se désactiver soi-même, désactivation puis réactivation, workflow des statuts (réouverture avec note, rejet seulement par la modération), actions proposées selon le workflow, motif obligatoire, rejet journalisé, corbeille avec journal conservé, PDF stockés hors de `/media/` et refusés aux citoyens |
-| `api/tests/test_services.py` | 33 | File limitée au service et compteurs du périmètre affiché, lecture seule ailleurs (`hors_service`), administrateur qui agit partout, tableaux de bord (service et général), agent sans service refusé, priorité et urgence décidées par le service, transfert, masquage journalisé, booléens stricts, photo « après » obligatoire, notifications à l'auteur et aux soutiens, image piégée refusée sans être décodée, le citoyen ne choisit ni priorité ni urgence, description limitée à 3 000 caractères, sous-catégorie sensible non publiée, signalements proches, doublons, anonymat préservé dans les commentaires, confirmation d'une nouvelle adresse (jeton falsifié refusé), préférence emails, création d'un agent par l'administrateur, seul un superutilisateur nomme un administrateur, délais réglés par le service, alerte des retards une seule fois, transparence |
+| `api/tests/test_services.py` | 34 | File limitée au service et compteurs du périmètre affiché, lecture seule ailleurs (`hors_service`), administrateur qui agit partout, tableaux de bord (service et général), agent sans service refusé, priorité et urgence décidées par le service, transfert, masquage journalisé, booléens stricts, photo « après » obligatoire, notifications à l'auteur et aux soutiens, image piégée refusée sans être décodée, le citoyen ne choisit ni priorité ni urgence, description limitée à 3 000 caractères, sous-catégorie sensible non publiée, signalements proches, doublons, anonymat préservé dans les commentaires, notification lue seulement quand on l'ouvre (pas celle d'un autre compte, plus de « tout lire »), agent de service qui ne peut pas signaler, lien de la notification de retrait, confirmation d'une nouvelle adresse (jeton falsifié refusé), préférence emails, création d'un agent par l'administrateur, seul un superutilisateur nomme un administrateur, délais réglés par le service, alerte des retards une seule fois, transparence |
 | `api/tests/test_demo.py` | 5 | Commande `generer_demo` : refusée si `DEBUG=False`, comptes des services et des citoyens avec leurs mots de passe, signalements cohérents (dates, photo « après » pour chaque résolu, historique, doublons, notifications, fichiers), relance refusée puis réinitialisation et suppression, vrais comptes jamais touchés |
 | `api/tests/test_compte.py` | 10 | Inscription puis activation par le lien, email en double, téléphone invalide, connexion, blocage après 5 échecs, déconnexion en POST uniquement, mot de passe oublié (même réponse pour une adresse inconnue), changement de mot de passe sans déconnexion, profil |
 

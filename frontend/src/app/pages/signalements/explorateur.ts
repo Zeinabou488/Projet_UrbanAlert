@@ -10,17 +10,18 @@ import { catchError, combineLatest, distinctUntilChanged, map, of, shareReplay, 
 
 import { Api } from '../../core/api';
 import { ErreurApi, Filtres, GroupeCarte, Pagination, PointCarte, ResumeSignalement } from '../../core/modeles';
+import { Session } from '../../core/session';
 import { Carte } from '../../partage/carte';
 import { EtatVide, MessageErreur, PaginationComposant, SqueletteListe } from '../../partage/elements';
 import { FicheSignalement } from '../../partage/fiche-signalement';
-import { BarreFiltres, lireFiltres, versParametres } from '../../partage/filtres';
+import { BarreFiltres, lireFiltres, TriSignalements, versParametres } from '../../partage/filtres';
 import { Icone } from '../../partage/icone';
 import { PlurielPipe } from '../../partage/outils';
 
 @Component({
   selector: 'ua-page-explorateur',
   imports: [
-    RouterLink, Carte, FicheSignalement, BarreFiltres, EtatVide, MessageErreur, PaginationComposant,
+    RouterLink, Carte, FicheSignalement, BarreFiltres, TriSignalements, EtatVide, MessageErreur, PaginationComposant,
     SqueletteListe, Icone, PlurielPipe,
   ],
   templateUrl: './explorateur.html',
@@ -29,6 +30,7 @@ import { PlurielPipe } from '../../partage/outils';
 })
 export class PageExplorateur {
   private readonly api = inject(Api);
+  protected readonly session = inject(Session);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 

@@ -40,9 +40,42 @@ export function versParametres(f: Partial<Filtres>): Record<string, string | nul
   return p;
 }
 
+/** Choix de l'ordre des résultats. */
+@Component({
+  selector: 'ua-tri',
+  template: `
+    <label class="tri-resultats">
+      <span class="mini">Trier</span>
+      <select class="controle controle-sm" (change)="changer.emit(valeur($event))">
+        <option value="">Pertinence</option>
+        <option value="recents" [selected]="tri() === 'recents'">Plus récents</option>
+        <option value="anciens" [selected]="tri() === 'anciens'">Plus anciens</option>
+        <option value="votes" [selected]="tri() === 'votes'">Plus confirmés</option>
+        @if (gestion()) { <option value="echeance" [selected]="tri() === 'echeance'">Échéance la plus proche</option> }
+      </select>
+    </label>
+  `,
+  styles: `
+    :host { display: inline-flex; }
+    .tri-resultats { display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; }
+    .mini { font-size: var(--t-sm); font-weight: 600; color: var(--texte-2); }
+    select { width: auto; }
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class TriSignalements {
+  readonly tri = input<string | null | undefined>(null);
+  readonly gestion = input(false);
+  readonly changer = output<string>();
+
+  protected valeur(e: Event): string {
+    return (e.target as HTMLSelectElement).value;
+  }
+}
+
 @Component({
   selector: 'ua-filtres',
-  imports: [Icone],
+  imports: [Icone, TriSignalements],
   template: `
     @let f = filtres();
     <div class="filtres" role="search">
@@ -108,16 +141,9 @@ export function versParametres(f: Partial<Filtres>): Record<string, string | nul
             <ua-icone nom="echeance" [taille]="16" />En retard
           </button>
         }
-        <label class="champ-filtre tri">
-          <span class="mini">Trier</span>
-          <select class="controle controle-sm" (change)="changer.emit({ tri: valeur($event), page: 1 })">
-            <option value="">Pertinence</option>
-            <option value="recents" [selected]="f.tri === 'recents'">Plus récents</option>
-            <option value="anciens" [selected]="f.tri === 'anciens'">Plus anciens</option>
-            <option value="votes" [selected]="f.tri === 'votes'">Plus confirmés</option>
-            @if (gestion()) { <option value="echeance" [selected]="f.tri === 'echeance'">Échéance la plus proche</option> }
-          </select>
-        </label>
+        @if (avecTri()) {
+          <ua-tri class="tri" [tri]="f.tri" [gestion]="gestion()" (changer)="changer.emit({ tri: $event, page: 1 })" />
+        }
         @if (nbActifs()) {
           <button type="button" class="btn btn-fantome btn-sm effacer" (click)="effacer(champ)">
             <ua-icone nom="croix" [taille]="16" />Effacer
@@ -133,6 +159,8 @@ export class BarreFiltres {
   protected readonly referentiel = inject(ReferentielStore);
   readonly filtres = input.required<Filtres>();
   readonly gestion = input(false);
+  /** false : le tri est affiché ailleurs (ligne des résultats de la liste publique) */
+  readonly avecTri = input(true);
   readonly changer = output<Partial<Filtres>>();
 
   protected readonly ouvert = signal(false);
