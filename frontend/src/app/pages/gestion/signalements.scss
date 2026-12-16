@@ -66,6 +66,32 @@
   border-bottom: 1px solid var(--trait);
 }
 
+.ligne-resultats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  padding: 0.6rem 1rem;
+
+  // Reste à droite même quand il passe à la ligne
+  ua-tri { margin-left: auto; }
+
+  // Le numéro de page est déjà sous le tableau : sur téléphone, le tri tient sur la ligne
+  @media (max-width: 480px) {
+    padding-inline: 0.75rem;
+
+    .num-page { display: none; }
+  }
+}
+
+.total {
+  margin: 0;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .defilement {
   overflow-x: auto;
   transition: opacity var(--d-moyen) var(--ease);

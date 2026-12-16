@@ -8,7 +8,7 @@
           <button type="button" [attr.aria-pressed]="vue() === 'carte'" (click)="vue.set('carte')"><ua-icone nom="carte" [taille]="17" />Carte</button>
         </div>
       </div>
-      <ua-filtres [filtres]="filtres()" [avecTri]="false" (changer)="changer($event)" />
+      <ua-filtres [filtres]="filtres()" (changer)="changer($event)" />
     </header>
 
     <h2 class="lecteur-seul">Résultats</h2>
@@ -17,7 +17,7 @@
         <p class="total texte-2">
           @if (pagination(); as p) {
             {{ p.total | pluriel: 'signalement' }}
-            @if (p.pages > 1) { <span class="texte-3">· page {{ p.page }} sur {{ p.pages }}</span> }
+            @if (p.pages > 1) { <span class="texte-3 num-page">· page {{ p.page }} sur {{ p.pages }}</span> }
           }
         </p>
         <ua-tri [tri]="filtres().tri" (changer)="changer({ tri: $event, page: 1 })" />

@@ -1,15 +1,26 @@
+// Même disposition que la barre des signalements : la recherche, puis les
+// menus en colonnes de même largeur (un par ligne sur téléphone)
 .filtres-comptes {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem;
+  border-bottom: 1px solid var(--trait);
+  container-type: inline-size;
+
+  .recherche { display: block; }
+}
+
+.choix-comptes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
 
-  .recherche {
-    display: block;
-    flex: 1;
-    min-width: 14rem;
-  }
+  select { width: 100%; min-width: 0; }
+}
 
-  select { width: auto; }
+@container (min-width: 32rem) {
+  .choix-comptes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 .compte {

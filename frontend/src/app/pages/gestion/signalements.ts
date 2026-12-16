@@ -12,7 +12,7 @@ import { CompteursGestion, ErreurApi, Filtres, Pagination, SignalementGestion } 
 import { Session } from '../../core/session';
 import { BadgeStatut, BadgeUrgence, JaugePriorite, PuceCategorie } from '../../partage/badges';
 import { EtatVide, MessageErreur, PaginationComposant } from '../../partage/elements';
-import { BarreFiltres, lireFiltres, versParametres } from '../../partage/filtres';
+import { BarreFiltres, lireFiltres, TriSignalements, versParametres } from '../../partage/filtres';
 import { Icone } from '../../partage/icone';
 import { DateLonguePipe, PlurielPipe, TempsRelatifPipe, NomServicePipe } from '../../partage/outils';
 import { Traitement } from './traitement';
@@ -22,7 +22,7 @@ import { Traitement } from './traitement';
   imports: [
     NomServicePipe,
     RouterLink, BadgeStatut, BadgeUrgence, JaugePriorite, PuceCategorie, EtatVide, MessageErreur, PaginationComposant,
-    BarreFiltres, Icone, DateLonguePipe, PlurielPipe, TempsRelatifPipe, Traitement,
+    BarreFiltres, TriSignalements, Icone, DateLonguePipe, PlurielPipe, TempsRelatifPipe, Traitement,
   ],
   templateUrl: './signalements.html',
   styleUrls: ['./gestion.scss', './signalements.scss'],

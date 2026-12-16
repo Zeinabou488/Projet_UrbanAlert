@@ -1,7 +1,12 @@
+// Barre de filtres commune (liste publique, file de gestion)
+// 1. la recherche ; 2. les menus, en colonnes de même largeur ;
+// 3. période et puces, alignées à gauche. Le tri n'en fait pas partie :
+// il est sur la ligne du nombre de résultats (composant ua-tri).
+
 .filtres {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.6rem;
 }
 
 .ligne-recherche {
@@ -32,23 +37,60 @@
 
 .detail {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
+  gap: 0.6rem;
+  container-type: inline-size;
+}
+
+// Selon la place : un menu par ligne (téléphone), deux par ligne (un menu
+// restant seul prend toute la ligne), ou quatre sur une seule ligne.
+// Jamais « trois, puis un seul en dessous ».
+.choix {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
+
+  // La puce « Urgences » occupe sa case comme un menu
+  .puce { justify-content: center; min-height: 38px; }
+}
+
+@container (min-width: 21rem) {
+  .choix {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  }
+}
+
+@container (min-width: 46rem) {
+  .choix {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+
+    > :last-child:nth-child(odd) { grid-column: auto; }
+  }
 }
 
 .champ-filtre {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 0.4rem;
+  min-width: 0;
 
-  select { width: auto; max-width: 15rem; }
+  select { width: 100%; min-width: 0; }
 
-  select.actif {
+  select.actif,
+  input.actif {
     border-color: var(--encre);
     background-color: var(--signal-pale);
     font-weight: 700;
   }
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .mini {
@@ -57,11 +99,22 @@
   color: var(--texte-2);
 }
 
-// « Du … au … » reste d'un bloc quand la barre passe à la ligne
-.periode { display: inline-flex; align-items: center; gap: 0.4rem; }
-.date input { width: 9.5rem; }
+// « Du … au … » : une date par ligne si la place manque, sinon d'un bloc
+.periode {
+  display: grid;
+  gap: 0.5rem;
+  width: 100%;
+}
 
-.tri { margin-left: auto; }
+.date {
+  .mini { min-width: 1.5rem; }
+  input { width: 100%; min-width: 0; }
+}
+
+@container (min-width: 25rem) {
+  .periode { display: inline-flex; align-items: center; width: auto; }
+  .date input { width: 9.5rem; }
+}
 
 .urgence[aria-pressed='true'] {
   background: var(--laterite);
@@ -81,16 +134,8 @@
     background: var(--surface);
 
     &.ouvert {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
+      display: flex;
       animation: entree-glisse var(--d-moyen) var(--ease);
     }
   }
-
-  .champ-filtre select,
-  .champ-filtre input { width: 100%; max-width: none; }
-
-  .champ-filtre { width: 100%; }
-
-  .tri { margin-left: 0; }
 }

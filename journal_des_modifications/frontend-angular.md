@@ -112,10 +112,10 @@ enlevé de l'en-tête et de la barre de gestion).
 | Adresse | Page |
 |---|---|
 | `/` | Accueil : carte de Conakry en fond, panneau jaune « Signalez ce qui ne va pas dans votre quartier », chiffres clés, problèmes les plus confirmés, répartition par catégorie, les 4 étapes du traitement, derniers problèmes résolus |
-| `/signalements` | Liste + carte côte à côte (une seule à la fois sur téléphone, bouton Liste / Carte), filtres, survol synchronisé liste ↔ carte, pagination ; **le tri (« Trier : Pertinence ») est sur la ligne du nombre de résultats**, aligné à droite |
+| `/signalements` | Liste + carte côte à côte (une seule à la fois sur téléphone, bouton Liste / Carte), filtres, survol synchronisé liste ↔ carte, pagination ; **le tri (« Trier : Pertinence ») est sur la ligne du nombre de résultats**, aligné à droite (voir « Barre de filtres » plus bas) |
 | `/signalements/:id` | Détail : photos avec agrandissement, **avant / après** une fois résolu, service chargé et échéance (badge « En retard »), bandeau « doublon de… », « Moi aussi, je l'ai vu » (pas pour l'auteur), partage, suivi des étapes, mini-carte (le lien « Ouvrir dans OpenStreetMap » a été retiré), discussion |
 | `/signaler` | **Visiteurs et citoyens seulement** (un agent de service est renvoyé vers la gestion). Formulaire en 4 étapes (le problème, le lieu, les détails, vérification) : 9 catégories puis le type précis, **service destinataire et délai affichés**, **signalements semblables à moins de 100 m proposés** (bouton « Moi aussi »), avertissement pour les sujets sensibles non publiés ; plus de choix de priorité ni d'urgence ; description de 15 à 3 000 caractères ; brouillon conservé si on recharge la page, géolocalisation, jusqu'à 4 photos, barre de progression |
-| `/carte` | Carte plein écran avec filtres (statuts, urgences, catégories avec leur nombre) ; ne charge que la zone affichée et **regroupe les points** quand ils sont nombreux (pastille chiffrée, un clic zoome dessus) |
+| `/carte` | Carte plein écran avec filtres (panneau à gauche, boutons + et − en haut à droite pour ne pas le chevaucher) (statuts, urgences, catégories avec leur nombre) ; ne charge que la zone affichée et **regroupe les points** quand ils sont nombreux (pastille chiffrée, un clic zoome dessus) |
 | `/transparence` | Chiffres publics par service et par commune (30 jours, 3 mois, 12 mois, depuis le début), en cartes sur téléphone |
 | `/notifications` | Notifications du compte (aussi par la cloche de l'en-tête, rafraîchie chaque minute). **Une notification devient lue quand on l'ouvre**, et seulement ainsi : plus de « Tout marquer comme lu » ni de bouton « Marquer comme lue » ; un badge « N à lire » les compte |
 | `/compte/email/:jeton` | Confirmation d'une nouvelle adresse email |
@@ -133,13 +133,33 @@ sa catégorie. L'administrateur général voit les 9 services.
 | Adresse | Page |
 |---|---|
 | `/gestion` | Tableau de bord : compteurs (dont **en retard**), nouveaux signalements sur 14 jours, urgences, **retards**, répartition par commune, journal des actions ; pour l'administrateur, **tableau des 9 services** (ouverts, retards, résolus, dans les délais, agents) avec un lien **« Créer son compte »** pour un service sans agent |
-| `/gestion/signalements` | **« Mon service / Tous les services »** (agents), onglets par statut, filtres, puce « En retard », tri « Échéance la plus proche », colonne échéance ; menu « Traiter » sur les lignes de son service, œil « lecture seule » sur les autres |
+| `/gestion/signalements` | **« Mon service / Tous les services »** (agents), onglets par statut, filtres, puce « En retard », ligne « N signalements » avec le tri à droite (dont « Échéance la plus proche »), colonne échéance ; menu « Traiter » sur les lignes de son service, œil « lecture seule » sur les autres |
 | `/gestion/signalements/:id` | Fiche : traitement (photo « après » exigée pour « résolu »), **priorité et urgence**, **transférer à un autre service**, **marquer comme doublon** (signalements proches proposés), contact de l'auteur, historique, journal, masquage des commentaires avec motif ; bandeau « lecture seule » pour un autre service |
 | `/gestion/delais` | **Délai cible et priorité de départ** de chaque type de problème ; case « sensible » pour l'administrateur |
 | `/gestion/notifications` | Nouveaux signalements, retards, transferts du service |
 | `/gestion/statistiques` | Évolution mensuelle, catégories (types de problème pour un agent : **les 7 plus fréquents en 7 couleurs distinctes**, vérifiées pour les daltoniens, le reste regroupé en gris « N autres types », détaillé au survol ; chaque libellé porte son nombre), priorités, communes avec retards, **part résolue dans les délais** |
 | `/gestion/rapports` | Rapports PDF (limités au service pour un agent) |
 | `/gestion/utilisateurs` | Comptes **(administrateur général)** : **créer un compte** (rôle, service, mot de passe initial généré), modifier rôle et service, filtres par rôle et service |
+
+### Barre de filtres (liste publique, file de gestion, comptes)
+
+Même disposition partout (`partage/filtres.ts`) :
+
+1. la recherche, sur toute la largeur ;
+2. les menus en **colonnes de même largeur** : quatre sur une ligne quand
+   la place le permet, sinon deux par ligne, et un par ligne sur téléphone.
+   Jamais « trois, puis un seul en dessous » : un menu resté seul prend
+   toute la ligne. Sur la liste publique, la puce « Urgences » occupe la
+   quatrième case ;
+3. la période (« Du … au … »), les puces « Urgences » / « En retard » et
+   « Effacer les filtres », alignées à gauche (gestion) ;
+4. le **tri n'est plus dans la barre** : il est sur la ligne du nombre de
+   résultats, à droite (composant `ua-tri`). Sur téléphone, « page 1 sur
+   N » est masqué sur cette ligne (il reste sous la liste) pour que le tri
+   tienne à côté du nombre.
+
+La page des comptes (`/gestion/utilisateurs`) suit la même disposition
+(recherche, puis trois menus de même largeur) et a retrouvé ses marges.
 
 Le menu « Traiter » ne propose que les étapes autorisées par le workflow
 (voir [base-de-donnees.md](base-de-donnees.md)) ; une note est demandée quand
@@ -231,6 +251,9 @@ des travaux pour « résolu ».
 | Notifications marquées lues sans être vues | « Tout marquer comme lu » et bouton par ligne | Lue seulement à l'ouverture (`/api/notifications/<id>/ouverte/`) + test |
 | « Par type de problème » : toutes les parts de la même couleur | Les types d'un service héritaient de la couleur de sa catégorie | 7 couleurs distinctes, le reste en « autres types » |
 | « Trier : Pertinence » seul sur sa ligne, mal aligné | Le tri était le dernier élément de la barre de filtres | Composant `ua-tri` sur la ligne du nombre de résultats |
+| Filtres mal placés sur toutes les pages : menus de largeurs inégales, « Trier » et « Effacer » seuls sur une ligne à droite | Tous les éléments dans une même ligne qui passait à la ligne au hasard, le tri poussé à droite | Barre en trois rangées (recherche, menus en grille, options), tri sur la ligne des résultats |
+| Boutons + et − de la carte plein écran par-dessus le panneau des filtres | Les deux en haut à gauche | Boutons déplacés en haut à droite (`coinZoom`) |
+| Filtres de la page des comptes collés au bord du panneau | Les marges de la barre n'existaient que dans la page des signalements | Marges et séparation propres à la page des comptes |
 | Notification de retrait menant à une page introuvable | Lien `/compte/mes-signalements` au lieu de `/mes-signalements` | Lien corrigé + redirection de l'ancienne adresse + test |
 
 ## 10. Limites connues
