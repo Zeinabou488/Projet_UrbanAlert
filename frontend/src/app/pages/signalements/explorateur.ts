@@ -9,7 +9,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, combineLatest, distinctUntilChanged, map, of, shareReplay, switchMap, tap } from 'rxjs';
 
 import { Api } from '../../core/api';
-import { ErreurApi, Filtres, GroupeCarte, Pagination, PointCarte, ResumeSignalement } from '../../core/modeles';
+import { ErreurApi, Filtres, GroupeCarte, Pagination, PointCarte, ResumeSignalement, ZoneCarte } from '../../core/modeles';
 import { Session } from '../../core/session';
 import { Carte } from '../../partage/carte';
 import { EtatVide, MessageErreur, PaginationComposant, SqueletteListe } from '../../partage/elements';
@@ -39,6 +39,10 @@ export class PageExplorateur {
   protected readonly pagination = signal<Pagination | null>(null);
   protected readonly points = signal<PointCarte[]>([]);
   protected readonly groupes = signal<GroupeCarte[]>([]);
+  /** Zone affichée par la carte : les pastilles se séparent quand on zoome. */
+  protected readonly zone = signal<ZoneCarte | undefined>(undefined);
+  /** Recadrer la carte sur les résultats : à l'arrivée et à chaque changement de filtre. */
+  protected readonly recadrer = signal(true);
   protected readonly chargement = signal(true);
   protected readonly erreur = signal('');
   protected readonly survol = signal<number | null>(null);
@@ -76,17 +80,32 @@ export class PageExplorateur {
         this.pagination.set(page.pagination);
       });
 
-    // La carte ne dépend ni de la page ni du tri
+    // La carte ne dépend ni de la page ni du tri. Nouveaux filtres : vue
+    // d'ensemble recadrée sur les résultats ; ensuite, à chaque zoom ou
+    // déplacement, seulement la zone affichée (comme la carte plein écran).
+    const zone$ = toObservable(this.zone);
     filtres$
       .pipe(
         map(({ page: _page, tri: _tri, ...reste }) => JSON.stringify(reste)),
         distinctUntilChanged(),
-        switchMap((cle) => this.api.carte(JSON.parse(cle)).pipe(catchError(() => of({ points: [] as PointCarte[], groupes: [] as GroupeCarte[] })))),
+        switchMap((cle) => {
+          this.recadrer.set(true);
+          let premier = true;
+          return zone$.pipe(
+            switchMap((zone) => {
+              const vueEnsemble = premier;
+              premier = false;
+              return this.api.carte(JSON.parse(cle), vueEnsemble ? undefined : zone)
+                .pipe(catchError(() => of({ points: [] as PointCarte[], groupes: [] as GroupeCarte[] })));
+            }),
+          );
+        }),
         takeUntilDestroyed(),
       )
       .subscribe((r) => {
         this.points.set(r.points);
         this.groupes.set(r.groupes);
+        if (this.recadrer()) setTimeout(() => this.recadrer.set(false), 50);
       });
   }
 

@@ -6,23 +6,34 @@
 // ==========================================
 
 import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, ParamMap, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 
 import { Api } from '../../core/api';
-import { CodeStatut, GroupeCarte, PointCarte, ZoneCarte } from '../../core/modeles';
+import { CodeStatut, GroupeCarte, PointCarte, Position, ZoneCarte } from '../../core/modeles';
 import { Session } from '../../core/session';
 import { ReferentielStore } from '../../core/referentiel';
 import { Carte } from '../../partage/carte';
 import { Icone, iconeCategorie } from '../../partage/icone';
 import { PlurielPipe } from '../../partage/outils';
 
+/** Vue de départ passée dans l'adresse, si elle est plausible (Conakry, zoom 10 à 18). */
+function lireVue(p: ParamMap): { centre: Position; zoom: number } | null {
+  const lat = Number(p.get('lat'));
+  const lng = Number(p.get('lng'));
+  const zoom = Math.round(Number(p.get('zoom') ?? 15));
+  if (!p.has('lat') || !p.has('lng') || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (lat < 9 || lat > 10.5 || lng < -14.5 || lng > -13) return null;
+  return { centre: { lat, lng }, zoom: Number.isFinite(zoom) ? Math.min(18, Math.max(10, zoom)) : 15 };
+}
+
 @Component({
   selector: 'ua-page-carte',
   imports: [RouterLink, Carte, Icone, PlurielPipe],
   template: `
     <div class="plein-ecran">
-      <ua-carte class="carte" coinZoom="topright" [points]="points()" [groupes]="groupes()" [animer]="true" [ajuster]="premierChargement()"
+      <ua-carte class="carte" coinZoom="topright" [points]="points()" [groupes]="groupes()" [animer]="true"
+        [ajuster]="premierChargement() && !vueDemandee" [centre]="vueDemandee?.centre ?? null" [zoom]="vueDemandee?.zoom ?? 12"
         (zoneChange)="zone.set($event)" libelle="Carte de tous les signalements" />
 
       <section class="panneau-filtres" [class.replie]="replie()" aria-label="Filtres de la carte">
@@ -97,6 +108,8 @@ export class PageCarte {
   protected readonly masquees = signal(new Set<number>());
   protected readonly replie = signal(window.matchMedia('(max-width: 640px)').matches);
   protected readonly premierChargement = signal(true);
+  /** Ouverte depuis une pastille de l'accueil : ?lat=&lng=&zoom= */
+  protected readonly vueDemandee = lireVue(inject(ActivatedRoute).snapshot.queryParamMap);
 
   protected readonly statuts: { code: CodeStatut; libelle: string }[] = [
     { code: 'en_attente', libelle: 'En attente' },
