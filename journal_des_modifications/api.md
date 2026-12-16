@@ -14,7 +14,7 @@ Code : application `UrbanAlert/api/`.
 | `vues_gestion.py` | Espace des services et de l'administrateur général |
 | `serialiseurs.py` | Transformation des objets Django en dictionnaires JSON |
 | `outils.py` | Réponses d'erreur communes, pagination, échec CSRF en JSON |
-| `tests/` | 95 tests (voir plus bas) |
+| `tests/` | 100 tests (voir plus bas) |
 
 La logique métier est sortie des vues pour être réutilisable et testable :
 
@@ -136,6 +136,7 @@ ailleurs, les actions répondent 403 avec le code `hors_service`. Chaque
 | `api/tests/test_public.py` | 33 | Référentiel, filtres et recherche (400 si filtre invalide), liste à nombre de requêtes constant, carte, rejetés et corbeille invisibles au public (sauf le rejet pour son auteur), auteur anonyme jamais envoyé, commentaires masqués absents, soumission avec photos allégées, 5 photos refusées, honeypot, faux fichier image, limite anti-spam, position hors Conakry refusée, votes (pas d'auto-vote, retrait possible), commentaires (longueur, limite, suppression par l'auteur), CSRF refusé en JSON, 404 JSON pour `/api/` inconnu, pages Angular servies par Django |
 | `api/tests/test_gestion.py` | 19 | Accès par rôle (visiteur, citoyen, agent de service, administrateur), superutilisateur protégé, impossible de se désactiver soi-même, désactivation puis réactivation, workflow des statuts (réouverture avec note, rejet seulement par la modération), actions proposées selon le workflow, motif obligatoire, rejet journalisé, corbeille avec journal conservé, PDF stockés hors de `/media/` et refusés aux citoyens |
 | `api/tests/test_services.py` | 33 | File limitée au service et compteurs du périmètre affiché, lecture seule ailleurs (`hors_service`), administrateur qui agit partout, tableaux de bord (service et général), agent sans service refusé, priorité et urgence décidées par le service, transfert, masquage journalisé, booléens stricts, photo « après » obligatoire, notifications à l'auteur et aux soutiens, image piégée refusée sans être décodée, le citoyen ne choisit ni priorité ni urgence, description limitée à 3 000 caractères, sous-catégorie sensible non publiée, signalements proches, doublons, anonymat préservé dans les commentaires, confirmation d'une nouvelle adresse (jeton falsifié refusé), préférence emails, création d'un agent par l'administrateur, seul un superutilisateur nomme un administrateur, délais réglés par le service, alerte des retards une seule fois, transparence |
+| `api/tests/test_demo.py` | 5 | Commande `generer_demo` : refusée si `DEBUG=False`, comptes des services et des citoyens avec leurs mots de passe, signalements cohérents (dates, photo « après » pour chaque résolu, historique, doublons, notifications, fichiers), relance refusée puis réinitialisation et suppression, vrais comptes jamais touchés |
 | `api/tests/test_compte.py` | 10 | Inscription puis activation par le lien, email en double, téléphone invalide, connexion, blocage après 5 échecs, déconnexion en POST uniquement, mot de passe oublié (même réponse pour une adresse inconnue), changement de mot de passe sans déconnexion, profil |
 
 Ces tests remplacent les anciens `tests.py` des applications `signalements`,

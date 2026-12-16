@@ -101,7 +101,7 @@ DJANGO_PORT=8001 npm start
 ## 5. Tests
 
 ```bash
-cd UrbanAlert && python manage.py test               # 95 tests Django
+cd UrbanAlert && python manage.py test               # 100 tests Django
 ```
 
 ```bash
@@ -124,6 +124,8 @@ cd frontend && npx ng test --watch=false             # 6 tests Angular
 | `python manage.py nettoyer_donnees` | Simulation du nettoyage des données (voir [base-de-donnees.md](base-de-donnees.md)) |
 | `python manage.py nettoyer_donnees --appliquer` | Appliquer ce nettoyage |
 | `python manage.py check --deploy` | Vérifier les réglages de production |
+| `python manage.py generer_demo` | **Développement seulement :** comptes de test et 570 signalements d'août à décembre 2026 (voir [donnees-de-demonstration.md](donnees-de-demonstration.md)) |
+| `python manage.py generer_demo --supprimer` | Retirer ces données de démonstration |
 
 Les comptes des agents de service **ne se créent pas en ligne de
 commande** : l'administrateur général les crée depuis le site, dans

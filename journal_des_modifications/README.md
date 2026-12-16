@@ -24,6 +24,7 @@ doit faire après un `git pull`.
 | [categories-et-services.md](categories-et-services.md) | **Référence validée :** 9 catégories, 102 sous-catégories avec délais, un service par catégorie, rôles, droits de chacun, création des comptes d'agents, parcours d'un signalement, transparence |
 | [bilan-et-audit.md](bilan-et-audit.md) | **Bilan du projet, pen test (toutes les failles corrigées), logique métier, design, fonctionnalités faites et à faire** |
 | [donnees-locales.md](donnees-locales.md) | Nettoyage des données, des fichiers et du code (ce qui a été supprimé et pourquoi) |
+| [donnees-de-demonstration.md](donnees-de-demonstration.md) | **Commande `generer_demo` :** comptes de test des 9 services et de 52 citoyens, 570 signalements d'août à décembre 2026 pour tester les statistiques |
 
 ## Où en est le projet
 
@@ -34,13 +35,14 @@ doit faire après un `git pull`.
 | Nettoyage des données et du code | `main` | Fait (commit `fd48c9e`) |
 | Interface refaite en Angular | `refonte-angular` | Fusionné dans `main` (pull request #3) |
 | **Services, délais, notifications, doublons, transparence, failles du pen test** | `refonte-angular` | Fusionné dans `main` (pull request #3) ; base `alert` d'Ibrahima migrée. **Après le `git pull` : sauvegarde puis `migrate`** (voir plus bas) |
+| Données de démonstration (commande `generer_demo`) | `donnees-demo` | Faites et testées, base `alert` d'Ibrahima remplie ; pull request à relire |
 | Proposition « plateforme nationale » | `maquettes/` (hors git) | En attente de décision |
 
 ## Tests automatiques
 
 | Partie | Commande | Résultat |
 |---|---|---|
-| Django (API, règles métier, sécurité, services) | `cd UrbanAlert && python manage.py test` | 95 tests, OK |
+| Django (API, règles métier, sécurité, services, données de démonstration) | `cd UrbanAlert && python manage.py test` | 100 tests, OK |
 | Angular (gardes de navigation) | `cd frontend && npx ng test --watch=false` | 6 tests, OK |
 
 ## En résumé, après le `git pull` de la refonte
@@ -58,3 +60,7 @@ avec rechargement automatique et l'alerte quotidienne des retards) est dans
 [installation.md](installation.md). Les comptes des 9 services se créent
 ensuite depuis le site : **Gestion › Tableau de bord › Les services ›
 Créer son compte**.
+
+Pour tester avec une base déjà remplie (poste de développement seulement) :
+`python manage.py generer_demo`, voir
+[donnees-de-demonstration.md](donnees-de-demonstration.md).

@@ -1,0 +1,183 @@
+# ==========================================
+# TEXTES ET LIEUX DES DONNÉES DE DÉMONSTRATION
+# Utilisés par la commande generer_demo. Le « _ » au début du nom
+# empêche Django de prendre ce fichier pour une commande.
+# ==========================================
+
+# Points de repère à terre, par commune (latitude, longitude).
+# Chaque signalement est placé à quelques centaines de mètres de l'un
+# d'eux : assez pour la carte et les regroupements, sans viser l'exactitude
+# d'un quartier précis.
+REPERES_COMMUNES = {
+    'Kaloum': [(9.5095, -13.7120), (9.5150, -13.7060), (9.5205, -13.7000), (9.5135, -13.6985)],
+    'Dixinn': [(9.5330, -13.6880), (9.5400, -13.6790), (9.5470, -13.6720), (9.5440, -13.6620)],
+    'Matam': [(9.5390, -13.6560), (9.5470, -13.6480), (9.5520, -13.6380), (9.5580, -13.6290)],
+    'Ratoma': [
+        (9.5680, -13.6450), (9.5780, -13.6550), (9.5750, -13.6280), (9.5950, -13.6400),
+        (9.6150, -13.6250), (9.6400, -13.6150), (9.6550, -13.5950),
+    ],
+    'Matoto': [(9.5720, -13.6020), (9.5650, -13.5800), (9.5900, -13.5800), (9.6050, -13.5650), (9.6200, -13.5450)],
+}
+# Centre-ville, pour une commune absente de la liste ci-dessus
+REPERE_PAR_DEFAUT = [(9.5500, -13.6600)]
+
+# Part des signalements par commune (les plus peuplées en tête)
+POIDS_COMMUNES = {'Ratoma': 32, 'Matoto': 30, 'Matam': 14, 'Dixinn': 13, 'Kaloum': 11}
+
+# Lieu précis, complété par le nom du quartier
+LIEUX = [
+    "près du marché de {q}",
+    "au grand carrefour de {q}",
+    "derrière l'école primaire de {q}",
+    "face à la grande mosquée de {q}",
+    "sur la route principale de {q}",
+    "à côté du centre de santé de {q}",
+    "devant la station-service de {q}",
+    "près du terrain de foot de {q}",
+    "à l'entrée de {q}",
+    "vers l'arrêt de taxis de {q}",
+]
+
+# Titre d'un signalement « Autre (à préciser...) », par catégorie
+AUTRES = {
+    'Routes et voirie': ["Sable et gravats sur la chaussée", "Glissière de sécurité arrachée"],
+    'Eau potable': ["Odeur de chlore très forte au robinet", "Vanne du réseau qui fuit"],
+    'Électricité et éclairage public': ["Compteur électrique qui grésille", "Câble arraché par un camion"],
+    'Assainissement et drainage': ["Odeurs d'égout persistantes", "Grille de caniveau volée"],
+    'Déchets et salubrité': ["Sacs d'ordures déposés devant l'école", "Bac à ordures renversé"],
+    'Urbanisme et domaine public': ["Clôture de chantier tombée sur le trottoir", "Kiosque abandonné sur la voie"],
+    'Environnement et risques naturels': ["Fumée noire d'un four à charbon", "Mangrove coupée en bord de mer"],
+    'Santé publique': ["Seringues usagées près d'une pharmacie", "Eau stagnante dans la cour du centre de santé"],
+    'Sécurité et tranquillité publique': ["Rue sans aucune patrouille la nuit", "Attroupements violents le soir"],
+}
+AUTRES_PAR_DEFAUT = ["Problème à vérifier sur place"]
+
+CONSTATS = [
+    "Le problème dure depuis {n} jours.",
+    "Cela dure depuis plus d'une semaine.",
+    "C'est apparu après la dernière grosse pluie.",
+    "Plusieurs voisins l'ont déjà remarqué.",
+    "La situation empire de jour en jour.",
+    "Je passe par là tous les matins et rien ne change.",
+]
+
+# Conséquences, par catégorie
+IMPACTS = {
+    'Routes et voirie': [
+        "Les voitures font des écarts dangereux et les embouteillages se forment aux heures de pointe.",
+        "Les taxis-motos refusent maintenant de passer par là.",
+        "Un accident a déjà eu lieu la semaine dernière.",
+        "Les piétons, surtout les enfants qui vont à l'école, sont en danger.",
+    ],
+    'Eau potable': [
+        "Les familles doivent acheter des bidons d'eau très cher.",
+        "Les femmes font la queue des heures à la borne-fontaine voisine.",
+        "Beaucoup d'eau potable est perdue chaque jour.",
+        "On craint des maladies si ça continue.",
+    ],
+    'Électricité et éclairage public': [
+        "Les commerçants perdent leurs produits frais.",
+        "Les enfants ne peuvent plus étudier le soir.",
+        "Les gens ont peur de passer à côté, surtout quand il pleut.",
+        "La rue est plongée dans le noir et les agressions augmentent.",
+    ],
+    'Assainissement et drainage': [
+        "L'eau sale déborde dans les cours des maisons.",
+        "Les moustiques se multiplient et il y a des cas de paludisme.",
+        "L'odeur est insupportable pour les riverains.",
+        "À chaque pluie, la rue se transforme en rivière.",
+    ],
+    'Déchets et salubrité': [
+        "L'odeur attire les mouches et les rats.",
+        "Les ordures bloquent une partie de la route.",
+        "Les enfants jouent à côté, c'est dangereux pour leur santé.",
+        "À la prochaine pluie, tout va finir dans les caniveaux.",
+    ],
+    'Urbanisme et domaine public': [
+        "Les piétons sont obligés de marcher sur la chaussée.",
+        "Les riverains craignent un effondrement.",
+        "La circulation est très ralentie.",
+        "Les habitants ne peuvent plus profiter de cet espace public.",
+    ],
+    'Environnement et risques naturels': [
+        "Plusieurs maisons sont menacées.",
+        "Des familles ont dû quitter leur logement pour la nuit.",
+        "La fumée gêne tout le quartier, surtout les enfants.",
+        "Le sol recule un peu plus à chaque saison des pluies.",
+    ],
+    'Santé publique': [
+        "Les malades doivent aller jusqu'à l'hôpital de Donka.",
+        "Les habitants s'inquiètent pour leurs enfants.",
+        "Plusieurs personnes du quartier sont tombées malades.",
+        "Personne ne contrôle ce qui se passe.",
+    ],
+    'Sécurité et tranquillité publique': [
+        "Les habitants n'osent plus sortir après 20 h.",
+        "Les commerçants ferment plus tôt par peur.",
+        "Il y a déjà eu plusieurs blessés.",
+        "Le bruit empêche tout le quartier de dormir.",
+    ],
+}
+IMPACTS_PAR_DEFAUT = ["Les habitants attendent une intervention."]
+
+DEMANDES = [
+    "Merci d'envoyer une équipe rapidement.",
+    "Les habitants attendent une intervention.",
+    "Pouvez-vous intervenir avant que quelqu'un ne se blesse ?",
+    "Merci de faire le nécessaire.",
+    "",
+]
+
+# Note de l'agent au passage « en cours » (None : pas de note)
+NOTES_PRISE_EN_CHARGE = [
+    None, None,
+    "Équipe envoyée sur place pour constater.",
+    "Intervention programmée cette semaine.",
+    "Matériel commandé, travaux dès réception.",
+    "Visite de terrain effectuée, travaux planifiés.",
+]
+
+NOTES_RESOLUTION = [
+    "Travaux terminés, photo jointe.",
+    "Intervention réalisée par l'équipe du service.",
+    "Réparation effectuée et zone nettoyée.",
+    "Problème réglé, merci pour le signalement.",
+    "Travaux achevés et contrôlés sur place.",
+]
+
+MOTIFS_REJET = [
+    "Aucun problème constaté sur place lors de la visite.",
+    "Description trop vague : impossible de localiser le problème.",
+    "Le problème concerne une propriété privée, pas le domaine public.",
+    "Photo sans rapport avec le problème décrit.",
+    "Problème déjà réglé avant notre passage.",
+]
+
+MOTIFS_TRANSFERT = [
+    "Ce problème relève de {service}.",
+    "Mauvaise catégorie choisie à l'envoi.",
+    "Après visite, le problème concerne {service}.",
+]
+
+COMMENTAIRES_SOUTIEN = [
+    "Même problème dans ma rue.",
+    "Je confirme, c'est dangereux.",
+    "Ça dure depuis trop longtemps.",
+    "Merci d'avoir signalé, j'allais le faire.",
+    "Mon fils a failli tomber hier à cet endroit.",
+    "Il faut agir vite avant la prochaine pluie.",
+    "Toujours pas réglé ce matin.",
+    "Les voisins sont tous d'accord, il faut intervenir.",
+]
+
+COMMENTAIRES_RESOLU = [
+    "Merci au service, c'est réglé !",
+    "Bravo pour l'intervention rapide.",
+    "C'est beaucoup mieux maintenant, merci.",
+    "Enfin ! Merci à l'équipe.",
+]
+
+COMMENTAIRES_RETARD = [
+    "Toujours rien depuis mon signalement.",
+    "Le délai est dépassé, quand allez-vous intervenir ?",
+]
