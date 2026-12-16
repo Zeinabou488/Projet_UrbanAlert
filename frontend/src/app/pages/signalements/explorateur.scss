@@ -61,6 +61,9 @@
 
   // Reste à droite même quand il passe à la ligne (petits écrans)
   ua-tri { margin-left: auto; }
+
+  // Le numéro de page est déjà sous la liste : sur téléphone, le tri tient sur la ligne
+  @media (max-width: 480px) { .num-page { display: none; } }
 }
 
 .total {

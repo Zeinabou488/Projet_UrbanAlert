@@ -74,6 +74,8 @@ export class Carte {
   /** Recadrer sur les repères à chaque changement de la liste. */
   readonly ajuster = input(true);
   readonly zoom = input(12);
+  /** Coin des boutons + et − (à droite quand un panneau occupe la gauche) */
+  readonly coinZoom = input<L.ControlPosition>('topleft');
   /** Marges (haut, droite, bas, gauche) laissées libres au recadrage. */
   readonly marges = input<[number, number, number, number]>([24, 24, 24, 24]);
   readonly libelle = input('Carte de Conakry');
@@ -138,6 +140,7 @@ export class Carte {
       keyboard: interactive,
       attributionControl: true,
     });
+    this.carte.zoomControl?.setPosition(this.coinZoom());
     L.tileLayer(FOND, {
       attribution: ATTRIBUTION,
       maxZoom: 19,

@@ -40,7 +40,7 @@ export function versParametres(f: Partial<Filtres>): Record<string, string | nul
   return p;
 }
 
-/** Choix de l'ordre des résultats. */
+/** Choix de l'ordre des résultats, placé sur la ligne du nombre de résultats. */
 @Component({
   selector: 'ua-tri',
   template: `
@@ -60,6 +60,7 @@ export function versParametres(f: Partial<Filtres>): Record<string, string | nul
     .tri-resultats { display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; }
     .mini { font-size: var(--t-sm); font-weight: 600; color: var(--texte-2); }
     select { width: auto; }
+    @media (max-width: 480px) { select { max-width: 9rem; } }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -75,7 +76,7 @@ export class TriSignalements {
 
 @Component({
   selector: 'ua-filtres',
-  imports: [Icone, TriSignalements],
+  imports: [Icone],
   template: `
     @let f = filtres();
     <div class="filtres" role="search">
@@ -93,61 +94,74 @@ export class TriSignalements {
       </div>
 
       <div id="filtres-detail" class="detail" [class.ouvert]="ouvert()">
-        <label class="champ-filtre">
-          <span class="lecteur-seul">Catégorie</span>
-          <select class="controle controle-sm" [class.actif]="f.categorie" (change)="changer.emit({ categorie: valeur($event), page: 1 })">
-            <option value="">Toutes les catégories</option>
-            @for (c of referentiel.categories(); track c.id) { <option [value]="c.id" [selected]="egal(c.id, f.categorie)">{{ c.nom }}</option> }
-          </select>
-        </label>
-        <label class="champ-filtre">
-          <span class="lecteur-seul">Commune</span>
-          <select class="controle controle-sm" [class.actif]="f.commune" (change)="changer.emit({ commune: valeur($event), page: 1 })">
-            <option value="">Toutes les communes</option>
-            @for (c of referentiel.communes(); track c.id) { <option [value]="c.id" [selected]="egal(c.id, f.commune)">{{ c.nom }}</option> }
-          </select>
-        </label>
-        <label class="champ-filtre">
-          <span class="lecteur-seul">Statut</span>
-          <select class="controle controle-sm" [class.actif]="f.statut" (change)="changer.emit({ statut: valeur($event), page: 1 })">
-            <option value="">Tous les statuts</option>
-            @for (s of statuts(); track s.code) { <option [value]="s.code" [selected]="s.code === f.statut">{{ s.libelle }}</option> }
-          </select>
-        </label>
-        @if (gestion()) {
+        <!-- Les menus, en colonnes de même largeur : quatre sur une ligne, ou deux par ligne -->
+        <div class="choix">
           <label class="champ-filtre">
-            <span class="lecteur-seul">Priorité</span>
-            <select class="controle controle-sm" [class.actif]="f.priorite" (change)="changer.emit({ priorite: valeur($event), page: 1 })">
-              <option value="">Toutes les priorités</option>
-              @for (p of referentiel.priorites(); track p.code) { <option [value]="p.code" [selected]="p.code === f.priorite">Priorité {{ p.libelle.toLowerCase() }}</option> }
+            <span class="lecteur-seul">Catégorie</span>
+            <select class="controle controle-sm" [class.actif]="f.categorie" (change)="changer.emit({ categorie: valeur($event), page: 1 })">
+              <option value="">Toutes les catégories</option>
+              @for (c of referentiel.categories(); track c.id) { <option [value]="c.id" [selected]="egal(c.id, f.categorie)">{{ c.nom }}</option> }
             </select>
           </label>
-          <span class="periode" role="group" aria-label="Période de signalement">
-          <label class="champ-filtre date">
-            <span class="mini">Du</span>
-            <input type="date" class="controle controle-sm" [value]="f.date_debut ?? ''" (change)="changer.emit({ date_debut: valeur($event), page: 1 })" />
+          <label class="champ-filtre">
+            <span class="lecteur-seul">Commune</span>
+            <select class="controle controle-sm" [class.actif]="f.commune" (change)="changer.emit({ commune: valeur($event), page: 1 })">
+              <option value="">Toutes les communes</option>
+              @for (c of referentiel.communes(); track c.id) { <option [value]="c.id" [selected]="egal(c.id, f.commune)">{{ c.nom }}</option> }
+            </select>
           </label>
-          <label class="champ-filtre date">
-            <span class="mini">au</span>
-            <input type="date" class="controle controle-sm" [value]="f.date_fin ?? ''" (change)="changer.emit({ date_fin: valeur($event), page: 1 })" />
+          <label class="champ-filtre">
+            <span class="lecteur-seul">Statut</span>
+            <select class="controle controle-sm" [class.actif]="f.statut" (change)="changer.emit({ statut: valeur($event), page: 1 })">
+              <option value="">Tous les statuts</option>
+              @for (s of statuts(); track s.code) { <option [value]="s.code" [selected]="s.code === f.statut">{{ s.libelle }}</option> }
+            </select>
           </label>
-          </span>
-        }
-        <button type="button" class="puce urgence" [attr.aria-pressed]="!!f.urgence" (click)="changer.emit({ urgence: !f.urgence, page: 1 })">
-          <ua-icone nom="sirene" [taille]="16" />Urgences
-        </button>
-        @if (gestion()) {
-          <button type="button" class="puce urgence" [attr.aria-pressed]="!!f.retard" (click)="changer.emit({ retard: !f.retard, page: 1 })">
-            <ua-icone nom="echeance" [taille]="16" />En retard
-          </button>
-        }
-        @if (avecTri()) {
-          <ua-tri class="tri" [tri]="f.tri" [gestion]="gestion()" (changer)="changer.emit({ tri: $event, page: 1 })" />
-        }
-        @if (nbActifs()) {
-          <button type="button" class="btn btn-fantome btn-sm effacer" (click)="effacer(champ)">
-            <ua-icone nom="croix" [taille]="16" />Effacer
-          </button>
+          @if (gestion()) {
+            <label class="champ-filtre">
+              <span class="lecteur-seul">Priorité</span>
+              <select class="controle controle-sm" [class.actif]="f.priorite" (change)="changer.emit({ priorite: valeur($event), page: 1 })">
+                <option value="">Toutes les priorités</option>
+                @for (p of referentiel.priorites(); track p.code) { <option [value]="p.code" [selected]="p.code === f.priorite">Priorité {{ p.libelle.toLowerCase() }}</option> }
+              </select>
+            </label>
+          } @else {
+            <!-- Liste publique : la puce prend la 4e case, à côté des statuts -->
+            <button type="button" class="puce urgence" [attr.aria-pressed]="!!f.urgence" (click)="changer.emit({ urgence: !f.urgence, page: 1 })">
+              <ua-icone nom="sirene" [taille]="16" />Urgences
+            </button>
+          }
+        </div>
+
+        <!-- Période et puces, alignées à gauche ; le tri est sur la ligne des résultats -->
+        @if (gestion() || nbActifs()) {
+          <div class="options">
+            @if (gestion()) {
+              <span class="periode" role="group" aria-label="Période de signalement">
+                <label class="champ-filtre date">
+                  <span class="mini">Du</span>
+                  <input type="date" class="controle controle-sm" [class.actif]="f.date_debut" [value]="f.date_debut ?? ''" (change)="changer.emit({ date_debut: valeur($event), page: 1 })" />
+                </label>
+                <label class="champ-filtre date">
+                  <span class="mini">au</span>
+                  <input type="date" class="controle controle-sm" [class.actif]="f.date_fin" [value]="f.date_fin ?? ''" (change)="changer.emit({ date_fin: valeur($event), page: 1 })" />
+                </label>
+              </span>
+            }
+            @if (gestion()) {
+              <button type="button" class="puce urgence" [attr.aria-pressed]="!!f.urgence" (click)="changer.emit({ urgence: !f.urgence, page: 1 })">
+                <ua-icone nom="sirene" [taille]="16" />Urgences
+              </button>
+              <button type="button" class="puce urgence" [attr.aria-pressed]="!!f.retard" (click)="changer.emit({ retard: !f.retard, page: 1 })">
+                <ua-icone nom="echeance" [taille]="16" />En retard
+              </button>
+            }
+            @if (nbActifs()) {
+              <button type="button" class="btn btn-fantome btn-sm effacer" (click)="effacer(champ)">
+                <ua-icone nom="croix" [taille]="16" />Effacer les filtres
+              </button>
+            }
+          </div>
         }
       </div>
     </div>
@@ -159,8 +173,6 @@ export class BarreFiltres {
   protected readonly referentiel = inject(ReferentielStore);
   readonly filtres = input.required<Filtres>();
   readonly gestion = input(false);
-  /** false : le tri est affiché ailleurs (ligne des résultats de la liste publique) */
-  readonly avecTri = input(true);
   readonly changer = output<Partial<Filtres>>();
 
   protected readonly ouvert = signal(false);

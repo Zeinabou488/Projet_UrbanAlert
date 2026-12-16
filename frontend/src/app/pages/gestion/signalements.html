@@ -33,6 +33,17 @@
     <ua-filtres [filtres]="f" [gestion]="true" (changer)="changer($event)" />
   </div>
 
+  <!-- Nombre de résultats à gauche, tri à droite (comme la liste publique) -->
+  <div class="ligne-resultats">
+    <p class="total texte-2">
+      @if (pagination(); as p) {
+        {{ p.total | pluriel: 'signalement' }}
+        @if (p.pages > 1) { <span class="texte-3 num-page">· page {{ p.page }} sur {{ p.pages }}</span> }
+      }
+    </p>
+    <ua-tri [tri]="f.tri" [gestion]="true" (changer)="changer({ tri: $event, page: 1 })" />
+  </div>
+
   @if (erreur()) {
     <div class="panneau-pad"><ua-erreur [message]="erreur()" (reessayer)="actualiser()" /></div>
   } @else if (!chargement() && !resultats().length) {

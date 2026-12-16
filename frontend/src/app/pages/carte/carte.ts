@@ -22,7 +22,7 @@ import { PlurielPipe } from '../../partage/outils';
   imports: [RouterLink, Carte, Icone, PlurielPipe],
   template: `
     <div class="plein-ecran">
-      <ua-carte class="carte" [points]="points()" [groupes]="groupes()" [animer]="true" [ajuster]="premierChargement()"
+      <ua-carte class="carte" coinZoom="topright" [points]="points()" [groupes]="groupes()" [animer]="true" [ajuster]="premierChargement()"
         (zoneChange)="zone.set($event)" libelle="Carte de tous les signalements" />
 
       <section class="panneau-filtres" [class.replie]="replie()" aria-label="Filtres de la carte">

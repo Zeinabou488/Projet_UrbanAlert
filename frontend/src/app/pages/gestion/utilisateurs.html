@@ -19,21 +19,23 @@
       <ua-icone nom="chercher" [taille]="18" />
       <input type="search" class="controle" placeholder="Nom d'utilisateur ou email…" [value]="recherche()" (input)="chercher($any($event.target).value)" />
     </label>
-    <select class="controle controle-sm" aria-label="Rôle" (change)="filtrer('role', $any($event.target).value)">
-      <option value="">Tous les rôles</option>
-      <option value="Citoyen">Citoyens</option>
-      <option value="Agent de service">Agents de service</option>
-      <option value="Administrateur">Administrateurs</option>
-    </select>
-    <select class="controle controle-sm" aria-label="Service" (change)="filtrer('service', $any($event.target).value)">
-      <option value="">Tous les services</option>
-      @for (c of referentiel.categories(); track c.id) { <option [value]="c.id">{{ c.service || c.nom }}</option> }
-    </select>
-    <select class="controle controle-sm" aria-label="État du compte" (change)="filtrer('actif', $any($event.target).value)">
-      <option value="">Actifs et désactivés</option>
-      <option value="1">Actifs</option>
-      <option value="0">Désactivés</option>
-    </select>
+    <div class="choix-comptes">
+      <select class="controle controle-sm" aria-label="Rôle" (change)="filtrer('role', $any($event.target).value)">
+        <option value="">Tous les rôles</option>
+        <option value="Citoyen">Citoyens</option>
+        <option value="Agent de service">Agents de service</option>
+        <option value="Administrateur">Administrateurs</option>
+      </select>
+      <select class="controle controle-sm" aria-label="Service" (change)="filtrer('service', $any($event.target).value)">
+        <option value="">Tous les services</option>
+        @for (c of referentiel.categories(); track c.id) { <option [value]="c.id">{{ c.service || c.nom }}</option> }
+      </select>
+      <select class="controle controle-sm" aria-label="État du compte" (change)="filtrer('actif', $any($event.target).value)">
+        <option value="">Actifs et désactivés</option>
+        <option value="1">Actifs</option>
+        <option value="0">Désactivés</option>
+      </select>
+    </div>
   </div>
 
   @if (erreur()) {
