@@ -1,202 +1,171 @@
 # Feuille de route : fonctionnalités à ajouter
 
-Analyse demandée par Ibrahima le 19 décembre 2026, après avoir constaté
-qu'un agent de service connecté **ne voit nulle part la carte de ses
-signalements**. Elle liste les fonctionnalités qui rendraient UrbanAlert
-plus complet et plus logique, **en commençant par les points et la
-notoriété**. Tout reste **local** : aucun hébergement, service payant ou
-compte externe. Les mots de passe, les limites de connexion et l'audit de
-sécurité sont volontairement laissés de côté pour l'instant.
+Analyse du 19 décembre 2026, **relue et corrigée par Ibrahima le même
+jour**. Cette fiche dit ce qui est **validé**, ce qui est **retiré** et ce
+qui reste **à confirmer** avant de coder. Tout reste **local** : aucun
+hébergement, service payant ni argent réel. L'audit de sécurité est mis de
+côté pour l'instant.
 
-Cette fiche est réécrite à chaque lot terminé : la colonne « État » dit où
-en est chaque proposition. Les chiffres (points, seuils) sont des
-**propositions** à valider avant de coder.
+Elle est réécrite à chaque décision et à chaque lot terminé.
 
-## D'où viennent ces idées
+## Ordre de travail validé
 
-- Parcours du site avec un agent (`ibravoir`, voirie) et un citoyen.
-- Les plateformes de signalement citoyen connues : FixMyStreet
-  (Royaume-Uni), SeeClickFix (États-Unis), « Dans ma rue » (Paris),
-  Ushahidi (Kenya), le standard ouvert Open311. Toutes ont une carte de
-  travail pour les services, un suivi public et une confirmation de la
-  réparation par les habitants.
-- Les systèmes de réputation qui marchent : des privilèges qui se
-  débloquent avec la confiance (forums d'entraide), des missions ciblées
-  (cartographie humanitaire), des récompenses en crédit téléphonique
-  (programmes de collecte de données en Afrique de l'Ouest).
-- La réalité de Conakry : réseau mobile irrégulier, Android d'entrée de
-  gamme, Orange Money et MTN MoMo, langues nationales, beaucoup de jeunes
-  qui cherchent un revenu.
+Lot 1 (fait), puis lots 2, 3 et 4, puis lots 5 à 9.
 
-## Vue d'ensemble
-
-| Lot | Contenu | Taille | État |
-|---|---|---|---|
-| **1** | **Carte de gestion** pour les agents et l'administration | Moyenne | ✅ Fait (branche `carte-de-gestion`) |
-| **2** | **Points, acte 2** : fiabilité, points pour vérifier, privilèges par niveau, badges, classements par quartier et par mois | Moyenne | À faire |
-| **3** | **Confirmation de la réparation** par les habitants, réouverture, avis sur le service | Moyenne | À faire |
-| **4** | **Rémunération** : portefeuille, points en attente puis disponibles, demandes de paiement validées par l'administrateur (simulées en local) | Moyenne | À décider |
-| **5** | **Missions** et **signaleurs certifiés** : faire du signalement un vrai travail | Grande | À faire |
-| 6 | File de travail des agents : « je m'en occupe », aperçu, actions groupées, notes internes, réponses types, export CSV, feuille de tournée | Grande | À faire |
-| 7 | Citoyens : profil public, alerte de quartier, suivi, recherche rapide, partage | Moyenne | À faire |
-| 8 | Administration : services modifiables, annonces de travaux, carte de chaleur, chef de service, journal complet | Moyenne | À faire |
-| 9 | Design : vraies images de démonstration, filtres de l'agent, périodes rapides, listes plus denses | Moyenne | À faire |
-
-## Lot 2 : points, acte 2 (notoriété)
-
-Aujourd'hui, seul l'auteur d'un signalement résolu gagne des points. La
-notoriété se résume au total. Proposition : **deux mesures** et des
-**privilèges**.
-
-### Deux mesures plutôt qu'une
-
-| Mesure | Ce qu'elle dit | Calcul |
+| Lot | Contenu | État |
 |---|---|---|
-| **Points** | Combien la personne a apporté | Comme aujourd'hui, plus les gains ci-dessous |
-| **Fiabilité** (en %) | Peut-on lui faire confiance ? | Signalements résolus ÷ (résolus + rejetés + retirés), à partir de 5 signalements jugés |
+| 1 | Carte de gestion | ✅ Fusionné dans `main` (pull request #8) |
+| 2 | Points, deuxième étape : fiabilité, nouveaux gains, niveaux, badges, classements | Validé, questions Q1 à Q8 |
+| 3 | Réparation confirmée par les habitants, contestation d'un faux « résolu » | Validé, question Q4 |
+| 4 | Rémunération simulée | Validé, questions Q12 à Q15 |
+| 5 | Missions et signaleurs certifiés | Validé, questions Q16 et Q17 |
+| 6 | Rôles (administrateur de service, agent) et file de travail des agents | Validé, questions Q18 et Q19 |
+| 7 | Citoyens : profil public, alerte de quartier, suivi, recherche, partage, recherche près de soi, position automatique | Validé, questions Q9 à Q11 |
+| 8 | Administration : services, annonces de travaux, carte de chaleur, journal, réglages des points | Validé |
+| 9 | Design | Validé |
 
-La fiabilité s'affiche à côté du niveau (« Sentinelle · fiable à 94 % »).
-Elle est indispensable avant de payer qui que ce soit : 1 000 points avec
-40 % de fiabilité ne valent pas 1 000 points avec 98 %.
+## Règle générale sur les points (décidée par Ibrahima)
 
-### Nouveaux gains proposés
+- **On ne retire jamais de points** : un rejet ne coûte rien, il fait
+  seulement disparaître le signalement du site.
+- Les nouveaux gains sont **baissés** : 10 devient 5, 5 devient 3, 3 et 2
+  deviennent 1.
 
-| Action | Points | Condition |
-|---|---|---|
-| Confirmer un problème (« Moi aussi je l'ai vu ») | +2 | Seulement quand ce problème est résolu ; 10 par jour au plus |
-| Signaler un problème déjà signalé (doublon) | +3 | Quand l'original est résolu : il a vu un vrai problème |
-| Être l'auteur d'un problème signalé en doublon par d'autres | +5 par doublon, 5 au plus | Mesure l'importance du problème |
-| Vérifier une réparation (« oui, c'est réparé », avec photo) | +5 | Lot 3 |
-| Signaler un faux « résolu » qui se confirme | +15 | Lot 3 : le service rouvre et répare vraiment |
-| Signalement jugé **exemplaire** par l'agent (photo nette, position exacte, description utile) | +10 | Bouton dans la fiche de traitement |
-| Signalement dans un **quartier peu couvert** | ×1,5 | Quartiers sous la moyenne de la ville sur 30 jours |
-| Série : au moins un signalement résolu par semaine, 4 semaines de suite | +20 | Récompense la régularité |
+## Lot 1 : carte de gestion ✅
 
-Pertes proposées en plus du retrait (−25) : **rejet** −5 si la fiabilité
-tombe sous 70 % (le premier rejet ne coûte rien : on apprend).
+Fusionnée dans `main` (pull request #8). Détail dans
+[frontend-angular.md](frontend-angular.md) § 6.
 
-### Privilèges débloqués par niveau
+## Lot 2 : points, deuxième étape
 
-| Niveau | Privilège |
+| N° | Décision |
 |---|---|
-| Vigilant (50) | 5 photos par signalement au lieu de 3 |
-| Sentinelle (200) | Sa vérification d'une réparation compte (lot 3) ; peut proposer un doublon |
-| Gardien du quartier (500), fiable à 90 % | Badge « signaleur vérifié » : ses signalements arrivent en tête de la file du service |
-| Pilier de la ville (1 000), fiable à 95 % | **Ambassadeur de quartier** : masque un commentaire injurieux dans ses quartiers (l'agent tranche), candidate aux missions payées (lot 5) |
+| 2 | **Fiabilité en %** à côté du niveau : résolus ÷ (résolus + rejetés + retirés), affichée à partir de 5 signalements jugés. Validée **à l'essai** : on la retire si le résultat ne plaît pas |
+| 3 | **Confirmer un problème** (« Moi aussi je l'ai vu ») : seuls les **5 premiers** à confirmer gagnent des points, quand le problème est résolu. Pas de limite par jour. Montant : Q2 |
+| 4 | **Doublon** : ne rapporte rien et ne coûte rien. Le doublon est retiré du site public et relié à l'original ; l'auteur reçoit un seul message : « déjà signalé, pensez à regarder la carte avant de signaler » (Q9). L'auteur d'un doublon ne compte pas parmi les 5 premiers qui confirment |
+| 4 bis | **Chercher avant de signaler** : filtrer les signalements en attente ou en cours par quartier et « près de moi » (Q10) |
+| 5 | ~~Points quand d'autres signalent le même problème après soi~~ : **retiré** |
+| 6 | **Vérifier une réparation** (répondre « oui, c'est réparé » avec une photo prise sur place, lot 3) : 3 points (Q3) |
+| 7 | **Démasquer un faux « résolu »** : **10 points** si la contestation est confirmée (méthode au lot 3, Q4) |
+| 8 | **Signalement exemplaire** (bouton de l'agent) : **5 points** |
+| 9 | **Quartier peu couvert** (moins de signalements que la moyenne de la ville sur 30 jours) : points × 1,5 |
+| 10 | **Série** : un signalement résolu chaque semaine pendant 4 semaines de suite : **20 points** |
+| 11 | **Rejet** : ne coûte **rien** |
+| 12 | ~~Vigilant : 5 photos au lieu de 3~~ : **retiré** |
+| 13 | **Sentinelle** : sa vérification d'une réparation compte ; il peut signaler un doublon |
+| 14 | **Gardien du quartier**, fiable à 90 % : badge « signaleur vérifié », ses signalements passent en tête de la file |
+| 15 | **Pilier de la ville**, fiable à 95 % : ambassadeur de quartier (masque un commentaire injurieux, l'agent tranche), accès aux missions payées |
+| — | **Seuils baissés** : Vigilant 25 points, Sentinelle 100, Gardien 250, Pilier : Q6. **Nombre de signalements résolus exigé** par niveau (20 pour Vigilant) : Q7. **Bonus à chaque passage de niveau** : Q8 |
+| 16 | **Badges** : premier problème résolu, 10 problèmes résolus, œil de lynx (10 exemplaires), toutes les communes, lève-tôt (avant 7 h), pompier (5 urgences résolues), fidèle (12 semaines), vérificateur (20 réparations vérifiées) |
+| 17-19 | **Classements** : du mois (remis à zéro), de tous les temps, par commune, par quartier, par service |
 
-### Badges
-
-« Premier problème résolu », « 10 problèmes résolus », « Œil de lynx »
-(10 signalements exemplaires), « Toutes les communes », « Lève-tôt »
-(signalé avant 7 h), « Pompier » (5 urgences résolues), « Fidèle » (série de
-12 semaines), « Vérificateur » (20 réparations vérifiées). Affichés sur le
-profil public (lot 7) et notifiés.
-
-### Classements
-
-- Par **mois** (remis à zéro chaque mois : un nouveau venu a sa chance) et
-  depuis toujours.
-- Par **commune** et par **quartier** : « Gardien de Matoto en décembre ».
-- Par **service** : qui fait le plus résoudre de problèmes d'eau ?
-
-## Lot 3 : la réparation confirmée par les habitants
-
-C'est la fonctionnalité la plus importante de FixMyStreet, et elle manque.
+## Lot 3 : réparation confirmée par les habitants
 
 1. Le service marque « résolu » avec sa photo.
-2. L'auteur et ceux qui ont confirmé le problème reçoivent : « Est-ce
+2. L'auteur et les 5 premiers qui ont confirmé reçoivent : « Est-ce
    vraiment réparé ? Oui / Non ».
-3. **Non**, avec une photo : le signalement est **rouvert**, le service est
-   prévenu, la transparence compte un « faux résolu ».
-4. **Oui**, ou 7 jours sans réponse : la résolution est **confirmée**, les
-   points deviennent définitifs (lot 4).
-5. L'auteur peut noter le service (1 à 5 étoiles et un mot). La moyenne
-   s'affiche sur la page Transparence.
+3. **Oui avec une photo** : vérification (point 6 du lot 2).
+4. **Non** : **une nouvelle photo est obligatoire**, qui montre que le
+   problème est toujours là. Le signalement passe « contesté » et revient
+   dans la file du service. Quelqu'un tranche (Q4) :
+   - contestation **confirmée** : le signalement est rouvert, le citoyen
+     gagne 10 points, la page Transparence compte un « faux résolu » pour ce
+     service ;
+   - contestation **refusée** (photo d'un autre endroit, travaux bien
+     faits) : rien ne change, aucun point retiré.
+5. **Oui**, ou **7 jours** sans réponse : la résolution est confirmée et
+   les points deviennent définitifs (lot 4).
+6. L'auteur note le service de 1 à 5 étoiles avec un mot ; moyenne sur la
+   page Transparence.
 
-## Lot 4 : rémunération
+## Lot 4 : rémunération (simulée en local)
 
-Il faut **tes décisions** avant de coder : valeur du point, seuil minimum,
-fréquence, plafond mensuel. En local, tout est **simulé** : aucun argent ne
-bouge, aucun numéro n'est contacté.
-
-| Élément | Proposition |
+| Élément | Décision |
 |---|---|
-| Portefeuille | Points **en attente** (résolution non confirmée, 7 jours) et points **disponibles** |
-| Valeur | Par exemple 1 point = 10 GNF, fixée par l'administrateur, modifiable |
-| Seuil | Retrait possible à partir de 500 points disponibles |
-| Conditions | Compte avec email confirmé, numéro de téléphone vérifié, fiabilité ≥ 80 % |
-| Moyens | Orange Money, MTN MoMo, **crédit téléphonique** (souvent plus simple à verser), ou don à une **cagnotte de quartier** |
-| Validation | L'administrateur valide ou refuse chaque demande, avec motif ; un relevé PDF mensuel par citoyen |
-| Budget | Enveloppe mensuelle : quand elle est épuisée, les demandes attendent le mois suivant |
-| Anti-fraude | Un compte par numéro ; pas plus de N points par jour ; alerte si un citoyen voit presque toujours ses signalements résolus par le même agent ; demandes bloquées si la fiabilité baisse |
-| Transparence | Total versé par mois sur la page Transparence |
+| Portefeuille | Points **en attente** (résolution pas encore confirmée) et points **disponibles** |
+| Valeur | 1 point = 10 GNF, réglable par l'administrateur |
+| Seuil | À partir de 500 points disponibles (5 000 GNF) |
+| Fréquence | **À tout moment** dès que le seuil est atteint |
+| Moyens | Crédit téléphonique, don à une cagnotte de quartier ; Orange Money et MTN MoMo : Q12 |
+| Validation | Chaque demande validée ou refusée avec motif (par qui : Q14) ; relevé PDF mensuel pour chaque citoyen |
+| Budget | Enveloppe mensuelle réglable ; épuisée, les demandes attendent le mois suivant |
+| Fraude | Un seul compte par numéro de téléphone ; demandes bloquées si la fiabilité baisse ; **pas de plafond de points par jour** ; alerte « toujours le même agent » : Q15 |
+| Conditions | Q13 |
+| Transparence | Total versé chaque mois affiché sur la page Transparence |
 
 ## Lot 5 : missions et signaleurs certifiés
 
-Pour ceux qui veulent **en faire leur travail**, comme tu le décrivais.
+- **Missions** publiées par un service ou l'administrateur : zone sur la
+  carte, catégories acceptées, bonus par signalement validé, nombre de
+  places, date limite. Rattachement d'un signalement à une mission : Q16.
+- **Signaleur certifié** : niveau Pilier, fiabilité ≥ 95 %, charte
+  acceptée, validation par l'administrateur. Accès aux missions, barème plus
+  élevé (Q17), attestation d'engagement citoyen en PDF.
+- Pas de formulaires personnalisables pour l'instant (idée retirée par
+  Ibrahima).
+- Tableau de suivi des missions : progression, carte, clôture, paiement.
 
-- **Missions** publiées par un service ou l'administrateur : « Recenser
-  les lampadaires en panne à Kaloum avant vendredi », zone dessinée sur la
-  carte, catégories acceptées, points par signalement validé (bonus), nombre
-  de places.
-- **Signaleur certifié** : candidature depuis le profil (niveau Pilier,
-  fiabilité ≥ 95 %), courte charte à accepter, validation par
-  l'administrateur. Accès aux missions, barème plus élevé, attestation
-  d'engagement citoyen en PDF (utile pour un CV).
-- Tableau des missions : progression, carte des signalements reçus, clôture
-  et paiement des points de la mission.
+## Lot 6 : rôles et file de travail
 
-## Lot 6 : file de travail des agents
-
-| Constat | Proposition |
-|---|---|
-| Tous les agents d'un service voient la même file sans savoir qui s'occupe de quoi | « Je m'en occupe », filtre « Mes dossiers », nom de l'agent sur la ligne |
-| Il faut ouvrir chaque fiche puis revenir | Aperçu à droite de la liste, avec les actions |
-| Traitement un par un | Sélection multiple : passer en cours, transférer, imprimer une **feuille de tournée** d'un quartier |
-| Échanges entre agents hors du site | **Notes internes**, jamais visibles du public |
-| Mêmes messages réécrits | **Réponses types** par service |
-| Pas de sortie des données | **Export CSV** de la liste filtrée |
-| Rien n'aide sur le terrain | **Itinéraire** vers le signalement, « je suis sur place », photo prise avec l'appareil |
+- **Quatre comptes** : administrateur principal, **administrateur de
+  service**, **agent**, citoyen. Les comptes de service actuels (`ibra*`)
+  deviennent administrateurs de service. Partage des droits : Q18.
+- L'administrateur de service **crée les agents** de son service : photo,
+  nom, prénom, quartier, téléphone, email (pas d'affiliation).
+- L'administrateur principal voit toutes les personnes et filtre par rôle,
+  service, etc.
+- **« Je m'en occupe »** : un agent (par exemple un chef d'équipe de
+  l'électricité avec 4 personnes) prend un signalement ; filtre « Mes
+  dossiers ».
+- **« Je suis sur place »** : prévient l'administrateur du service (Q19).
+  **Pas d'itinéraire** (retiré).
+- Aperçu à droite de la liste, sélection multiple, feuille de tournée,
+  notes internes, réponses types, export CSV, photo prise avec l'appareil.
 
 ## Lot 7 : citoyens
 
-- **Profil public** `/citoyens/<nom>` : niveau, fiabilité, badges,
-  problèmes résolus (sans ceux faits en anonyme).
-- **Alerte de quartier** : être prévenu des nouveaux signalements d'un
-  quartier choisi.
-- **Suivre** n'importe quel signalement (aujourd'hui seulement ceux qu'on a
-  confirmés).
-- **Recherche rapide** dans l'en-tête (numéro, quartier, mot).
-- **Partage** WhatsApp avec l'aperçu du signalement.
-- Plus tard : description vocale, langues nationales, application
-  installable qui fonctionne sans réseau.
+- Profil public (niveau, fiabilité, badges, résolus hors anonymes), alerte
+  de quartier, suivre n'importe quel signalement, recherche rapide, partage
+  WhatsApp.
+- **Recherche près de soi** avant de signaler (Q10).
+- **Position automatique** du téléphone dans le formulaire (Q11).
+- Plus tard : description vocale, langues nationales, application hors
+  réseau.
 
 ## Lot 8 : administration
 
-- Page **Services** : nom, couleur, icône, sous-catégories, sensibilité
-  (aujourd'hui seulement dans la console Django).
-- **Annonces de travaux** : « coupure d'eau prévue à Matoto le 20 »,
-  affichées sur la carte publique et proposées avant l'envoi d'un
-  signalement (moins de doublons).
-- **Carte de chaleur** et palmarès des quartiers sur une période.
-- Rôle **chef de service** : valide les rejets et les retraits de son
-  service, reçoit les retards.
-- **Journal** complet, filtrable par agent, service, action et période.
-- Réglages des points (lots 2 à 5) : barème, valeur, budget, demandes de
-  paiement.
+Page Services (nom, couleur, icône, sous-catégories, sensibilité),
+**annonces de travaux** des services (carte publique, proposées avant
+l'envoi), carte de chaleur et palmarès des quartiers, administrateur de
+service qui **reçoit tout ce qui concerne son service**, journal complet
+filtrable, réglages des points (barème, valeur, budget, paiements).
 
 ## Lot 9 : design
 
-| Constat | Proposition |
-|---|---|
-| Les photos de démonstration sont des aplats de couleur : les listes et les fiches paraissent vides | Illustrations de démonstration par type de problème, générées par `generer_demo` |
-| Un agent voit « Toutes les catégories » alors qu'il n'en traite qu'une | Pour lui : « Tous les types » (ses sous-catégories) |
-| Dates en « jj/mm/aaaa » du navigateur | Périodes rapides (7 jours, 30 jours, ce mois) et calendrier aux couleurs du site |
-| Lignes hautes dans la file de traitement : 5 signalements par écran | Lignes compactes, aperçu à droite (lot 6) |
-| Tableau de bord sans vue géographique | Lien vers la carte de gestion (lot 1), puis mini-carte |
+Illustrations de démonstration par type de problème, « Tous les types »
+pour un agent, périodes rapides et calendrier aux couleurs du site, lignes
+compactes dans la file, mini-carte sur le tableau de bord.
 
-## Ce qui est fait dans le lot 1
+## Questions en attente
 
-Voir la section « Carte de gestion » de
-[frontend-angular.md](frontend-angular.md) et la route
-`/api/gestion/carte/` dans [api.md](api.md).
+| N° | Question | Ma proposition |
+|---|---|---|
+| Q1 | Le barème des résolutions (10 / 25 / 50, +25 urgence) baisse-t-il aussi ? | Le garder : c'est le gain principal |
+| Q2 | Confirmer un problème : 2 points ou 1 point ? | 1 point (règle générale) |
+| Q3 | Vérifier une réparation avec photo : 3 points ? | Oui |
+| Q4 | Qui tranche une contestation de « résolu » ? | L'administrateur du service, ou l'administrateur principal si c'est l'administrateur du service qui avait marqué « résolu » |
+| Q5 | Retrait pour faux ou abus : aujourd'hui −25. Passer à 0 (seuls les points gagnés par ce signalement sont annulés) ? | Oui |
+| Q6 | Seuil du niveau Pilier ? | 500 points |
+| Q7 | Niveaux : points **et** signalements résolus, ou seulement les résolus ? (20 résolus rapportent déjà au moins 200 points) | Résolus seulement : 20, 40, 80, 150, avec la fiabilité pour Gardien et Pilier |
+| Q8 | Bonus à chaque passage de niveau ? | Vigilant +5, Sentinelle +10, Gardien +25, Pilier +50 |
+| Q9 | Doublon : un seul message « déjà signalé, regardez la carte avant » ? | Oui |
+| Q10 | « Près de moi » : rayons 100 m, 500 m, 1 km ? | Oui |
+| Q11 | Position demandée automatiquement à l'ouverture du formulaire sur téléphone ? | Oui, la carte reste pour corriger |
+| Q12 | Orange Money et MTN MoMo en plus du crédit et de la cagnotte ? | Oui (simulés) |
+| Q13 | Conditions de paiement : email confirmé, téléphone vérifié (code affiché en local), fiabilité ≥ 80 % ? | Oui |
+| Q14 | Qui valide les paiements ? | L'administrateur principal |
+| Q15 | Alerte « toujours le même agent » pour l'administrateur, sans rien bloquer ? | Oui |
+| Q16 | Rattacher un signalement à une mission : bouton « Signaler pour cette mission » + proposition automatique dans la zone + code court de mission ? | Oui |
+| Q17 | Signaleur certifié : barème × 1,5, sans cumul avec le quartier peu couvert ? | Oui |
+| Q18 | Droits : agent (prendre, traiter, résoudre, sur place, notes) ; administrateur de service (en plus : agents, rejets, retraits, transferts, doublons, délais, stats, rapports, missions, annonces, contestations) ; administrateur principal (tout, plus services, points, paiements, comptes) ? | Oui |
+| Q19 | « Je suis sur place » : position vérifiée (200 m) et l'auteur prévenu « une équipe est sur place » ? | Oui |

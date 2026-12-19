@@ -25,7 +25,7 @@ doit faire après un `git pull`.
 | [bilan-et-audit.md](bilan-et-audit.md) | **Bilan du projet, pen test (toutes les failles corrigées), logique métier, design, fonctionnalités faites et à faire** |
 | [donnees-locales.md](donnees-locales.md) | Nettoyage des données, des fichiers et du code (ce qui a été supprimé et pourquoi) |
 | [donnees-de-demonstration.md](donnees-de-demonstration.md) | **Commande `generer_demo` :** comptes de test des 9 services et de 52 citoyens, 570 signalements d'août à décembre 2026 pour tester les statistiques |
-| [feuille-de-route.md](feuille-de-route.md) | **Fonctionnalités à ajouter** (analyse du 19 décembre 2026) : carte de gestion, points acte 2 (fiabilité, privilèges, badges), confirmation de la réparation, rémunération, missions, file de travail des agents, citoyens, administration, design ; état de chaque lot |
+| [feuille-de-route.md](feuille-de-route.md) | **Fonctionnalités à ajouter**, relues et corrigées par Ibrahima le 19 décembre 2026 : ce qui est validé, retiré ou à confirmer (points, réparation confirmée, rémunération simulée, missions, rôles administrateur de service / agent, citoyens, administration, design) ; ordre de travail |
 | [points-et-niveaux.md](points-et-niveaux.md) | **Points des citoyens :** gagnés à la résolution selon la gravité, niveaux (Habitant → Pilier de la ville), classement public, historique pour une future rémunération, commande `recalculer_points` |
 
 ## Où en est le projet
@@ -41,7 +41,7 @@ doit faire après un `git pull`.
 | Retours d'Ibrahima : agents sans « Signaler », notifications lues à l'ouverture, couleurs des statistiques, tri aligné, lien OpenStreetMap retiré | `retours-agent-et-affichage` | Fusionné dans `main` (pull request #5) ; rien à migrer, relancer `npm run build` après le `git pull` |
 | Filtres alignés sur toutes les pages (grille de menus, tri sur la ligne des résultats, zoom de la carte) | `filtres-alignes` | Fusionné dans `main` (pull request #6) ; rien à migrer, relancer `npm run build` après le `git pull` |
 | **Carte : les pastilles ne bloquent plus le zoom ; points, niveaux et classement des citoyens** | `carte-accueil-et-points` | Fusionné dans `main` (pull request #7) ; base `alert` d'Ibrahima migrée et points calculés. **Après le `git pull` : `migrate`, `recalculer_points`, `npm run build`** (voir [points-et-niveaux.md](points-et-niveaux.md)) |
-| **Carte de gestion** pour les agents et l'administration ; feuille de route des fonctionnalités | `carte-de-gestion` | Pull request en attente ; rien à migrer, relancer `npm run build` après le `git pull` (voir [feuille-de-route.md](feuille-de-route.md)) |
+| **Carte de gestion** pour les agents et l'administration ; feuille de route des fonctionnalités | `carte-de-gestion` | Fusionné dans `main` (pull request #8) ; décisions d'Ibrahima sur la feuille de route notées, 19 questions en attente ; rien à migrer, relancer `npm run build` après le `git pull` (voir [feuille-de-route.md](feuille-de-route.md)) |
 | Proposition « plateforme nationale » | `maquettes/` (hors git) | En attente de décision |
 
 ## Tests automatiques
