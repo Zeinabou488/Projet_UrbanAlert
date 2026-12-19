@@ -39,7 +39,7 @@ doit faire après un `git pull`.
 | Données de démonstration (commande `generer_demo`) | `donnees-demo` | Fusionné dans `main` (pull request #4) ; base `alert` d'Ibrahima remplie. Pour remplir la sienne : `python manage.py generer_demo` |
 | Retours d'Ibrahima : agents sans « Signaler », notifications lues à l'ouverture, couleurs des statistiques, tri aligné, lien OpenStreetMap retiré | `retours-agent-et-affichage` | Fusionné dans `main` (pull request #5) ; rien à migrer, relancer `npm run build` après le `git pull` |
 | Filtres alignés sur toutes les pages (grille de menus, tri sur la ligne des résultats, zoom de la carte) | `filtres-alignes` | Fusionné dans `main` (pull request #6) ; rien à migrer, relancer `npm run build` après le `git pull` |
-| **Carte : les pastilles ne bloquent plus le zoom ; points, niveaux et classement des citoyens** | `carte-accueil-et-points` | Pull request en attente. **Après le `git pull` : `migrate`, `recalculer_points`, `npm run build`** (voir [points-et-niveaux.md](points-et-niveaux.md)) |
+| **Carte : les pastilles ne bloquent plus le zoom ; points, niveaux et classement des citoyens** | `carte-accueil-et-points` | Fusionné dans `main` (pull request #7) ; base `alert` d'Ibrahima migrée et points calculés. **Après le `git pull` : `migrate`, `recalculer_points`, `npm run build`** (voir [points-et-niveaux.md](points-et-niveaux.md)) |
 | Proposition « plateforme nationale » | `maquettes/` (hors git) | En attente de décision |
 
 ## Tests automatiques

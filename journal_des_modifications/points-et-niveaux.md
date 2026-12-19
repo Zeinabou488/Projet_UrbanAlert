@@ -7,7 +7,7 @@ chaque gain et chaque perte est enregistré dans un historique qui n'est
 jamais modifié.
 
 Règles choisies par Ibrahima le 16 décembre 2026 (branche
-`carte-accueil-et-points`).
+`carte-accueil-et-points`, fusionnée dans `main` par la pull request #7).
 
 ## À faire après le `git pull`
 
