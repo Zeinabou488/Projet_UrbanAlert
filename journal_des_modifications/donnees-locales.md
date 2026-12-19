@@ -57,7 +57,7 @@ fabriquait des pages HTML côté Django a donc été retiré (72 fichiers) :
 | `static/js/urbanalert.js` | Composants Angular |
 | `static/vendor/` (Bootstrap, Font Awesome, Leaflet, Chart.js, police Inter) | Paquets `npm` inclus dans le build (Leaflet, Chart.js, icônes Lucide, police Overpass) |
 | `utilisateurs/permissions.py` (décorateurs pour les vues HTML) | Contrôle d'accès du décorateur `api()` dans `api/outils.py` |
-| `tests.py` de `signalements`, `moderation`, `rapports` | `api/tests/` (112 tests aujourd'hui) |
+| `tests.py` de `signalements`, `moderation`, `rapports` | `api/tests/` (119 tests aujourd'hui) |
 | Réglage `MESSAGE_TAGS` (messages Bootstrap) | Notifications Angular |
 
 **Conservé** : les modèles, les migrations, l'administration Django, les

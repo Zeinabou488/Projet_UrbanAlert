@@ -34,6 +34,7 @@ import { Avatar } from '../partage/outils';
         <nav class="liens pastille-sombre" uaPastille>
           <a routerLink="/gestion" [routerLinkActiveOptions]="{ exact: true }" routerLinkActive="actif"><ua-icone nom="tableau" />Tableau de bord</a>
           <a routerLink="/gestion/signalements" routerLinkActive="actif"><ua-icone nom="liste" />Signalements</a>
+          <a routerLink="/gestion/carte" routerLinkActive="actif"><ua-icone nom="carte" />Carte</a>
           <a routerLink="/gestion/notifications" routerLinkActive="actif"><ua-icone nom="cloche" />Notifications
             @if (session.nonLues()) { <span class="nb">{{ session.nonLues() }}</span> }</a>
           <a routerLink="/gestion/statistiques" routerLinkActive="actif"><ua-icone nom="graphique" />Statistiques</a>

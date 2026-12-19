@@ -34,6 +34,9 @@ const LIBELLES_STATUT: Record<string, string> = {
   en_attente: 'En attente', en_cours: 'En cours', resolu: 'Résolu', rejete: 'Rejeté',
 };
 
+const LIBELLES_PRIORITE: Record<string, string> = { faible: 'faible', moyen: 'moyenne', eleve: 'élevée' };
+const JOUR_MOIS = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' });
+
 function couleurSure(couleur: string): string {
   return /^#[0-9a-f]{3,8}$/i.test(couleur) ? couleur : '#0f2a3d';
 }
@@ -81,6 +84,11 @@ export class Carte {
   /** Marges (haut, droite, bas, gauche) laissées libres au recadrage. */
   readonly marges = input<[number, number, number, number]>([24, 24, 24, 24]);
   readonly libelle = input('Carte de Conakry');
+  /**
+   * 'gestion' : la bulle ouvre la fiche de traitement et montre le type,
+   * le retard et l'échéance ; les repères en retard sont cerclés de rouge.
+   */
+  readonly espace = input<'public' | 'gestion'>('public');
 
   readonly survol = output<number | null>();
   readonly choix = output<Position>();
@@ -273,7 +281,12 @@ export class Carte {
     const pas = Math.min(90, 900 / Math.max(points.length, 1));
 
     points.forEach((p, i) => {
-      const classes = [animer ? 'repere-chute' : '', p.urgence ? 'urgent' : '', p.statut === 'resolu' ? 'resolu' : '']
+      const classes = [
+        animer ? 'repere-chute' : '',
+        p.urgence ? 'urgent' : '',
+        p.en_retard ? 'retard' : '',
+        p.statut === 'resolu' || p.statut === 'rejete' ? 'resolu' : '',
+      ]
         .filter(Boolean)
         .join(' ');
       const repere = L.marker([p.lat, p.lng], {
@@ -326,20 +339,32 @@ export class Carte {
       if (texte !== undefined) e.textContent = texte;
       return e;
     };
+    const gestion = this.espace() === 'gestion';
     const boite = el('div', 'bulle');
     const tete = el('div', 'bulle-tete');
     const statut = el('span', `badge statut-${p.statut}`, LIBELLES_STATUT[p.statut] ?? p.statut);
     tete.append(statut);
     if (p.urgence) tete.append(el('span', 'badge badge-urgence', 'Urgence'));
+    if (gestion && p.en_retard) tete.append(el('span', 'badge badge-retard', 'En retard'));
     boite.append(tete, el('strong', 'bulle-titre', p.titre));
+    if (gestion && p.sous_categorie) boite.append(el('span', 'bulle-type', p.sous_categorie));
     boite.append(el('span', 'bulle-lieu', `${p.quartier}, ${p.commune}`));
     const pied = el('div', 'bulle-pied');
-    pied.append(el('span', 'bulle-votes', `${p.nb_votes} confirmation${p.nb_votes > 1 ? 's' : ''}`));
-    const lien = el('a', 'bulle-lien', 'Voir le signalement') as HTMLAnchorElement;
-    lien.href = `/signalements/${p.id}`;
+    if (gestion) {
+      const priorite = p.priorite ? `Priorité ${LIBELLES_PRIORITE[p.priorite]}` : '';
+      const echeance = p.echeance && p.statut !== 'resolu' && p.statut !== 'rejete'
+        ? ` · échéance ${JOUR_MOIS.format(new Date(p.echeance))}` : '';
+      pied.append(el('span', 'bulle-votes', priorite + echeance));
+    } else {
+      pied.append(el('span', 'bulle-votes', `${p.nb_votes} confirmation${p.nb_votes > 1 ? 's' : ''}`));
+    }
+    const route = gestion ? ['/gestion/signalements', p.id] : ['/signalements', p.id];
+    const texte = gestion ? (p.peut_agir ? 'Traiter' : 'Voir la fiche') : 'Voir le signalement';
+    const lien = el('a', 'bulle-lien', texte) as HTMLAnchorElement;
+    lien.href = route.join('/');
     lien.addEventListener('click', (e) => {
       e.preventDefault();
-      this.router.navigate(['/signalements', p.id]);
+      this.router.navigate(route);
     });
     pied.append(lien);
     boite.append(pied);

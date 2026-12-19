@@ -45,6 +45,7 @@ urlpatterns = [
     # Gestion (agents des services et administrateur général)
     path('gestion/tableau-de-bord/', gestion.tableau_de_bord, name='api_tableau_de_bord'),
     path('gestion/signalements/', gestion.signalements, name='api_gestion_signalements'),
+    path('gestion/carte/', gestion.carte, name='api_gestion_carte'),
     path('gestion/signalements/<int:pk>/', gestion.signalement, name='api_gestion_signalement'),
     path('gestion/signalements/<int:pk>/statut/', gestion.statut, name='api_statut'),
     path('gestion/signalements/<int:pk>/priorite/', gestion.priorite, name='api_priorite'),

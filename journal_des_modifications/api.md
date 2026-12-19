@@ -14,7 +14,7 @@ Code : application `UrbanAlert/api/`.
 | `vues_gestion.py` | Espace des services et de l'administrateur général |
 | `serialiseurs.py` | Transformation des objets Django en dictionnaires JSON |
 | `outils.py` | Réponses d'erreur communes, pagination, échec CSRF en JSON |
-| `tests/` | 112 tests (voir plus bas) |
+| `tests/` | 119 tests (voir plus bas) |
 
 La logique métier est sortie des vues pour être réutilisable et testable :
 
@@ -103,6 +103,7 @@ ailleurs, les actions répondent 403 avec le code `hors_service`. Chaque
 |---|---|---|
 | GET | `/api/gestion/tableau-de-bord/` | Compteurs (dont `en_retard`), urgences, retards, derniers signalements, par commune, journal ; pour l'administrateur : les 9 services et leurs agents |
 | GET | `/api/gestion/signalements/` | File de traitement du service (`?perimetre=tous` : tous les services, en lecture seule ailleurs) ; filtres `retard`, `sous_categorie`, tri `echeance` ; compteurs du périmètre affiché |
+| GET | `/api/gestion/carte/` | **Carte de gestion** : signalements de la zone affichée (`?sud=&ouest=&nord=&est=&zoom=`), `?etat=ouverts` (défaut) / `en_attente` / `en_cours` / `retard` / `urgences` / `resolu` / `rejete` / `tous`, `?perimetre=tous`, filtres de la file (`sous_categorie`, `categorie`, `priorite`…), `?categories=` ; chaque point a en plus `priorite`, `en_retard`, `echeance`, `sous_categorie`, `peut_agir` ; `compteurs` de chaque état dans la zone. Regroupement partagé avec la carte publique |
 | GET | `/api/gestion/signalements/<id>/` | Détail avec contact de l'auteur (sauf anonyme pour un agent), historique, journal |
 | POST | `/api/gestion/signalements/<id>/statut/` | Changer le statut (étapes autorisées) ; multipart `photos` exigé pour « résolu » sans photo « après » |
 | POST | `/api/gestion/signalements/<id>/priorite/` | Priorité et urgence |
@@ -131,7 +132,7 @@ ailleurs, les actions répondent 403 avec le code `hors_service`. Chaque
 - Les fichiers d'Angular (polices, images) sont dans `/ressources/` et non
   `/media/`, pour ne pas se mélanger avec les photos des signalements.
 
-## Tests (112)
+## Tests (119)
 
 | Fichier | Nombre | Ce qui est vérifié |
 |---|---|---|
@@ -140,6 +141,7 @@ ailleurs, les actions répondent 403 avec le code `hors_service`. Chaque
 | `api/tests/test_services.py` | 34 | File limitée au service et compteurs du périmètre affiché, lecture seule ailleurs (`hors_service`), administrateur qui agit partout, tableaux de bord (service et général), agent sans service refusé, priorité et urgence décidées par le service, transfert, masquage journalisé, booléens stricts, photo « après » obligatoire, notifications à l'auteur et aux soutiens, image piégée refusée sans être décodée, le citoyen ne choisit ni priorité ni urgence, description limitée à 3 000 caractères, sous-catégorie sensible non publiée, signalements proches, doublons, anonymat préservé dans les commentaires, notification lue seulement quand on l'ouvre (pas celle d'un autre compte, plus de « tout lire »), agent de service qui ne peut pas signaler, lien de la notification de retrait, confirmation d'une nouvelle adresse (jeton falsifié refusé), préférence emails, création d'un agent par l'administrateur, seul un superutilisateur nomme un administrateur, délais réglés par le service, alerte des retards une seule fois, transparence |
 | `api/tests/test_demo.py` | 5 | Commande `generer_demo` : refusée si `DEBUG=False`, comptes des services et des citoyens avec leurs mots de passe, signalements cohérents (dates, photo « après » pour chaque résolu, historique, doublons, notifications, fichiers), relance refusée puis réinitialisation et suppression, vrais comptes jamais touchés |
 | `api/tests/test_points.py` | 11 | Points des citoyens : barème, une seule fois par signalement, retrait puis restauration, rejet sans effet, comptes des services exclus, anonymat, historique, classement, niveaux, recalcul (détail dans [points-et-niveaux.md](points-et-niveaux.md)) |
+| `api/tests/test_carte_gestion.py` | 7 | Carte de gestion : refusée au visiteur et au citoyen, ouverts du service par défaut (rejetés du service visibles), « tous les services » en lecture seule sans les rejets des autres, retards, urgences et compteurs, filtres par type et par zone, administrateur, carte publique inchangée |
 | `api/tests/test_compte.py` | 10 | Inscription puis activation par le lien, email en double, téléphone invalide, connexion, blocage après 5 échecs, déconnexion en POST uniquement, mot de passe oublié (même réponse pour une adresse inconnue), changement de mot de passe sans déconnexion, profil |
 
 Ces tests remplacent les anciens `tests.py` des applications `signalements`,

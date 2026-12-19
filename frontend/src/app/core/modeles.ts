@@ -290,6 +290,13 @@ export interface PointCarte {
   date_creation: string;
   lat: number;
   lng: number;
+  // --- Carte de gestion seulement ---
+  priorite?: CodePriorite;
+  en_retard?: boolean;
+  echeance?: string | null;
+  sous_categorie?: string;
+  /** Ce compte peut traiter ce signalement (sinon lecture seule) */
+  peut_agir?: boolean;
 }
 
 export interface GroupeCarte {
@@ -305,6 +312,14 @@ export interface Carte {
   total: number;
   /** Nombre de signalements par catégorie dans la zone */
   par_categorie: Record<string, number>;
+}
+
+/** États proposés sur la carte de gestion (par défaut : les ouverts). */
+export type EtatCarte = 'ouverts' | 'en_attente' | 'en_cours' | 'retard' | 'urgences' | 'resolu' | 'rejete' | 'tous';
+
+export interface CarteGestion extends Carte {
+  /** Nombre de signalements de chaque état dans la zone affichée */
+  compteurs: Record<EtatCarte, number>;
 }
 
 export interface ZoneCarte {

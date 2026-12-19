@@ -133,8 +133,9 @@ sa catégorie. L'administrateur général voit les 9 services.
 
 | Adresse | Page |
 |---|---|
-| `/gestion` | Tableau de bord : compteurs (dont **en retard**), nouveaux signalements sur 14 jours, urgences, **retards**, répartition par commune, journal des actions ; pour l'administrateur, **tableau des 9 services** (ouverts, retards, résolus, dans les délais, agents) avec un lien **« Créer son compte »** pour un service sans agent |
+| `/gestion` | Tableau de bord : bouton **« Voir sur la carte »**, compteurs (dont **en retard**), nouveaux signalements sur 14 jours, urgences, **retards**, répartition par commune, journal des actions ; pour l'administrateur, **tableau des 9 services** (ouverts, retards, résolus, dans les délais, agents) avec un lien **« Créer son compte »** pour un service sans agent |
 | `/gestion/signalements` | **« Mon service / Tous les services »** (agents), onglets par statut, filtres, puce « En retard », ligne « N signalements » avec le tri à droite (dont « Échéance la plus proche »), colonne échéance ; menu « Traiter » sur les lignes de son service, œil « lecture seule » sur les autres |
+| `/gestion/carte` | **Carte de gestion** (voir § 6) : les signalements du service là où ils sont, liste de la zone affichée, filtres d'état, de type et de priorité, couleur par statut, priorité ou service |
 | `/gestion/signalements/:id` | Fiche : traitement (photo « après » exigée pour « résolu »), **priorité et urgence**, **transférer à un autre service**, **marquer comme doublon** (signalements proches proposés), contact de l'auteur, historique, journal, masquage des commentaires avec motif ; bandeau « lecture seule » pour un autre service |
 | `/gestion/delais` | **Délai cible et priorité de départ** de chaque type de problème ; case « sensible » pour l'administrateur |
 | `/gestion/notifications` | Nouveaux signalements, retards, transferts du service |
@@ -195,6 +196,38 @@ des travaux pour « résolu ».
   boutons de zoom), le clic **ouvre la carte plein écran au niveau du
   quartier** (`/carte?lat=…&lng=…&zoom=15`), où les signalements
   apparaissent un par un et où l'on peut dézoomer.
+
+### Carte de gestion (`/gestion/carte`)
+
+Avant, un agent connecté n'avait **aucune carte** dans l'espace de
+gestion : il devait repasser par la carte publique, qui ne montre ni les
+retards, ni les priorités, ni les signalements rejetés ou sensibles de son
+service. La carte de gestion est dans la barre latérale, entre
+« Signalements » et « Notifications ».
+
+- **Ce qu'on voit** : par défaut les signalements **ouverts** de son
+  service (l'administrateur : tous les services). « Tous les services »
+  ajoute ceux des autres, en lecture seule, comme dans la file.
+- **États** (puces avec leur nombre dans la zone) : Ouverts, À traiter,
+  En cours, En retard, Urgences, Résolus, Rejetés, Tous. `?etat=retard`
+  dans l'adresse ouvre directement sur les retards.
+- **Filtres** : type de problème (agent sur son service) ou service
+  (administrateur, « Tous les services »), priorité.
+- **Couleur des repères** : par **statut** (par défaut pour un agent : tout
+  son service a la même couleur de catégorie), par **priorité**, ou par
+  **service** (par défaut pour l'administrateur). Une légende est toujours
+  affichée.
+- **Repères** : les retards ont un **contour rouge fixe**, les urgences
+  gardent leur **onde rouge** ; résolus et rejetés sont estompés.
+- **Bulle** : statut, urgence, retard, type, lieu, priorité et échéance,
+  lien **« Traiter »** vers la fiche de traitement (« Voir la fiche » pour un
+  autre service).
+- **Liste de la zone** à gauche : urgences d'abord, puis retards, puis
+  échéance la plus proche (80 lignes au plus). Survoler une ligne met le
+  repère en avant ; survoler un repère surligne la ligne.
+- Mêmes règles que la carte publique : chargement par zone, pastilles
+  chiffrées au-delà de 300 signalements. Sous 1 100 px, la carte passe
+  au-dessus et la liste dessous.
 
 ## 7. Accessibilité et confort
 
