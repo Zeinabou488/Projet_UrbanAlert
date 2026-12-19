@@ -6,14 +6,14 @@
 
 import { ChangeDetectionStrategy, Component, ElementRef, Renderer2, effect, inject, input } from '@angular/core';
 import {
-  Activity, ArrowLeft, ArrowLeftRight, ArrowRight, Ban, Bell, Building2, Calendar, CalendarClock, Camera,
+  Activity, ArrowLeft, ArrowLeftRight, ArrowRight, Award, Ban, Bell, Building2, Calendar, CalendarClock, Camera,
   ChartColumn, Check, CheckCheck, ChevronDown, Copy, Scale, Waves,
   ChevronLeft, ChevronRight, CircleCheck, CircleHelp, CircleX, Clock, Construction, Download, Droplets,
   Eye, EyeOff, FileText, Funnel, Hand, HeartPulse, Hourglass, House, Image, Inbox, Info, KeyRound,
   Landmark, Layers, LayoutDashboard, Leaf, List, LocateFixed, Lock, LogIn, LogOut, Mail, Map, MapPin,
   Megaphone, Menu, MessageCircle, Pencil, Phone, Plus, RefreshCw, RotateCcw, Route, Search, Send,
   Shield, ShieldCheck, Siren, SlidersHorizontal, ThumbsUp, Timer, Trash2, TrendingUp, TriangleAlert,
-  Undo2, Upload, User, UserPlus, Users, X, Zap,
+  Trophy, Undo2, Upload, User, UserPlus, Users, X, Zap,
 } from 'lucide';
 
 type NoeudIcone = [string, Record<string, string | number | undefined>][];
@@ -35,6 +35,7 @@ const ICONES: Record<string, NoeudIcone> = {
   'bouclier-ok': ShieldCheck, sirene: Siren, reglages: SlidersHorizontal, pouce: ThumbsUp, chrono: Timer,
   poubelle: Trash2, tendance: TrendingUp, alerte: TriangleAlert, annuler: Undo2, envoi: Upload,
   utilisateur: User, inscription: UserPlus, utilisateurs: Users, croix: X, eclair: Zap,
+  medaille: Award, trophee: Trophy,
 };
 
 /** Icône Font Awesome enregistrée en base (catégories) → icône Lucide. */

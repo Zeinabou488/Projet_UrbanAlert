@@ -9,6 +9,8 @@ from django.contrib.auth.forms import PasswordChangeForm, SetPasswordForm
 from django.http import JsonResponse
 
 from notifications.models import Notification
+from points.models import MouvementPoints
+from points.services import BAREME, BONUS_URGENCE, PENALITE_RETRAIT, gagne_des_points
 from utilisateurs.forms import ConnexionForm, InscriptionForm, ProfilForm, RenvoiActivationForm
 from utilisateurs.models import Utilisateur
 from utilisateurs.services import (
@@ -205,3 +207,27 @@ def reinitialiser_mot_de_passe(request):
         return erreurs_formulaire(form)
     form.save()
     return JsonResponse({'reinitialise': True})
+
+
+# ==========================================
+# POINTS (citoyens) : total, niveau et historique détaillé
+# ==========================================
+
+POINTS_PAR_PAGE = 20
+
+
+@api('GET', acces='connecte')
+def mes_points(request):
+    """Total, niveau et chaque gain ou perte, du plus récent au plus ancien."""
+    utilisateur = request.user
+    mouvements = MouvementPoints.objects.filter(utilisateur=utilisateur).select_related('signalement')
+    page, pagination = paginer(request, mouvements, POINTS_PAR_PAGE)
+    return JsonResponse({
+        'gagne_des_points': gagne_des_points(utilisateur),
+        'points': utilisateur.points,
+        'niveau': ser.niveau(utilisateur.points),
+        'resolus': mouvements.filter(motif=MouvementPoints.RESOLUTION).count(),
+        'bareme': {**BAREME, 'urgence': BONUS_URGENCE, 'retrait': -PENALITE_RETRAIT},
+        'historique': [ser.mouvement_points(m) for m in page],
+        'pagination': pagination,
+    })

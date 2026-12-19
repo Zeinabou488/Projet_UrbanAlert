@@ -7,7 +7,7 @@
 // ==========================================
 
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { Api } from '../../core/api';
@@ -29,6 +29,7 @@ import { Icone, iconeCategorie } from '../../partage/icone';
 export class PageAccueil {
   private readonly api = inject(Api);
   protected readonly session = inject(Session);
+  private readonly router = inject(Router);
 
   protected readonly donnees = signal<Accueil | null>(null);
   protected readonly points = signal<PointCarte[]>([]);
@@ -63,5 +64,12 @@ export class PageAccueil {
 
   protected nombre(n: number | undefined): string {
     return (n ?? 0).toLocaleString('fr-FR');
+  }
+
+  /** Pastille de la carte d'accueil : ouvrir la carte complète sur ce quartier. */
+  protected ouvrirCarte(vue: { lat: number; lng: number; zoom: number }) {
+    // Au moins le niveau du quartier : les signalements y apparaissent un par un
+    const zoom = Math.max(vue.zoom, 15);
+    this.router.navigate(['/carte'], { queryParams: { lat: vue.lat.toFixed(5), lng: vue.lng.toFixed(5), zoom } });
   }
 }

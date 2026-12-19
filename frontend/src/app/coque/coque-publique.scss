@@ -56,6 +56,7 @@ main {
     border-radius: var(--r-s);
     color: var(--texte-2);
     font-weight: 600;
+    white-space: nowrap;
     text-decoration: none;
     transition: color var(--d-court) var(--ease), background-color var(--d-court) var(--ease);
 
@@ -173,6 +174,16 @@ main {
   border-bottom: 1px solid var(--trait);
 
   span { font-size: var(--t-sm); color: var(--texte-3); }
+}
+
+.menu-points {
+  margin-left: auto;
+  padding: 0.05rem 0.5rem;
+  border-radius: var(--r-rond);
+  background: var(--signal-pale);
+  color: var(--ambre-texte);
+  font-size: var(--t-xs);
+  font-weight: 800;
 }
 
 @keyframes entree-menu {
@@ -301,6 +312,18 @@ main {
 }
 
 // --- Adaptation mobile ---
+
+// Écrans moyens : six liens + « Signaler » + cloche + compte tiennent
+// sur une ligne en resserrant les liens
+@media (max-width: 1180px) {
+  .navigation { gap: 0; }
+
+  .navigation a {
+    padding-inline: 0.55rem;
+
+    &::after { left: 0.55rem; right: 0.55rem; }
+  }
+}
 
 @media (max-width: 900px) {
   .navigation,

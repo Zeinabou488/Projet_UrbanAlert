@@ -23,6 +23,7 @@ class Notification(models.Model):
     DOUBLON = 'doublon'
     COMMENTAIRE = 'commentaire'  # nouveau commentaire sur son signalement
     RETARD = 'retard'            # délai cible dépassé
+    POINTS = 'points'            # points gagnés ou perdus (citoyen)
     TYPES = [
         (NOUVEAU, 'Nouveau signalement'),
         (STATUT, 'Changement de statut'),
@@ -32,6 +33,7 @@ class Notification(models.Model):
         (DOUBLON, 'Doublon'),
         (COMMENTAIRE, 'Nouveau commentaire'),
         (RETARD, 'Retard'),
+        (POINTS, 'Points'),
     ]
 
     destinataire = models.ForeignKey(

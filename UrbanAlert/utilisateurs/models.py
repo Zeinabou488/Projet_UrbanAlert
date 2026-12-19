@@ -179,6 +179,10 @@ class Utilisateur(AbstractUser):
     # dans le site restent toujours actives.
     recevoir_emails = models.BooleanField(default=True)
 
+    # Total des points gagnés (citoyens), recopié depuis l'historique
+    # points.MouvementPoints à chaque mouvement : voir points/services.py
+    points = models.IntegerField(default=0)
+
 
 
     # =========================

@@ -38,6 +38,11 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/transparence/transparence').then((m) => m.PageTransparence),
       },
       {
+        path: 'classement',
+        title: 'Classement des citoyens',
+        loadComponent: () => import('./pages/classement/classement').then((m) => m.PageClassement),
+      },
+      {
         path: 'notifications',
         title: 'Notifications',
         canActivate: [connecte],

@@ -14,6 +14,7 @@ from django.utils import timezone
 from interactions.models import Vote
 from notifications.models import Notification
 from notifications.services import agents_du_service, lien_signalement, notifier, suiveurs
+from points.services import ajuster as ajuster_points
 from signalements.models import (
     STATUT_EN_ATTENTE,
     STATUT_EN_COURS,
@@ -168,6 +169,8 @@ def changer_statut(signalement, code, note, admin, photos_apres=None):
             f"Le signalement « {signalement.titre[:80]} » {phrase}",
             message=note, signalement=signalement, sauf=admin,
         )
+        # Résolu : l'auteur (citoyen) gagne ses points, une seule fois
+        ajuster_points(signalement)
     return nouveau
 
 
@@ -349,6 +352,8 @@ def moderer(signalement, action, motif, admin):
                     message=f"Motif : {motif}", signalement=None,
                     lien='/mes-signalements', sauf=admin,
                 )
+            # Faux ou abusif : pénalité, et ses points éventuels sont annulés
+            ajuster_points(signalement)
             return
 
         if not signalement.peut_passer_a(STATUT_REJETE):

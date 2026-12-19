@@ -21,6 +21,8 @@ from localisation.models import Commune
 from moderation.models import ActionModeration
 from notifications.models import Notification
 from notifications.services import notifier
+from points.models import MouvementPoints
+from points.services import BAREME, BONUS_URGENCE, NIVEAUX, PENALITE_RETRAIT, gagne_des_points
 from signalements.forms import FiltreSignalementForm, SignalementForm, PHOTOS_MAX
 from signalements.models import (
     CONAKRY_LATITUDE_MAX,
@@ -46,7 +48,7 @@ from signalements.services import (
     verifier_limite,
 )
 from UrbanAlert.limitation import compter, limite_atteinte
-from utilisateurs.models import Role
+from utilisateurs.models import Role, Utilisateur
 from . import serialiseurs as ser
 from .outils import RequeteInvalide, api, donnees, erreur, erreurs_formulaire, paginer
 
@@ -588,4 +590,56 @@ def transparence(request):
             {**ser.categorie(c), **par_service.get(c.pk, VIDE)}
             for c in CategorieProbleme.objects.all()
         ],
+    })
+
+
+# ------------------------------------------
+# Classement des citoyens (points gagnés par des problèmes résolus)
+# ------------------------------------------
+
+CLASSEMENT_TAILLE = 20
+
+
+@api('GET')
+def classement(request):
+    """
+    Les citoyens qui ont fait régler le plus de problèmes. Le classement
+    montre le nom d'utilisateur, le niveau et les points, jamais quels
+    signalements (un signalement anonyme compte sans être révélé).
+    """
+    contributeurs = (
+        Utilisateur.objects.filter(is_active=True, points__gt=0)
+        .select_related('role')
+        .annotate(resolus=Count('mouvements_points', filter=Q(mouvements_points__motif=MouvementPoints.RESOLUTION)))
+        .order_by('-points', 'date_creation')[:CLASSEMENT_TAILLE]
+    )
+    lignes = []
+    for u in contributeurs:
+        if not gagne_des_points(u):
+            continue
+        rang = Utilisateur.objects.filter(is_active=True, points__gt=u.points).count() + 1
+        lignes.append({
+            'rang': rang,
+            'utilisateur': ser.utilisateur_public(u),
+            'points': u.points,
+            'resolus': u.resolus,
+            'niveau': ser.niveau(u.points),
+            'est_moi': request.user.is_authenticated and u.pk == request.user.pk,
+        })
+
+    moi = None
+    if request.user.is_authenticated and gagne_des_points(request.user):
+        moi = {
+            'points': request.user.points,
+            'niveau': ser.niveau(request.user.points),
+            'rang': (
+                Utilisateur.objects.filter(is_active=True, points__gt=request.user.points).count() + 1
+                if request.user.points > 0 else None
+            ),
+        }
+    return JsonResponse({
+        'classement': lignes,
+        'moi': moi,
+        'bareme': {**BAREME, 'urgence': BONUS_URGENCE, 'retrait': -PENALITE_RETRAIT},
+        'niveaux': [{'seuil': seuil, 'code': code, 'nom': nom} for seuil, code, nom in NIVEAUX],
     })

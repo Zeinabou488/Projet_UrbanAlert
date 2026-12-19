@@ -19,6 +19,10 @@ python manage.py nettoyer_donnees        # simulation : affiche ce qui serait co
 - La refonte des services ajoute **8 migrations** (détail au § 9). Faire une
   sauvegarde avant `migrate` : voir [installation.md](installation.md) § 2.
   La base `alert` du poste d'Ibrahima a été migrée le 15 décembre 2026.
+- Les **points des citoyens** ajoutent 3 migrations (`points/0001`,
+  `utilisateurs/0005`, `notifications/0002`) ; lancer ensuite
+  `python manage.py recalculer_points`. Détail dans
+  [points-et-niveaux.md](points-et-niveaux.md).
 
 ---
 

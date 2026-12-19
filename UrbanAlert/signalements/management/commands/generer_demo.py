@@ -49,6 +49,8 @@ from localisation.models import Quartier
 from moderation.models import ActionModeration
 from notifications.models import Notification
 from notifications.services import lien_signalement
+from points.models import MouvementPoints
+from points.services import recalculer_tout
 from signalements.models import (
     PRIORITE_ELEVEE,
     PRIORITE_FAIBLE,
@@ -148,6 +150,20 @@ def supprimer_demo():
         for requete in connection.ops.sequence_reset_sql(no_style(), MODELES_GENERES):
             curseur.execute(requete)
     return len(ids), nb_comptes
+
+
+def attribuer_points():
+    """
+    Points des citoyens de démonstration (mêmes règles que le site), datés
+    du jour où leur problème a été résolu.
+    """
+    signalements = Signalement.tous.filter(utilisateur__in=comptes_demo())
+    nombre = recalculer_tout(signalements)
+    for m in MouvementPoints.objects.filter(signalement__in=signalements).select_related('signalement'):
+        s = m.signalement
+        m.date = s.date_resolution or s.date_suppression or s.date_creation
+        m.save(update_fields=['date'])
+    return nombre
 
 
 @contextmanager
@@ -851,6 +867,7 @@ class Command(BaseCommand):
             generateur.creer_comptes()
             plans = generateur.planifier_tout()
             totaux = generateur.enregistrer(plans)
+            totaux['points'] = attribuer_points()
         generateur.ecrire_photos()
         self.bilan(generateur, plans, totaux)
 
@@ -871,7 +888,8 @@ class Command(BaseCommand):
         self.stdout.write(
             f"{totaux['historiques']} changements de statut, {totaux['photos']} photos, "
             f"{totaux['votes']} soutiens, {totaux['commentaires']} commentaires, "
-            f"{totaux['notifications']} notifications, {totaux['actions']} lignes de journal."
+            f"{totaux['notifications']} notifications, {totaux['actions']} lignes de journal, "
+            f"{totaux['points']} gains de points."
         )
         self.stdout.write(self.style.SUCCESS(
             f"{len(plans)} signalements du {generateur.debut:%d/%m/%Y} au {generateur.fin:%d/%m/%Y}. "
