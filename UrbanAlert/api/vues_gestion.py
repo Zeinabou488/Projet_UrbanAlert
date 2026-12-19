@@ -50,7 +50,17 @@ from utilisateurs.models import ROLE_ADMINISTRATEUR, ROLE_AGENT, Utilisateur
 from django.core.exceptions import ValidationError
 from . import serialiseurs as ser
 from .outils import api, booleen, donnees, erreur, erreurs_formulaire, paginer
-from .vues_publiques import avec_details, indicateurs, VIDE
+from .vues_publiques import (
+    VIDE,
+    avec_details,
+    compter_par_categorie,
+    dans_la_zone,
+    filtrer_categories,
+    indicateurs,
+    points_de_carte,
+    regrouper,
+    zone_demandee,
+)
 
 
 SIGNALEMENTS_PAR_PAGE = 20
@@ -243,6 +253,72 @@ def signalements(request):
         'pagination': pagination,
         # Compteurs des onglets : sur le périmètre affiché (mon service ou tous)
         'compteurs': compteurs_statuts(source),
+    })
+
+
+# ==========================================
+# CARTE DE GESTION
+# ==========================================
+
+def filtrer_etat(signalements, etat):
+    """État choisi sur la carte de gestion (par défaut : les ouverts)."""
+    if etat == 'tous':
+        return signalements
+    if etat in (STATUT_EN_ATTENTE, STATUT_EN_COURS, STATUT_RESOLU, STATUT_REJETE):
+        return signalements.filter(statut__code=etat)
+    if etat == 'retard':
+        return signalements.en_retard()
+    if etat == 'urgences':
+        return signalements.urgences_ouvertes()
+    return signalements.ouverts()
+
+
+@api('GET', acces='gestionnaire')
+def carte(request):
+    """
+    Carte de travail des services : signalements du service (ou de tous les
+    services en lecture seule avec ?perimetre=tous), dans la zone affichée.
+    ?etat=ouverts|en_attente|en_cours|retard|urgences|resolu|rejete|tous,
+    filtres de la file (?sous_categorie=, ?priorite=, ?commune=...) et
+    ?categories=1,4 comme la carte publique. Contrairement à la carte
+    publique, on y voit aussi les rejetés et les sous-catégories sensibles
+    de son service, la priorité, l'échéance et le retard.
+    """
+    utilisateur = request.user
+    form = FiltreSignalementForm(request.GET)
+    if not form.is_valid():
+        return erreurs_formulaire(form, "Un des filtres est invalide.")
+    if request.GET.get('perimetre') == 'tous':
+        source = Signalement.objects.visibles_par(utilisateur)
+    else:
+        source = perimetre(utilisateur)
+    zone = zone_demandee(request)
+    dans_zone = dans_la_zone(form.filtrer(source), zone)
+
+    # Compteurs des puces d'état : dans la zone, avec les catégories cochées
+    maintenant = timezone.now()
+    compteurs = filtrer_categories(request, dans_zone).aggregate(
+        tous=Count('id'),
+        ouverts=Count('id', filter=~Q(statut__code__in=(STATUT_RESOLU, STATUT_REJETE))),
+        en_attente=Count('id', filter=Signalement.filtre_statut(STATUT_EN_ATTENTE)),
+        en_cours=Count('id', filter=Signalement.filtre_statut(STATUT_EN_COURS)),
+        retard=Count('id', filter=Q(
+            statut__code__in=(STATUT_EN_ATTENTE, STATUT_EN_COURS), date_echeance__lt=maintenant,
+        )),
+        urgences=Count('id', filter=Q(est_urgence=True) & ~Q(statut__code__in=(STATUT_RESOLU, STATUT_REJETE))),
+        resolu=Count('id', filter=Signalement.filtre_statut(STATUT_RESOLU)),
+        rejete=Count('id', filter=Signalement.filtre_statut(STATUT_REJETE)),
+    )
+
+    selon_etat = filtrer_etat(dans_zone, request.GET.get('etat', 'ouverts'))
+    par_categorie = compter_par_categorie(selon_etat)
+    ids_points, groupes, total = regrouper(filtrer_categories(request, selon_etat), zone['zoom'])
+    return JsonResponse({
+        'points': [ser.point_gestion(s, utilisateur) for s in points_de_carte(ids_points)],
+        'groupes': groupes,
+        'total': total,
+        'par_categorie': par_categorie,
+        'compteurs': compteurs,
     })
 
 

@@ -62,6 +62,11 @@
 .statut-resolu { background: var(--mangrove-pale); color: var(--mangrove-texte); }
 .statut-rejete { background: var(--gris-pale); color: var(--gris-texte); }
 
+.badge-retard {
+  background: var(--laterite-pale);
+  color: var(--laterite-texte);
+}
+
 .badge-urgence {
   background: var(--laterite);
   color: #fff;
@@ -181,6 +186,13 @@
 
   &.resolu { opacity: 0.55; filter: saturate(0.6); }
 
+  // Délai cible dépassé (carte de gestion) : anneau rouge fixe, distinct de
+  // l'onde animée des urgences
+  &.retard {
+    border-color: var(--laterite);
+    box-shadow: 0 0 0 2px #fff, 0 6px 14px -4px rgb(15 42 61 / 0.55);
+  }
+
   &.urgent::before {
     content: '';
     position: absolute;
@@ -261,6 +273,12 @@
 }
 
 .bulle-lieu { color: var(--texte-2); }
+
+.bulle-type {
+  color: var(--texte-2);
+  font-size: var(--t-xs);
+  font-weight: 600;
+}
 
 .bulle-pied {
   display: flex;

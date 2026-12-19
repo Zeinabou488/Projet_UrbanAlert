@@ -11,6 +11,7 @@ import { Observable, catchError, throwError } from 'rxjs';
 import {
   Accueil,
   Carte,
+  CarteGestion,
   Classement,
   Commentaire,
   Delais,
@@ -152,6 +153,13 @@ export class Api {
   // --- Gestion ---
   tableauDeBord() { return this.get<TableauDeBord>('gestion/tableau-de-bord/'); }
   signalementsGestion(filtres: Filtres) { return this.get<PageGestion>('gestion/signalements/', parametres(filtres)); }
+  /** Carte de travail : signalements du service (ou de tous) dans la zone affichée. */
+  carteGestion(filtres: Record<string, unknown>, zone?: ZoneCarte, categories?: number[] | null) {
+    return this.get<CarteGestion>(
+      'gestion/carte/',
+      parametres({ ...filtres, ...zone, categories: categories ? categories.join(',') || '0' : null }),
+    );
+  }
   signalementGestion(id: number) { return this.get<DetailGestion>(`gestion/signalements/${id}/`); }
   /** Nouveau statut ; « résolu » part avec les photos des travaux terminés. */
   changerStatut(id: number, statut: string, note: string, photos: File[] = []) {

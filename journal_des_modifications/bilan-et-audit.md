@@ -18,7 +18,7 @@ Cette fiche est réécrite à chaque nouveau bilan.
 
 | Partie | Contenu | Tests |
 |---|---|---|
-| **Backend Django 6.0.11** | API JSON (43 routes), comptes avec confirmation par email, workflow des statuts en base, GPS limité à Conakry, pas d'auto-vote, corbeille restaurable, journal des actions, rapports PDF privés, statistiques, **services et délais**, **notifications**, **doublons**, **transparence**, **points et classement des citoyens**, données de démonstration | 112 tests, OK |
+| **Backend Django 6.0.11** | API JSON (44 routes), comptes avec confirmation par email, workflow des statuts en base, GPS limité à Conakry, pas d'auto-vote, corbeille restaurable, journal des actions, rapports PDF privés, statistiques, **services et délais**, **notifications**, **doublons**, **transparence**, **points et classement des citoyens**, données de démonstration, **carte de gestion** | 119 tests, OK |
 | **Sécurité** | CSRF, CSP stricte, cookies HttpOnly + SameSite, anti brute-force, anti-spam, photos réencodées sans métadonnées GPS, **toutes les failles du § 3 corrigées** sauf celles qui relèvent de la production | Pen test : 64 points sur 64 résistent ou sont corrigés |
 | **Interface Angular 22** | Site public (accueil, liste + carte, détail avant / après, formulaire en 4 étapes, carte plein écran, transparence, notifications, comptes) ; espace de gestion par service (tableau de bord, file, traitement, délais, statistiques, rapports, comptes) ; ordinateur et téléphone | 8 tests, OK |
 | **Catégories et services** | 9 catégories, 102 sous-catégories avec délais, un service par catégorie : voir [categories-et-services.md](categories-et-services.md) | Inclus ci-dessus |
@@ -122,6 +122,9 @@ Reste à faire :
 - Pas de suivi des erreurs en production (Sentry ou équivalent).
 
 ## 7. Fonctionnalités
+
+La liste complète des fonctionnalités à ajouter, avec l'état de chaque lot,
+est dans [feuille-de-route.md](feuille-de-route.md).
 
 | Priorité | Fonctionnalité | État |
 |---|---|---|

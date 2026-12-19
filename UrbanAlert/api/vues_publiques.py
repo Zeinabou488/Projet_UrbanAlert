@@ -250,37 +250,48 @@ def lire_nombre(request, nom, defaut, minimum, maximum):
     return min(max(nombre, minimum), maximum)
 
 
-@api('GET')
-def carte(request):
-    """
-    Signalements publics géolocalisés de la zone affichée
-    (?sud=&ouest=&nord=&est=&zoom=, filtres optionnels ;
-    ?categories=1,4,7 : seulement ces catégories, 0 = aucune).
-    Avec beaucoup de signalements, les points proches sont regroupés sur
-    une grille dont la taille dépend du zoom : la carte reste rapide
-    même avec des dizaines de milliers de signalements.
-    """
-    form, resultats = filtrer_publics(request)
-    if form is None:
-        return resultats
-    sud = lire_nombre(request, 'sud', float(CONAKRY_LATITUDE_MIN), -90, 90)
-    nord = lire_nombre(request, 'nord', float(CONAKRY_LATITUDE_MAX), -90, 90)
-    ouest = lire_nombre(request, 'ouest', float(CONAKRY_LONGITUDE_MIN), -180, 180)
-    est = lire_nombre(request, 'est', float(CONAKRY_LONGITUDE_MAX), -180, 180)
-    zoom = int(lire_nombre(request, 'zoom', 12, 1, 20))
+def zone_demandee(request):
+    """Zone affichée (?sud=&ouest=&nord=&est=&zoom=), Conakry par défaut."""
+    return {
+        'sud': lire_nombre(request, 'sud', float(CONAKRY_LATITUDE_MIN), -90, 90),
+        'nord': lire_nombre(request, 'nord', float(CONAKRY_LATITUDE_MAX), -90, 90),
+        'ouest': lire_nombre(request, 'ouest', float(CONAKRY_LONGITUDE_MIN), -180, 180),
+        'est': lire_nombre(request, 'est', float(CONAKRY_LONGITUDE_MAX), -180, 180),
+        'zoom': int(lire_nombre(request, 'zoom', 12, 1, 20)),
+    }
 
-    dans_la_zone = resultats.exclude(latitude=None).filter(
-        latitude__gte=sud, latitude__lte=nord, longitude__gte=ouest, longitude__lte=est
+
+def dans_la_zone(signalements, zone):
+    return signalements.exclude(latitude=None).filter(
+        latitude__gte=zone['sud'], latitude__lte=zone['nord'],
+        longitude__gte=zone['ouest'], longitude__lte=zone['est'],
     )
-    # Nombre par catégorie dans la zone (cases à cocher de la carte)
-    par_categorie = dict(
-        dans_la_zone.values_list('sous_categorie__categorie').annotate(nb=Count('id')).order_by()
-    )
+
+
+def compter_par_categorie(signalements):
+    return {
+        str(k): v for k, v in
+        signalements.values_list('sous_categorie__categorie').annotate(nb=Count('id')).order_by()
+    }
+
+
+def filtrer_categories(request, signalements):
+    """?categories=1,4,7 : seulement ces catégories (0 = aucune)."""
     categories = request.GET.get('categories', '')
-    if categories:
-        ids = [int(c) for c in categories.split(',')[:20] if c.isdigit()]
-        dans_la_zone = dans_la_zone.filter(sous_categorie__categorie__in=ids)
-    positions = list(dans_la_zone.values_list('id', 'latitude', 'longitude'))
+    if not categories:
+        return signalements
+    ids = [int(c) for c in categories.split(',')[:20] if c.isdigit()]
+    return signalements.filter(sous_categorie__categorie__in=ids)
+
+
+def regrouper(signalements, zoom):
+    """
+    Avec beaucoup de signalements, les points proches sont regroupés sur
+    une grille dont la taille dépend du zoom : la carte reste rapide même
+    avec des dizaines de milliers de signalements.
+    Retourne (ids des points à montrer un par un, groupes, total).
+    """
+    positions = list(signalements.values_list('id', 'latitude', 'longitude'))
     total = len(positions)
 
     groupes, ids_points = [], []
@@ -303,15 +314,36 @@ def carte(request):
                     'lng': round(sum(c[2] for c in contenu) / len(contenu), 6),
                     'nb': len(contenu),
                 })
+    return ids_points[:POINTS_MAX], groupes, total
 
-    points = Signalement.objects.filter(pk__in=ids_points[:POINTS_MAX]).select_related(
+
+def points_de_carte(ids):
+    return Signalement.objects.filter(pk__in=ids).select_related(
         'sous_categorie__categorie', 'quartier__commune', 'statut'
     ).annotate(nb_votes=Count('votes'))
+
+
+@api('GET')
+def carte(request):
+    """
+    Signalements publics géolocalisés de la zone affichée
+    (?sud=&ouest=&nord=&est=&zoom=, filtres optionnels ;
+    ?categories=1,4,7 : seulement ces catégories, 0 = aucune).
+    Les points proches sont regroupés (voir regrouper).
+    """
+    form, resultats = filtrer_publics(request)
+    if form is None:
+        return resultats
+    zone = zone_demandee(request)
+    resultats = dans_la_zone(resultats, zone)
+    # Nombre par catégorie dans la zone (cases à cocher de la carte)
+    par_categorie = compter_par_categorie(resultats)
+    ids_points, groupes, total = regrouper(filtrer_categories(request, resultats), zone['zoom'])
     return JsonResponse({
-        'points': [ser.point_carte(s) for s in points],
+        'points': [ser.point_carte(s) for s in points_de_carte(ids_points)],
         'groupes': groupes,
         'total': total,
-        'par_categorie': {str(k): v for k, v in par_categorie.items()},
+        'par_categorie': par_categorie,
     })
 
 

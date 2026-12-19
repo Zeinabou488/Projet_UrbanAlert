@@ -225,6 +225,18 @@ def point_carte(s):
     }
 
 
+def point_gestion(s, utilisateur):
+    """Point de la carte de gestion : en plus, priorité, retard et droit d'agir."""
+    return {
+        **point_carte(s),
+        'priorite': s.priorite,
+        'en_retard': s.en_retard,
+        'echeance': date_iso(s.date_echeance),
+        'sous_categorie': s.sous_categorie.nom,
+        'peut_agir': utilisateur.peut_gerer(s),
+    }
+
+
 def etape_historique(h, gestion=False):
     return {
         'id': h.pk,

@@ -9,6 +9,8 @@
       }
     </p>
   </div>
+  <div class="actions-tete">
+  <a routerLink="/gestion/carte" class="btn btn-fantome"><ua-icone nom="carte" [taille]="18" />Voir sur la carte</a>
   @if (d(); as d) {
     @if (d.compteurs.a_traiter) {
       <a routerLink="/gestion/signalements" [queryParams]="{ statut: 'en_attente', tri: 'anciens' }" class="btn btn-signal">
@@ -16,6 +18,7 @@
       </a>
     }
   }
+  </div>
 </header>
 
 @if (erreur()) {

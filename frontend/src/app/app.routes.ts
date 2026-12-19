@@ -120,6 +120,11 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/gestion/signalement').then((m) => m.PageGestionSignalement),
       },
       {
+        path: 'carte',
+        title: 'Carte de gestion',
+        loadComponent: () => import('./pages/gestion/carte').then((m) => m.PageCarteGestion),
+      },
+      {
         path: 'statistiques',
         title: 'Statistiques',
         loadComponent: () => import('./pages/gestion/statistiques').then((m) => m.PageStatistiques),

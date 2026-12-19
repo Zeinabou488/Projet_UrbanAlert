@@ -1,0 +1,328 @@
+// Carte de gestion : volet (filtres + liste de la zone) à gauche, carte à droite.
+
+.tete-gestion { margin-bottom: 1rem; }
+
+.perimetre { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+
+.mini {
+  display: block;
+  margin-bottom: 0.3rem;
+  font-size: var(--t-xs);
+  font-weight: 700;
+  color: var(--texte-2);
+}
+
+.espace-carte {
+  display: grid;
+  grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
+  gap: 1rem;
+  height: clamp(520px, calc(100dvh - 10.5rem), 1100px);
+}
+
+// --- Volet ---
+
+.volet {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.etats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 1rem 1rem 0.85rem;
+  border-bottom: 1px solid var(--trait);
+}
+
+.etat {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 32px;
+  padding: 0.25rem 0.4rem 0.2rem 0.7rem;
+  border: 1px solid var(--trait-fort);
+  border-radius: var(--r-rond);
+  background: var(--surface);
+  color: var(--texte);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--d-court) var(--ease), border-color var(--d-court) var(--ease);
+
+  span {
+    min-width: 1.6rem;
+    padding: 0.1rem 0.4rem;
+    border-radius: var(--r-rond);
+    background: var(--surface-2);
+    font-size: var(--t-xs);
+    font-weight: 800;
+    text-align: center;
+  }
+
+  &:hover { background: var(--surface-2); }
+
+  &[aria-pressed='true'] {
+    background: var(--encre);
+    border-color: var(--encre);
+    color: #fff;
+
+    span { background: rgb(255 255 255 / 0.16); }
+  }
+
+  // Retards et urgences : le chiffre garde sa couleur d'alerte
+  &[data-etat='retard'] span,
+  &[data-etat='urgences'] span {
+    background: var(--laterite-pale);
+    color: var(--laterite-texte);
+  }
+
+  &[aria-pressed='true'][data-etat='retard'],
+  &[aria-pressed='true'][data-etat='urgences'] {
+    background: var(--laterite);
+    border-color: var(--laterite);
+
+    span { background: rgb(255 255 255 / 0.2); color: #fff; }
+  }
+}
+
+.reglages {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 0.6rem;
+  padding: 0.85rem 1rem 0;
+
+  select { width: 100%; }
+}
+
+.couleur {
+  padding: 0.75rem 1rem 0.9rem;
+  border-bottom: 1px solid var(--trait);
+}
+
+.segments {
+  display: flex;
+  padding: 3px;
+  border-radius: var(--r-s);
+  background: var(--surface-2);
+
+  button {
+    flex: 1;
+    min-height: 30px;
+    border: 0;
+    border-radius: calc(var(--r-s) - 3px);
+    background: none;
+    color: var(--texte-2);
+    font-size: var(--t-sm);
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color var(--d-court) var(--ease), color var(--d-court) var(--ease);
+
+    &:hover { color: var(--encre); }
+
+    &[aria-pressed='true'] {
+      background: var(--surface);
+      color: var(--encre);
+      box-shadow: var(--ombre-1);
+    }
+  }
+}
+
+.tete-liste {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.9rem 1rem 0.4rem;
+
+  h2 { font-size: var(--t-base); }
+}
+
+.regroupes {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0.25rem 1rem 0.5rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: var(--r-s);
+  background: var(--signal-pale);
+  color: var(--ambre-texte);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  line-height: 1.4;
+
+  ua-icone { flex-shrink: 0; margin-top: 1px; }
+}
+
+.liste {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 0.5rem 0.75rem;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.element {
+  display: flex;
+  gap: 0.65rem;
+  padding: 0.65rem 0.55rem;
+  border-radius: var(--r-s);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--d-court) var(--ease);
+
+  &:hover,
+  &:focus-visible,
+  &.survole { background: var(--surface-2); }
+
+  &.survole { box-shadow: inset 3px 0 0 var(--signal); }
+}
+
+.point {
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  margin-top: 0.3rem;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--trait-fort);
+}
+
+.contenu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+
+  strong {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: var(--t-sm);
+    line-height: 1.3;
+  }
+}
+
+.meta {
+  overflow: hidden;
+  color: var(--texte-3);
+  font-size: var(--t-xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.marques {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.15rem;
+}
+
+.lecture {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--texte-3);
+  font-size: var(--t-xs);
+  font-weight: 600;
+}
+
+.vide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 1.5rem 1rem;
+  color: var(--texte-2);
+  font-size: var(--t-sm);
+  text-align: center;
+
+  ua-icone { color: var(--mangrove); }
+}
+
+// --- Carte ---
+
+.zone-carte {
+  position: relative;
+  min-height: 0;
+  border: 1px solid var(--trait);
+  border-radius: var(--r-l);
+  overflow: hidden;
+}
+
+.carte {
+  position: absolute;
+  inset: 0;
+}
+
+.legende {
+  position: absolute;
+  z-index: 500;
+  left: 12px;
+  bottom: 28px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.85rem;
+  max-width: calc(100% - 24px);
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--trait);
+  border-radius: var(--r-m);
+  background: rgb(255 255 255 / 0.94);
+  backdrop-filter: blur(6px);
+  box-shadow: var(--ombre-2);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  color: var(--texte-2);
+  pointer-events: none;
+
+  span { display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
+}
+
+.pastille {
+  position: relative;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid #fff;
+  box-shadow: 0 0 0 1px var(--trait-fort);
+
+  &.anneau {
+    background: var(--surface-2);
+    border: 2px solid var(--laterite);
+    box-shadow: none;
+  }
+
+  &.onde {
+    background: var(--surface-2);
+    box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--laterite);
+  }
+}
+
+// --- Tablette et téléphone : la carte au-dessus, la liste dessous ---
+
+@media (max-width: 1100px) {
+  .espace-carte {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    height: auto;
+  }
+
+  .zone-carte {
+    order: -1;
+    height: min(62dvh, 560px);
+  }
+
+  .volet { overflow: visible; }
+
+  .liste { overflow: visible; }
+}
+
+@media (max-width: 480px) {
+  .reglages { grid-template-columns: minmax(0, 1fr); }
+
+  .legende { bottom: 24px; gap: 0.25rem 0.6rem; }
+}
