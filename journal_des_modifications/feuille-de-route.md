@@ -17,7 +17,7 @@ Lots 1 et 2 (faits), puis lots 3 et 4, puis lots 5 à 9.
 | Lot | Contenu | État |
 |---|---|---|
 | 1 | Carte de gestion | ✅ Fusionné dans `main` (pull request #8) |
-| 2 | Points, deuxième étape : fiabilité, nouveaux gains, niveaux, badges, classements | ✅ Fait (branche `points-acte-2`, pull request ouverte) |
+| 2 | Points, deuxième étape : fiabilité, nouveaux gains, niveaux, badges, classements | ✅ Fait (branche `points-acte-2`, pull request #9) |
 | 3 | Réparation confirmée par les habitants, contestation d'un faux « résolu » | À faire |
 | 4 | Rémunération simulée | À faire |
 | 5 | Missions et signaleurs certifiés | À faire |
