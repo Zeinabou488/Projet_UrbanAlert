@@ -177,6 +177,28 @@ COMMENTAIRES_RESOLU = [
     "Enfin ! Merci à l'équipe.",
 ]
 
+# « Est-ce vraiment réparé ? » (lot 3)
+VERIFICATIONS_OUI = [
+    "C'est propre, merci.",
+    "Je passe là tous les jours : c'est bien réparé.",
+    "Travail correct, enfin on circule.",
+    "Réparé, mais il a fallu attendre longtemps.",
+    "Rien à redire, merci au service.",
+]
+
+VERIFICATIONS_NON = [
+    "Ils sont venus, mais rien n'a changé.",
+    "Réparé à moitié : le problème revient déjà.",
+    "La photo du service ne montre pas le bon endroit.",
+    "Toujours pareil ce matin, voyez la photo.",
+]
+
+MOTIFS_FAUX_RESOLU = [
+    "La photo de l'habitant montre que le travail n'était pas terminé. L'équipe repasse.",
+    "Réparation provisoire qui n'a pas tenu. Intervention reprogrammée.",
+    "Erreur d'adresse de l'équipe : elle intervient au bon endroit cette semaine.",
+]
+
 COMMENTAIRES_RETARD = [
     "Toujours rien depuis mon signalement.",
     "Le délai est dépassé, quand allez-vous intervenir ?",

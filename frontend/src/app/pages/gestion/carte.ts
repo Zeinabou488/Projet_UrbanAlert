@@ -27,6 +27,7 @@ const ETATS: { code: EtatCarte; libelle: string }[] = [
   { code: 'en_cours', libelle: 'En cours' },
   { code: 'retard', libelle: 'En retard' },
   { code: 'urgences', libelle: 'Urgences' },
+  { code: 'contestes', libelle: 'Contestés' },
   { code: 'resolu', libelle: 'Résolus' },
   { code: 'rejete', libelle: 'Rejetés' },
   { code: 'tous', libelle: 'Tous' },
@@ -312,7 +313,7 @@ export class PageCarteGestion {
   protected libelleEtatVide() {
     return {
       ouverts: 'ouvert', en_attente: 'à traiter', en_cours: 'en cours', retard: 'en retard',
-      urgences: 'urgent', resolu: 'résolu', rejete: 'rejeté', tous: '',
+      urgences: 'urgent', contestes: 'contesté', resolu: 'résolu', rejete: 'rejeté', tous: '',
     }[this.etat()];
   }
 }

@@ -53,33 +53,45 @@ python manage.py generer_demo --supprimer      # les retire, sans rien recréer
 
 ## 3. Les signalements créés
 
-Résultat de la génération du 16 décembre 2026 dans la base `alert` :
+Résultat de la dernière génération, le 20 décembre 2026, dans la base
+`alert` :
 
 | Service | Signalements | Résolus | En cours | En attente | Rejetés | En retard |
 |---|---|---|---|---|---|---|
-| Voirie | 57 | 28 | 14 | 11 | 4 | 16 |
-| Eau potable | 71 | 40 | 10 | 8 | 13 | 13 |
-| Électricité et éclairage | 70 | 45 | 11 | 7 | 7 | 14 |
-| Assainissement | 70 | 48 | 8 | 5 | 9 | 13 |
-| Propreté urbaine | 61 | 37 | 5 | 11 | 8 | 9 |
-| Urbanisme | 53 | 23 | 12 | 13 | 5 | 13 |
-| Environnement | 58 | 39 | 5 | 9 | 5 | 9 |
-| Santé publique | 64 | 42 | 10 | 5 | 7 | 11 |
-| Sécurité publique | 66 | 42 | 11 | 8 | 5 | 13 |
-| **Total** | **570** | **344 (60 %)** | **86 (15 %)** | **77 (13 %)** | **63 (11 %)** | **111** |
+| Voirie | 57 | 28 | 14 | 11 | 4 | 17 |
+| Eau potable | 63 | 38 | 8 | 10 | 7 | 12 |
+| Électricité et éclairage | 61 | 39 | 8 | 7 | 7 | 12 |
+| Assainissement | 57 | 40 | 4 | 8 | 5 | 11 |
+| Propreté urbaine | 56 | 29 | 9 | 10 | 8 | 16 |
+| Urbanisme | 52 | 25 | 11 | 12 | 4 | 12 |
+| Environnement | 63 | 46 | 6 | 7 | 4 | 11 |
+| Santé publique | 70 | 52 | 9 | 6 | 3 | 11 |
+| Sécurité publique | 59 | 45 | 6 | 4 | 4 | 6 |
+| **Total** | **538** | **342 (64 %)** | **75 (14 %)** | **75 (14 %)** | **46 (9 %)** | **108** |
 
-Avec : 1 390 changements de statut, 914 photos, 1 495 soutiens,
-422 commentaires, 3 435 notifications, 167 lignes du journal de modération.
+Avec : 1 332 changements de statut, 889 photos, 1 449 soutiens,
+333 commentaires, 3 369 notifications, 171 lignes du journal de modération.
 
 **Points** : la commande attribue aussi leurs points aux citoyens de
 démonstration, avec les mêmes règles que le site (résolutions,
-confirmations des 5 premiers, séries, bonus de niveau, badges), et date
+confirmations des 5 premiers, séries, bonus de niveau, badges,
+vérifications des réparations, faux « résolus » démasqués), et date
 chaque gain, bonus et badge du jour où il a été mérité. Soutiens ajoutés
-par un doublon marqués comme tels. Résultat le 20 décembre 2026 :
-1 163 mouvements, 52 citoyens classés ; `ibrag` (93 résolus, fiabilité
-95 %) est premier avec 4 180 points, niveau « Gardien du quartier ».
-Voir [points-et-niveaux.md](points-et-niveaux.md).
-Les numéros vont de 10 à 579 (les signalements n° 1 à 9 d'origine sont
+par un doublon marqués comme tels. Résultat : 1 478 mouvements,
+52 citoyens classés ; `ibrag` (92 résolus) est premier avec 4 319 points,
+niveau « Gardien du quartier ». Voir [points-et-niveaux.md](points-et-niveaux.md).
+
+**« Est-ce vraiment réparé ? »** (lot 3) : 619 réponses d'habitants
+(355 avec photo), 177 notes de l'auteur, 9 faux « résolus » démasqués
+(résolu trop tôt, contesté photo à l'appui, rouvert par l'agent, puis
+vraiment réparé), 3 contestations à trancher sur des résolutions
+récentes ; 329 réparations confirmées. Seul l'administrateur général peut
+trancher ces contestations dans la démo (un seul agent par service, et
+c'est lui qui a marqué « résolu »). Voir
+[reparation-confirmee.md](reparation-confirmee.md).
+
+Les numéros vont de 10 à 547 (les signalements n° 1 à 9 d'origine sont
+conservés tels quels).
 conservés tels quels).
 
 ### Ce qui les rend réalistes

@@ -25,6 +25,22 @@
       <span>Doublon de <a [routerLink]="['/gestion/signalements', original.id]">N° {{ original.id }} « {{ original.titre }} »</a>.</span>
     </p>
   }
+  @if (s.conteste) {
+    <div class="bandeau conteste" role="status">
+      <ua-icone nom="alerte" [taille]="18" />
+      <span>
+        <strong>Résolution contestée.</strong> Un habitant répond que le problème est toujours là, photo à l'appui.
+        @if (s.peut_trancher) { Regardez sa photo, puis tranchez. }
+        @else if (s.peut_agir) {
+          Vous avez marqué ce signalement « résolu » : un collègue du service ou l'administrateur général tranche.
+          Si le problème n'est pas réglé, repassez-le « en cours » : la contestation sera confirmée.
+        }
+      </span>
+      @if (s.peut_trancher) {
+        <button type="button" class="btn btn-encre btn-sm" (click)="ouvrir('contestation')"><ua-icone nom="balance" [taille]="16" />Trancher</button>
+      }
+    </div>
+  }
   @if (s.sous_categorie.sensible) {
     <p class="bandeau sensible">
       <ua-icone nom="cadenas" [taille]="18" />
@@ -79,6 +95,61 @@
           </div>
         </section>
       }
+
+      @if (s.verifications.length) {
+        <section class="panneau panneau-pad verifications" aria-labelledby="titre-verifications">
+          <h2 id="titre-verifications" class="titre-section"><ua-icone nom="double-coche" [taille]="18" />Vérification par les habitants</h2>
+          @if (reponsesActuelles().length) {
+            <ul class="reponses">
+              @for (v of reponsesActuelles(); track v.id) {
+                <ng-container *ngTemplateOutlet="ligneReponse; context: { $implicit: v }" />
+              }
+            </ul>
+          } @else {
+            <p class="texte-3 petit">Aucune réponse depuis la dernière résolution.</p>
+          }
+          @if (reponsesAnciennes().length) {
+            <details class="tours-precedents">
+              <summary>Résolutions précédentes ({{ reponsesAnciennes().length }} réponse{{ reponsesAnciennes().length > 1 ? 's' : '' }})</summary>
+              <ul class="reponses">
+                @for (v of reponsesAnciennes(); track v.id) {
+                  <ng-container *ngTemplateOutlet="ligneReponse; context: { $implicit: v }" />
+                }
+              </ul>
+            </details>
+          }
+        </section>
+      }
+
+      <ng-template #ligneReponse let-v>
+        <li class="reponse" [attr.data-reponse]="v.reponse">
+          <span class="pastille-reponse"><ua-icone [nom]="v.reponse === 'oui' ? 'coche' : 'croix'" [taille]="15" [epaisseur]="2.8" /></span>
+          <div class="corps-reponse">
+            <p class="qui">
+              <strong>{{ v.utilisateur.username }}</strong>
+              <span class="texte-3">{{ v.est_auteur ? 'auteur' : 'a confirmé le problème' }} · {{ v.date | relatif }}</span>
+              <span class="etat-reponse" [attr.data-etat]="v.etat">
+                {{ v.etat === 'en_attente' ? (v.reponse === 'non' ? 'À trancher' : 'En attente') : v.etat === 'retenue' ? 'Retenue' : 'Écartée' }}
+              </span>
+            </p>
+            <p class="verdict">{{ v.reponse === 'oui' ? 'Oui, c’est réparé' : 'Non, c’est toujours là' }}</p>
+            @if (v.note) {
+              <p class="note-service" [attr.aria-label]="'Note : ' + v.note + ' sur 5'">
+                @for (n of etoiles; track n) { <ua-icone nom="etoile" [taille]="15" [class.allumee]="n <= v.note" /> }
+              </p>
+            }
+            @if (v.commentaire) { <p class="commentaire-reponse">« {{ v.commentaire }} »</p> }
+            @if (v.decision; as d) {
+              <p class="decision texte-3 petit">Tranché par {{ d.par ?? 'un compte supprimé' }} le {{ d.date | dateLongue }} : {{ d.motif }}</p>
+            }
+          </div>
+          @if (v.photo) {
+            <a class="photo-reponse" [href]="v.photo" target="_blank" rel="noopener" [attr.aria-label]="'Photo de ' + v.utilisateur.username + ' (nouvel onglet)'">
+              <img [src]="v.photo" alt="" loading="lazy" />
+            </a>
+          }
+        </li>
+      </ng-template>
 
       <section class="panneau panneau-pad">
         <h2 class="titre-section">Description</h2>
@@ -290,6 +361,40 @@
               (ngModelChange)="original.set($event ? +$event : null)" placeholder="Ex. : 42" />
           </div>
         }
+        @case ('contestation') {
+          <p class="texte-2">Comparez la photo de fin de travaux et celle de l'habitant. Votre motif lui est envoyé.</p>
+          <div class="comparaison">
+            @if (s.photos_apres.length) {
+              <figure><img [src]="s.photos_apres[s.photos_apres.length - 1].url" alt="Photo de fin de travaux" /><figcaption>Fin de travaux</figcaption></figure>
+            }
+            @for (v of contestations(); track v.id) {
+              @if (v.photo) {
+                <figure class="contestee"><img [src]="v.photo" [alt]="'Photo de ' + v.utilisateur.username" /><figcaption>{{ v.utilisateur.username }} · {{ v.date | relatif }}</figcaption></figure>
+              }
+            }
+          </div>
+          @for (v of contestations(); track v.id) {
+            @if (v.commentaire) { <blockquote class="citation">{{ v.commentaire }}</blockquote> }
+          }
+          <fieldset class="decisions">
+            <legend class="etiquette">Votre décision *</legend>
+            <label class="decision-choix" [class.choisie]="decision() === 'confirmer'">
+              <input type="radio" name="decision" value="confirmer" [checked]="decision() === 'confirmer'" (change)="decision.set('confirmer')" />
+              <span><strong>Le problème n'est pas réglé</strong>
+                <span class="texte-3 petit">Le signalement est rouvert avec un nouveau délai. L'habitant gagne 10 points ; la page Transparence compte un faux « résolu ».</span></span>
+            </label>
+            <label class="decision-choix" [class.choisie]="decision() === 'refuser'">
+              <input type="radio" name="decision" value="refuser" [checked]="decision() === 'refuser'" (change)="decision.set('refuser')" />
+              <span><strong>Le problème est bien réglé</strong>
+                <span class="texte-3 petit">Rien ne change, aucun point n'est retiré. La réparation sera confirmée à la fin des 7 jours.</span></span>
+            </label>
+          </fieldset>
+          <div class="champ">
+            <label class="etiquette" for="motif-contestation">Motif *</label>
+            <textarea id="motif-contestation" class="controle" rows="2" maxlength="300" name="motif" [(ngModel)]="motif"
+              placeholder="Ex. : la photo montre la rue voisine, le trou signalé est bien rebouché"></textarea>
+          </div>
+        }
         @case ('masquage') {
           @if (aMasquer(); as c) {
             <p class="texte-2">Le commentaire de <strong>{{ c.auteur.username }}</strong> ne sera plus visible du public. Le motif est inscrit au journal.</p>
@@ -306,7 +411,7 @@
         <button type="button" class="btn btn-fantome" (click)="fermer()">Annuler</button>
         <button type="submit" class="btn btn-encre" [disabled]="envoi()">
           @if (envoi()) { <span class="rouage"></span> }
-          {{ fenetre() === 'transfert' ? 'Transférer' : fenetre() === 'doublon' ? 'Marquer comme doublon' : 'Masquer' }}
+          {{ fenetre() === 'transfert' ? 'Transférer' : fenetre() === 'doublon' ? 'Marquer comme doublon' : fenetre() === 'contestation' ? 'Valider la décision' : 'Masquer' }}
         </button>
       </div>
     </form>

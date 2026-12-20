@@ -9,7 +9,7 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { Api } from '../../core/api';
-import { DetailPublic, ErreurApi } from '../../core/modeles';
+import { DetailPublic, ErreurApi, VerificationPublique } from '../../core/modeles';
 import { Notifications } from '../../core/notifications';
 import { Session } from '../../core/session';
 import { BadgeStatut, BadgeUrgence, JaugePriorite, PuceCategorie } from '../../partage/badges';
@@ -19,12 +19,14 @@ import { Icone } from '../../partage/icone';
 import { BadgeNiveau } from '../../partage/niveau';
 import { Aimant, Apparition, Pointeur } from '../../partage/animations';
 import { Avatar, DateLonguePipe, PlurielPipe, TempsRelatifPipe } from '../../partage/outils';
+import { BlocVerification } from './verification';
 
 @Component({
   selector: 'ua-page-detail',
   imports: [
     RouterLink, FormsModule, BadgeStatut, BadgeUrgence, JaugePriorite, PuceCategorie, Carte, Dialogue, EtatVide,
     MessageErreur, Icone, BadgeNiveau, Avatar, DateLonguePipe, PlurielPipe, TempsRelatifPipe, Aimant, Apparition, Pointeur,
+    BlocVerification,
   ],
   templateUrl: './detail.html',
   styleUrl: './detail.scss',
@@ -170,4 +172,10 @@ export class PageDetail {
     await navigator.clipboard?.writeText(url);
     this.notifications.succes('Lien copié dans le presse-papiers.');
   }
+
+  /** Réponse à « Est-ce vraiment réparé ? » enregistrée : le bloc se met à jour. */
+  protected verificationMiseAJour(verification: VerificationPublique) {
+    this.s.update((s) => (s ? { ...s, verification } : s));
+  }
+
 }

@@ -9,6 +9,7 @@ import math
 from collections import defaultdict
 from datetime import timedelta
 
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Avg, Count, F, Prefetch, Q
 from django.http import JsonResponse
@@ -17,13 +18,14 @@ from django.utils import timezone
 from django.views.decorators.csrf import ensure_csrf_cookie
 
 from interactions.models import Commentaire, Vote
+from interactions.verifications import ReponseRefusee, repondre
 from localisation.models import Commune
 from moderation.models import ActionModeration
 from notifications.models import Notification
 from notifications.services import notifier
 from points.models import MouvementPoints
 from points.services import PERIODES, classement as classer, gagne_des_points, niveau_de, regles
-from signalements.forms import FiltreSignalementForm, SignalementForm, PHOTOS_MAX
+from signalements.forms import DIMENSION_MAX_PHOTO, TAILLE_MAX_PHOTO_MO, FiltreSignalementForm, SignalementForm, PHOTOS_MAX
 from signalements.models import (
     CONAKRY_LATITUDE_MAX,
     CONAKRY_LATITUDE_MIN,
@@ -47,6 +49,7 @@ from signalements.services import (
     signalements_proches,
     verifier_limite,
 )
+from UrbanAlert.images import valider_et_optimiser_image
 from UrbanAlert.limitation import compter, limite_atteinte
 from utilisateurs.models import Role, Utilisateur
 from . import serialiseurs as ser
@@ -445,6 +448,35 @@ def voter(request, pk):
 
 
 @api('POST', acces='connecte')
+def verifier(request, pk):
+    """
+    « Est-ce vraiment réparé ? » : oui (photo facultative, +3 avec photo
+    quand la résolution est confirmée) ou non (photo obligatoire : ouvre une
+    contestation). L'auteur peut noter le service de 1 à 5.
+    """
+    signalement = get_object_or_404(
+        Signalement.objects.visibles_par(request.user).select_related('statut', 'utilisateur'), pk=pk
+    )
+    photo = request.FILES.get('photo')
+    if photo:
+        try:
+            photo = valider_et_optimiser_image(photo, TAILLE_MAX_PHOTO_MO, DIMENSION_MAX_PHOTO)
+        except ValidationError as e:
+            return erreur(e.messages[0], 400, 'photo')
+    note = request.POST.get('note', '')
+    try:
+        repondre(
+            signalement, request.user, request.POST.get('reponse', ''), photo=photo,
+            commentaire=request.POST.get('commentaire', ''),
+            note=int(note) if note.isdigit() else None,
+        )
+    except ReponseRefusee as e:
+        return erreur(str(e), 400, 'verification')
+    signalement.refresh_from_db()
+    return JsonResponse({'verification': ser.verification_publique(signalement, request.user)})
+
+
+@api('POST', acces='connecte')
 def commenter(request, pk):
     signalement = get_object_or_404(
         Signalement.objects.visibles_par(request.user).select_related('utilisateur'), pk=pk
@@ -590,6 +622,44 @@ VIDE = {
 }
 
 
+def avis_des_habitants(signalements):
+    """
+    Par service (et pour toute la ville) : faux « résolus » démasqués
+    (contestations confirmées) et note moyenne donnée par les auteurs.
+    """
+    from interactions.models import Verification
+
+    reponses = Verification.objects.filter(signalement__in=signalements)
+    faux = defaultdict(set)
+    for service, signalement, tour in (
+        reponses.filter(reponse=Verification.NON, etat=Verification.RETENUE)
+        .values_list('signalement__sous_categorie__categorie', 'signalement', 'resolution_du')
+    ):
+        faux[service].add((signalement, tour))
+    notes = {
+        service: (moyenne, nombre)
+        for service, moyenne, nombre in reponses.exclude(note=None)
+        .values_list('signalement__sous_categorie__categorie')
+        .annotate(moyenne=Avg('note'), nombre=Count('id')).order_by()
+    }
+
+    def avis(service):
+        moyenne, nombre = notes.get(service, (None, 0))
+        return {
+            'faux_resolus': len(faux.get(service, ())),
+            'note_moyenne': round(moyenne, 1) if moyenne else None,
+            'nb_notes': nombre,
+        }
+
+    tout = reponses.exclude(note=None).aggregate(moyenne=Avg('note'), nombre=Count('id'))
+    global_ = {
+        'faux_resolus': sum(len(v) for v in faux.values()),
+        'note_moyenne': round(tout['moyenne'], 1) if tout['moyenne'] else None,
+        'nb_notes': tout['nombre'],
+    }
+    return avis, global_
+
+
 @api('GET')
 def transparence(request):
     """
@@ -607,10 +677,11 @@ def transparence(request):
     global_ = mise_en_forme(valides.aggregate(**mesures()))
     par_commune = indicateurs('quartier__commune', valides)
     par_service = indicateurs('sous_categorie__categorie', valides)
+    avis, avis_global = avis_des_habitants(valides)
 
     return JsonResponse({
         'periode': periode if periode in PERIODES_TRANSPARENCE else 'tout',
-        'global': global_,
+        'global': {**global_, **avis_global},
         'communes': sorted(
             [
                 {'id': c.pk, 'nom': c.nom, **par_commune.get(c.pk, VIDE)}
@@ -619,7 +690,7 @@ def transparence(request):
             key=lambda c: (-c['total'], c['nom']),
         ),
         'services': [
-            {**ser.categorie(c), **par_service.get(c.pk, VIDE)}
+            {**ser.categorie(c), **par_service.get(c.pk, VIDE), **avis(c.pk)}
             for c in CategorieProbleme.objects.all()
         ],
     })

@@ -37,6 +37,7 @@ import {
   Transparence,
   UtilisateurGestion,
   UtilisateurSession,
+  VerificationPublique,
   ZoneCarte,
 } from './modeles';
 
@@ -152,6 +153,10 @@ export class Api {
   /** Une notification devient lue quand on l'ouvre (pas de « tout marquer comme lu »). */
   notificationOuverte(id: number) { return this.post<{ non_lues: number }>(`notifications/${id}/ouverte/`, {}); }
   /** Total, niveau et historique de mes points (citoyen). */
+  /** « Est-ce vraiment réparé ? » : reponse (oui / non), photo, commentaire, note (auteur) */
+  verifierReparation(id: number, corps: FormData) {
+    return this.post<{ verification: VerificationPublique }>(`signalements/${id}/verification/`, corps);
+  }
   mesPoints(page = 1) { return this.get<MesPoints>('compte/points/', parametres({ page })); }
 
   // --- Gestion ---
@@ -175,6 +180,9 @@ export class Api {
   }
   changerPriorite(id: number, priorite: string, urgence: boolean) {
     return this.post<DetailGestion>(`gestion/signalements/${id}/priorite/`, { priorite, urgence });
+  }
+  trancherContestation(id: number, decision: 'confirmer' | 'refuser', motif: string) {
+    return this.post<DetailGestion>(`gestion/signalements/${id}/contestation/`, { decision, motif });
   }
   marquerExemplaire(id: number, exemplaire: boolean) {
     return this.post<DetailGestion>(`gestion/signalements/${id}/exemplaire/`, { exemplaire });

@@ -113,10 +113,10 @@ enlevé de l'en-tête et de la barre de gestion).
 |---|---|
 | `/` | Accueil : carte de Conakry en fond, panneau jaune « Signalez ce qui ne va pas dans votre quartier », chiffres clés, problèmes les plus confirmés, répartition par catégorie, les 4 étapes du traitement, derniers problèmes résolus |
 | `/signalements` | Liste + carte côte à côte (une seule à la fois sur téléphone, bouton Liste / Carte), filtres, survol synchronisé liste ↔ carte, pagination ; **le tri (« Trier : Pertinence ») est sur la ligne du nombre de résultats**, aligné à droite (voir « Barre de filtres » plus bas) |
-| `/signalements/:id` | Détail : photos avec agrandissement, **avant / après** une fois résolu, service chargé et échéance (badge « En retard »), bandeau « doublon de… », « Moi aussi, je l'ai vu » (pas pour l'auteur), partage, suivi des étapes, mini-carte (le lien « Ouvrir dans OpenStreetMap » a été retiré), discussion |
+| `/signalements/:id` | Détail : photos avec agrandissement, **avant / après** une fois résolu, service chargé et échéance (badge « En retard »), bandeau « doublon de… », « Moi aussi, je l'ai vu » (pas pour l'auteur), partage, suivi des étapes, mini-carte (le lien « Ouvrir dans OpenStreetMap » a été retiré), discussion ; une fois résolu, **bloc « Est-ce vraiment réparé ? »** (trois étapes, oui / non, photo, étoiles pour l'auteur, ancre `#verification`, voir [reparation-confirmee.md](reparation-confirmee.md)) |
 | `/signaler` | **Visiteurs et citoyens seulement** (un agent de service est renvoyé vers la gestion). Formulaire en 4 étapes (le problème, le lieu, les détails, vérification) : 9 catégories puis le type précis, **service destinataire et délai affichés**, **signalements semblables à moins de 100 m proposés** (bouton « Moi aussi »), avertissement pour les sujets sensibles non publiés ; plus de choix de priorité ni d'urgence ; description de 15 à 3 000 caractères ; brouillon conservé si on recharge la page, géolocalisation, jusqu'à 4 photos, barre de progression |
 | `/carte` | Carte plein écran avec filtres (panneau à gauche, boutons + et − en haut à droite pour ne pas le chevaucher) (statuts, urgences, catégories avec leur nombre) ; ne charge que la zone affichée et **regroupe les points** quand ils sont nombreux (pastille chiffrée, un clic zoome dessus) |
-| `/transparence` | Chiffres publics par service et par commune (30 jours, 3 mois, 12 mois, depuis le début), en cartes sur téléphone |
+| `/transparence` | Chiffres publics par service et par commune (30 jours, 3 mois, 12 mois, depuis le début), en cartes sur téléphone ; **faux « résolus »** démasqués par les habitants et **note** des auteurs, au global et par service |
 | `/classement` | **Classement des citoyens** : filtres période (depuis le début, mois en cours), commune, quartier, service ; les 20 premiers (rang, podium, niveau avec la coche « signaleur vérifié », problèmes résolus, points), nombre de citoyens classés et portée, « Votre place », barème, niveaux avec conditions, bonus et avantages (« bientôt » pour ceux à venir). Voir [points-et-niveaux.md](points-et-niveaux.md) |
 | `/notifications` | Notifications du compte (aussi par la cloche de l'en-tête, rafraîchie chaque minute). **Une notification devient lue quand on l'ouvre**, et seulement ainsi : plus de « Tout marquer comme lu » ni de bouton « Marquer comme lue » ; un badge « N à lire » les compte |
 | `/compte/email/:jeton` | Confirmation d'une nouvelle adresse email |
@@ -133,10 +133,10 @@ sa catégorie. L'administrateur général voit les 9 services.
 
 | Adresse | Page |
 |---|---|
-| `/gestion` | Tableau de bord : bouton **« Voir sur la carte »**, compteurs (dont **en retard**), nouveaux signalements sur 14 jours, urgences, **retards**, répartition par commune, journal des actions ; pour l'administrateur, **tableau des 9 services** (ouverts, retards, résolus, dans les délais, agents) avec un lien **« Créer son compte »** pour un service sans agent |
+| `/gestion` | Tableau de bord : bouton **« Voir sur la carte »**, panneau **« Résolutions contestées »** quand il y en a, compteurs (dont **en retard**), nouveaux signalements sur 14 jours, urgences, **retards**, répartition par commune, journal des actions ; pour l'administrateur, **tableau des 9 services** (ouverts, retards, résolus, dans les délais, agents) avec un lien **« Créer son compte »** pour un service sans agent |
 | `/gestion/signalements` | **« Mon service / Tous les services »** (agents), onglets par statut, filtres, puce « En retard », ligne « N signalements » avec le tri à droite (dont « Échéance la plus proche »), colonne échéance ; menu « Traiter » sur les lignes de son service, œil « lecture seule » sur les autres |
-| `/gestion/carte` | **Carte de gestion** (voir § 6) : les signalements du service là où ils sont, liste de la zone affichée, filtres d'état, de type et de priorité, couleur par statut, priorité ou service |
-| `/gestion/signalements/:id` | Fiche : traitement (photo « après » exigée pour « résolu »), **priorité et urgence**, **transférer à un autre service**, **marquer comme doublon** (signalements proches proposés), **« Qualité du signalement » : juger exemplaire** (+5 points pour l'auteur, tampon jaune), contact de l'auteur, historique, journal, masquage des commentaires avec motif ; bandeau « lecture seule » pour un autre service |
+| `/gestion/carte` | **Carte de gestion** (voir § 6) : les signalements du service là où ils sont, liste de la zone affichée, filtres d'état (dont **« Contestés »**), de type et de priorité, couleur par statut, priorité ou service |
+| `/gestion/signalements/:id` | Fiche : traitement (photo « après » exigée pour « résolu »), **priorité et urgence**, **transférer à un autre service**, **marquer comme doublon** (signalements proches proposés), **« Qualité du signalement » : juger exemplaire** (+5 points pour l'auteur, tampon jaune), contact de l'auteur, historique, journal, masquage des commentaires avec motif ; bandeau « lecture seule » pour un autre service ; **« Vérification par les habitants »** (réponses, photos, notes, résolutions précédentes repliées), bandeau « Résolution contestée » et fenêtre **« Trancher la contestation »** (photos côte à côte, deux choix, motif) |
 | `/gestion/delais` | **Délai cible et priorité de départ** de chaque type de problème ; case « sensible » pour l'administrateur |
 | `/gestion/notifications` | Nouveaux signalements, retards, transferts du service |
 | `/gestion/statistiques` | Évolution mensuelle, catégories (types de problème pour un agent : **les 7 plus fréquents en 7 couleurs distinctes**, vérifiées pour les daltoniens, le reste regroupé en gris « N autres types », détaillé au survol ; chaque libellé porte son nombre), priorités, communes avec retards, **part résolue dans les délais** |
@@ -248,6 +248,16 @@ service. La carte de gestion est dans la barre latérale, entre
 
 - `frontend/src/app/core/gardes.spec.ts` : 8 tests des gardes de navigation
   (Vitest). Ils échouent si le bug de la page blanche (ci-dessous) revient.
+- `frontend/src/app/pages/signalements/verification.spec.ts` : 4 tests du
+  bloc « Est-ce vraiment réparé ? » (« non » sans photo n'envoie rien,
+  étoiles réservées à l'auteur, envoi de la réponse, rappel après la
+  réponse).
+- **Lot 3, vérifié le 20 décembre** dans le navigateur avec les comptes de
+  démonstration : réponse « oui » avec 4 étoiles d'un auteur, tableau de
+  bord et fiche d'un signalement contesté (agent de l'assainissement),
+  faux « résolu » avec ses deux photos de fin de travaux (agent de la
+  voirie), puce « Contestés » de la carte, page Transparence, « Mes
+  points » d'un habitant qui a démasqué un faux « résolu ».
 - Animations vérifiées dans le navigateur, sur ordinateur et téléphone, en
   visiteur, citoyen (vote, envoi d'un signalement) et administrateur, sur une
   base temporaire supprimée ensuite.

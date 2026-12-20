@@ -428,6 +428,14 @@ class Signalement(models.Model):
     # (None : pas encore calculé, anciens signalements).
     quartier_peu_couvert = models.BooleanField(null=True, blank=True)
 
+    # Vérification de la réparation par les habitants (lot 3) :
+    # - date_confirmation : la résolution est confirmée (7 jours sans
+    #   contestation, ou « oui » de tous les habitants invités) ;
+    # - conteste : un habitant a répondu « non », photo à l'appui, et le
+    #   service n'a pas encore tranché.
+    date_confirmation = models.DateTimeField(null=True, blank=True)
+    conteste = models.BooleanField(default=False)
+
     # Doublon : signalement d'origine, si ce signalement en est une copie
     doublon_de = models.ForeignKey(
         'self',

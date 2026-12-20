@@ -22,7 +22,7 @@ import { PlurielPipe, TempsRelatifPipe, NomServicePipe } from '../../partage/out
 /** Icône de chaque action du journal. */
 export const ICONES_JOURNAL: Record<string, string> = {
   rejet: 'interdit', suppression: 'poubelle', priorite: 'alerte', transfert: 'transfert',
-  doublon: 'doublon', masquage: 'oeil-barre', affichage: 'oeil', exemplaire: 'etoile',
+  doublon: 'doublon', masquage: 'oeil-barre', affichage: 'oeil', exemplaire: 'etoile', contestation: 'balance',
 };
 
 @Component({
@@ -35,6 +35,11 @@ export const ICONES_JOURNAL: Record<string, string> = {
   templateUrl: './tableau-de-bord.html',
   styleUrl: './gestion.scss',
   styles: `
+    .contestations { border-color: color-mix(in srgb, var(--laterite) 40%, var(--trait)); }
+    .contestations h2 { display: flex; align-items: center; gap: 0.4rem; color: var(--laterite-texte); }
+    .explication-contestations { padding: 0 1.1rem; }
+    .puce-contestee { flex-shrink: 0; padding: 0.15rem 0.55rem; border-radius: var(--r-rond); background: var(--laterite-pale);
+      color: var(--laterite-texte); font-size: var(--t-xs); font-weight: 700; }
     .services { margin-bottom: 1.25rem; }
     .defilement { overflow-x: auto; }
     .tableau-services { width: 100%; border-collapse: collapse; font-size: var(--t-sm); }

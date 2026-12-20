@@ -6,6 +6,7 @@
 // ==========================================
 
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -22,13 +23,13 @@ import { Avatar, DateLonguePipe, NomServicePipe, TempsRelatifPipe, nomService } 
 import { ICONES_JOURNAL } from './tableau-de-bord';
 import { Traitement } from './traitement';
 
-type Fenetre = 'transfert' | 'doublon' | 'masquage' | null;
+type Fenetre = 'transfert' | 'doublon' | 'masquage' | 'contestation' | null;
 
 @Component({
   selector: 'ua-page-gestion-signalement',
   imports: [
     RouterLink, FormsModule, BadgeStatut, BadgeUrgence, JaugePriorite, PuceCategorie, Carte, Dialogue, EtatVide, MessageErreur,
-    Icone, Avatar, DateLonguePipe, NomServicePipe, TempsRelatifPipe, Traitement,
+    Icone, Avatar, DateLonguePipe, NomServicePipe, TempsRelatifPipe, Traitement, NgTemplateOutlet,
   ],
   templateUrl: './signalement.html',
   styleUrls: ['./gestion.scss', './signalement.scss'],
@@ -67,10 +68,26 @@ export class PageGestionSignalement {
   protected readonly candidats = signal<SignalementProche[]>([]);
   protected readonly aMasquer = signal<Commentaire | null>(null);
   protected readonly masquage = signal<number | null>(null);
+  /** Contestation d'une résolution : confirmer (rouvrir) ou refuser */
+  protected readonly decision = signal<'confirmer' | 'refuser' | null>(null);
+
+  // --- Vérification de la réparation par les habitants (lot 3) ---
+  protected readonly reponsesActuelles = computed(() => (this.s()?.verifications ?? []).filter((v) => v.tour_actuel));
+  protected readonly reponsesAnciennes = computed(() => (this.s()?.verifications ?? []).filter((v) => !v.tour_actuel));
+  protected readonly contestations = computed(() =>
+    this.reponsesActuelles().filter((v) => v.reponse === 'non' && v.etat === 'en_attente'),
+  );
+  protected readonly etoiles = [1, 2, 3, 4, 5];
 
   protected readonly sousCategoriesCible = computed(() => this.referentiel.categorie(this.cibleCategorie())?.sous_categories ?? []);
   protected readonly titreFenetre = computed(
-    () => ({ transfert: 'Transférer à un autre service', doublon: 'Marquer comme doublon', masquage: 'Masquer ce commentaire' })[this.fenetre() ?? 'transfert'],
+    () =>
+      ({
+        transfert: 'Transférer à un autre service',
+        doublon: 'Marquer comme doublon',
+        masquage: 'Masquer ce commentaire',
+        contestation: 'Trancher la contestation',
+      })[this.fenetre() ?? 'transfert'],
   );
 
   constructor() {
@@ -144,6 +161,7 @@ export class PageGestionSignalement {
     this.cibleCategorie.set(null);
     this.cibleSousCategorie.set(null);
     this.original.set(null);
+    this.decision.set(null);
     this.fenetre.set(fenetre);
     if (fenetre === 'doublon') this.chercherCandidats();
   }
@@ -181,6 +199,8 @@ export class PageGestionSignalement {
     if (fenetre === 'transfert' && !this.motif().trim()) return this.erreurFenetre.set('Expliquez pourquoi vous transférez.');
     if (fenetre === 'doublon' && !this.original()) return this.erreurFenetre.set('Indiquez le signalement d’origine.');
     if (fenetre === 'masquage' && !this.motif().trim()) return this.erreurFenetre.set('Indiquez le motif du masquage.');
+    if (fenetre === 'contestation' && !this.decision()) return this.erreurFenetre.set('Choisissez votre décision.');
+    if (fenetre === 'contestation' && !this.motif().trim()) return this.erreurFenetre.set('Expliquez votre décision : l’habitant la recevra.');
 
     this.envoi.set(true);
     try {
@@ -197,6 +217,14 @@ export class PageGestionSignalement {
       } else if (fenetre === 'doublon') {
         this.miseAJour(await firstValueFrom(this.api.marquerDoublon(s.id, this.original()!)));
         this.notifications.succes('Marqué comme doublon : l’auteur et ses soutiens ont été reportés sur l’original.');
+      } else if (fenetre === 'contestation') {
+        const decision = this.decision()!;
+        this.miseAJour(await firstValueFrom(this.api.trancherContestation(s.id, decision, this.motif().trim())));
+        this.notifications.succes(
+          decision === 'confirmer'
+            ? 'Contestation confirmée : le signalement est rouvert, l’habitant gagne 10 points.'
+            : 'Contestation refusée : l’habitant reçoit votre motif.',
+        );
       } else {
         const c = this.aMasquer();
         if (c) await this.changerMasquage(c, true, this.motif().trim());

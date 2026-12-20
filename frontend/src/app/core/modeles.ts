@@ -91,6 +91,10 @@ export interface Bareme {
   semaines_serie: number;
   /** Multiplicateur quand le quartier est peu couvert (1,5) */
   quartier_peu_couvert: number;
+  /** Réparation vérifiée photo à l'appui, une fois confirmée */
+  verification: number;
+  /** Faux « résolu » démasqué (contestation confirmée) */
+  faux_resolu: number;
 }
 
 export interface RegleNiveau {
@@ -112,14 +116,15 @@ export interface Regles {
 }
 
 export type MotifPoints =
-  | 'resolution' | 'confirmation' | 'exemplaire' | 'serie' | 'niveau' | 'retrait' | 'restauration' | 'correction';
+  | 'resolution' | 'confirmation' | 'exemplaire' | 'serie' | 'niveau' | 'retrait' | 'restauration' | 'correction'
+  | 'verification' | 'faux_resolu';
 
 export interface MouvementPoints {
   id: number;
   date: string;
   points: number;
   motif: MotifPoints;
-  nature: 'resolution' | 'confirmation' | 'exemplaire' | 'serie' | 'niveau';
+  nature: 'resolution' | 'confirmation' | 'exemplaire' | 'serie' | 'niveau' | 'verification' | 'faux_resolu';
   libelle: string;
   /** Numéro du signalement (null s'il a été retiré du site, ou pour un bonus) */
   signalement: number | null;
@@ -255,6 +260,46 @@ export interface ResumeSignalement {
   date_creation: string;
   date_modification: string;
   date_resolution: string | null;
+  /** Un habitant conteste la résolution, photo à l'appui (le service tranche) */
+  conteste: boolean;
+  /** Résolution confirmée par les habitants (7 jours sans contestation) */
+  confirme: boolean;
+}
+
+// --- Vérification de la réparation par les habitants (lot 3) ---
+
+export type EtatVerification = 'en_cours' | 'contestee' | 'confirmee';
+export type EtatReponse = 'en_attente' | 'retenue' | 'ecartee';
+
+export interface VerificationPublique {
+  etat: EtatVerification;
+  /** Fin des 7 jours de vérification */
+  fin: string;
+  confirmee_le: string | null;
+  oui: number;
+  non: number;
+  ma_reponse: { reponse: 'oui' | 'non'; date: string; etat: EtatReponse; avec_photo: boolean; note: number | null } | null;
+  peut_repondre: boolean;
+  /** Auteur ou parmi les premiers qui ont confirmé le problème */
+  invite: boolean;
+  est_auteur: boolean;
+  /** Points d'un « oui » avec photo, une fois la réparation confirmée */
+  points_photo: number;
+}
+
+export interface ReponseVerification {
+  id: number;
+  utilisateur: AuteurPublic;
+  est_auteur: boolean;
+  reponse: 'oui' | 'non';
+  photo: string | null;
+  commentaire: string;
+  note: number | null;
+  etat: EtatReponse;
+  date: string;
+  /** Réponse à la dernière résolution (sinon : tour précédent) */
+  tour_actuel: boolean;
+  decision: { par: string | null; date: string; motif: string } | null;
 }
 
 export interface EtapeHistorique {
@@ -294,6 +339,8 @@ export interface DetailSignalement extends ResumeSignalement {
   /** Photos des travaux terminés, ajoutées par le service */
   photos_apres: Photo[];
   doublon_de: { id: number; titre: string } | null;
+  /** « Est-ce vraiment réparé ? » (null tant que le problème n'est pas résolu) */
+  verification: VerificationPublique | null;
   historique: EtapeHistorique[];
   commentaires: Commentaire[];
 }
@@ -329,6 +376,10 @@ export interface EntreeJournal {
 export interface DetailGestion extends DetailSignalement {
   /** Jugé exemplaire par le service : +5 points pour l'auteur à la résolution */
   est_exemplaire: boolean;
+  /** Réponses des habitants, dernier tour d'abord */
+  verifications: ReponseVerification[];
+  /** Contestation en cours et ce compte peut la trancher (pas celui qui a résolu) */
+  peut_trancher: boolean;
   /** Ce compte traite ce signalement (sinon : lecture seule) */
   peut_agir: boolean;
   contact: { username: string; email: string; telephone: string } | null;
@@ -374,7 +425,7 @@ export interface Carte {
 }
 
 /** États proposés sur la carte de gestion (par défaut : les ouverts). */
-export type EtatCarte = 'ouverts' | 'en_attente' | 'en_cours' | 'retard' | 'urgences' | 'resolu' | 'rejete' | 'tous';
+export type EtatCarte = 'ouverts' | 'en_attente' | 'en_cours' | 'retard' | 'urgences' | 'contestes' | 'resolu' | 'rejete' | 'tous';
 
 export interface CarteGestion extends Carte {
   /** Nombre de signalements de chaque état dans la zone affichée */
@@ -472,11 +523,18 @@ export interface Indicateurs {
   respect_des_delais: number | null;
 }
 
+/** Avis des habitants (lot 3) : faux « résolus » démasqués et note des auteurs */
+export interface AvisHabitants {
+  faux_resolus: number;
+  note_moyenne: number | null;
+  nb_notes: number;
+}
+
 export interface Transparence {
   periode: '30' | '90' | '365' | 'tout';
-  global: Indicateurs;
+  global: Indicateurs & AvisHabitants;
   communes: (Lieu & Indicateurs)[];
-  services: (Categorie & Indicateurs)[];
+  services: (Categorie & Indicateurs & AvisHabitants)[];
 }
 
 export interface CompteursGestion extends CompteursStatuts {
@@ -493,10 +551,13 @@ export interface TableauDeBord {
     taux_resolution: number;
     utilisateurs_actifs: number | null;
     a_traiter: number;
+    contestations: number;
   };
   quatorze_jours: { date: string; nb: number }[];
   urgences: SignalementGestion[];
   retards: SignalementGestion[];
+  /** Résolutions contestées par un habitant, à trancher */
+  contestations: SignalementGestion[];
   derniers: SignalementGestion[];
   par_commune: (Lieu & { nb: number })[];
   journal: EntreeJournal[];
@@ -521,7 +582,9 @@ export interface Delais {
 
 export interface NotificationSite {
   id: number;
-  type: 'nouveau' | 'statut' | 'rejet' | 'suppression' | 'transfert' | 'doublon' | 'commentaire' | 'retard' | 'points';
+  type:
+    | 'nouveau' | 'statut' | 'rejet' | 'suppression' | 'transfert' | 'doublon' | 'commentaire' | 'retard' | 'points'
+    | 'verification' | 'contestation';
   titre: string;
   message: string;
   lien: string;

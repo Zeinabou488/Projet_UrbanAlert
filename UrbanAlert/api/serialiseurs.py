@@ -204,6 +204,9 @@ def resume_signalement(s, identite=False):
         'date_creation': date_iso(s.date_creation),
         'date_modification': date_iso(s.date_modification),
         'date_resolution': date_iso(s.date_resolution),
+        # Vérification par les habitants (lot 3)
+        'conteste': s.conteste,
+        'confirme': s.date_confirmation is not None,
     }
 
 
@@ -307,6 +310,7 @@ def detail_signalement(s, utilisateur, gestion=False, identite=False):
         'photos_apres': [photo(p) for p in photos_du(s, PhotoSignalement.MOMENT_APRES)],
         'doublon_de': {'id': original.pk, 'titre': original.titre} if original else None,
         'est_exemplaire': s.est_exemplaire,
+        'verification': verification_publique(s, utilisateur),
         'historique': [etape_historique(h, gestion) for h in historique],
         'commentaires': [
             commentaire(c, utilisateur, s, gestion, identite) for c in commentaires
@@ -340,4 +344,61 @@ def fiabilite_de(utilisateur):
         'pourcentage': fiabilite(utilisateur.nb_resolus, utilisateur.nb_juges),
         'resolus': utilisateur.nb_resolus,
         'juges': utilisateur.nb_juges,
+    }
+
+
+# ------------------------------------------
+# Vérification de la réparation par les habitants (lot 3)
+# ------------------------------------------
+
+def verification_publique(s, utilisateur):
+    """Bloc « Est-ce vraiment réparé ? » d'un signalement résolu (None sinon)."""
+    from interactions import verifications as v
+    from interactions.models import Verification
+    from points.services import POINTS_VERIFICATION
+
+    if not v.est_resolu(s):
+        return None
+    reponses = list(v.tour(s))
+    connecte = utilisateur.is_authenticated
+    ma = next((r for r in reponses if connecte and r.utilisateur_id == utilisateur.pk), None)
+    ids = v.invites(s) if connecte else []
+    return {
+        'etat': 'confirmee' if s.date_confirmation else 'contestee' if s.conteste else 'en_cours',
+        'fin': date_iso(v.fin_verification(s)),
+        'confirmee_le': date_iso(s.date_confirmation),
+        'oui': sum(r.reponse == Verification.OUI for r in reponses),
+        'non': sum(r.reponse == Verification.NON for r in reponses),
+        'ma_reponse': {
+            'reponse': ma.reponse, 'date': date_iso(ma.date), 'etat': ma.etat,
+            'avec_photo': bool(ma.photo), 'note': ma.note,
+        } if ma else None,
+        'peut_repondre': connecte and v.raison_de_refus(s, utilisateur, ids) is None,
+        'invite': connecte and utilisateur.pk in ids,
+        'est_auteur': connecte and s.utilisateur_id == utilisateur.pk,
+        'points_photo': POINTS_VERIFICATION,
+    }
+
+
+def verification_gestion(v, signalement, identite):
+    """Une réponse d'habitant, vue par le service (photos comprises)."""
+    masque = (
+        v.utilisateur_id == signalement.utilisateur_id and signalement.est_anonyme and not identite
+    )
+    return {
+        'id': v.pk,
+        'utilisateur': AUTEUR_MASQUE if masque else utilisateur_public(v.utilisateur),
+        'est_auteur': v.utilisateur_id == signalement.utilisateur_id,
+        'reponse': v.reponse,
+        'photo': url_fichier(v.photo) if v.photo else None,
+        'commentaire': v.commentaire,
+        'note': v.note,
+        'etat': v.etat,
+        'date': date_iso(v.date),
+        'tour_actuel': v.resolution_du == signalement.date_resolution,
+        'decision': {
+            'par': v.decide_par.username if v.decide_par_id else None,
+            'date': date_iso(v.date_decision),
+            'motif': v.motif_decision,
+        } if v.date_decision else None,
     }

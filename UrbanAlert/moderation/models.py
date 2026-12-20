@@ -29,6 +29,7 @@ class ActionModeration(models.Model):
         ('masquage',     'Commentaire masqué'),
         ('affichage',    'Commentaire rétabli'),
         ('exemplaire',   'Signalement jugé exemplaire'),
+        ('contestation', 'Contestation tranchée'),
     ]
 
     # Signalement concerné par l'action.

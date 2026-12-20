@@ -44,13 +44,14 @@ from django.db import connection, transaction
 from django.utils import timezone
 from PIL import Image
 
-from interactions.models import Commentaire, Vote
+from interactions.models import Commentaire, Verification, Vote
+from interactions.verifications import JOURS_VERIFICATION
 from localisation.models import Quartier
 from moderation.models import ActionModeration
 from notifications.models import Notification
 from notifications.services import lien_signalement
 from points.models import BadgeObtenu, MouvementPoints
-from points.services import NIVEAUX, recalculer_tout
+from points.services import CONFIRMATIONS_RECOMPENSEES, NIVEAUX, recalculer_tout
 from signalements.models import (
     PRIORITE_ELEVEE,
     PRIORITE_FAIBLE,
@@ -74,7 +75,7 @@ from . import _textes_demo as textes
 # Tables remplies par la commande
 MODELES_GENERES = (
     Utilisateur, Signalement, HistoriqueStatut, PhotoSignalement, ActionModeration,
-    Vote, Commentaire, Notification,
+    Vote, Commentaire, Notification, Verification,
 )
 
 DOMAINE_EMAIL = 'demo.urbanalert.test'
@@ -163,9 +164,21 @@ def attribuer_points():
         pk__in=Signalement.tous.filter(photos__fichier__startswith=DOSSIER_PHOTOS + '/').values('pk')
     )
     nombre = recalculer_tout(signalements, depuis_zero=True)
+    # Faux « résolus » démasqués : datés du jour où le service a donné raison à l'habitant
+    decisions = dict(
+        ((v.signalement_id, v.utilisateur_id), v.date_decision)
+        for v in Verification.objects.filter(
+            signalement__in=signalements, reponse=Verification.NON, etat=Verification.RETENUE,
+        )
+    )
     for m in MouvementPoints.objects.filter(signalement__in=signalements).select_related('signalement'):
         s = m.signalement
-        m.date = s.date_resolution or s.date_suppression or s.date_creation
+        if m.nature == MouvementPoints.VERIFICATION and s.date_confirmation:
+            m.date = s.date_confirmation
+        elif m.nature == MouvementPoints.FAUX_RESOLU and (s.pk, m.utilisateur_id) in decisions:
+            m.date = decisions[(s.pk, m.utilisateur_id)]
+        else:
+            m.date = s.date_resolution or s.date_suppression or s.date_creation
         m.save(update_fields=['date'])
     # Bonus de niveau et de série : datés du problème résolu qui les a déclenchés
     for compte in comptes:
@@ -272,6 +285,14 @@ class Plan:
     alerte_retard: datetime = None
     votes: list = field(default_factory=list)          # (citoyen, date)
     commentaires: list = field(default_factory=list)   # (auteur, date, texte)
+    # « Est-ce vraiment réparé ? » (lot 3)
+    faux_resolu: datetime = None          # 1re résolution, contestée photo à l'appui
+    reouverture: datetime = None          # rouvert par le service : contestation confirmée
+    motif_reouverture: str = ''
+    contestataire: Utilisateur = None
+    conteste: bool = False                # contestation en attente sur la dernière résolution
+    confirmation: datetime = None
+    verifications: list = field(default_factory=list)  # champs de Verification
     objet: Signalement = None
 
     @property
@@ -457,6 +478,8 @@ class Generateur:
                 doublon = self.planifier_doublon(categorie, du_service)
                 if doublon:
                     du_service.append(doublon)
+            for plan in du_service:
+                self.planifier_verifications(plan)
             plans.extend(du_service)
         return sorted(plans, key=lambda p: p.creation)
 
@@ -635,6 +658,100 @@ class Generateur:
                 plan.commentaires.append((plan.auteur, moment, hasard.choice(textes.COMMENTAIRES_RETARD)))
 
     # ------------------------------------------
+    # « Est-ce vraiment réparé ? » (lot 3)
+    # ------------------------------------------
+
+    def invites_au(self, plan, resolution):
+        """Comme interactions.verifications.invites() : l'auteur puis les 5 premiers soutiens."""
+        invites = [plan.auteur] if plan.auteur else []
+        for votant, moment, *doublon in sorted(plan.votes, key=lambda v: v[1]):
+            if len(invites) - bool(plan.auteur) >= CONFIRMATIONS_RECOMPENSEES:
+                break
+            if not doublon and moment <= resolution and votant not in invites:
+                invites.append(votant)
+        return invites
+
+    def reponse(self, plan, utilisateur, resolution, oui, moment, **autres):
+        plan.verifications.append({
+            'utilisateur': utilisateur, 'resolution_du': resolution, 'date': moment,
+            'reponse': Verification.OUI if oui else Verification.NON,
+            # Un « non » a toujours sa photo ; un « oui » une fois sur deux
+            'photo': not oui or self.hasard.random() < 0.55,
+            'commentaire': self.hasard.choice(textes.VERIFICATIONS_OUI if oui else textes.VERIFICATIONS_NON)
+            if not oui or self.hasard.random() < 0.35 else '',
+            **autres,
+        })
+
+    def note_de_l_auteur(self, plan):
+        """De 1 à 5 : meilleure pour les services qui tiennent leurs délais."""
+        moyenne = 2 + 3 * self.profils[plan.categorie.pk]
+        return max(1, min(5, round(self.hasard.gauss(moyenne, 0.9))))
+
+    def planifier_verifications(self, plan):
+        """
+        Réponses des habitants invités (auteur et premiers soutiens) aux
+        résolutions : surtout des « oui », quelques faux « résolus »
+        démasqués (rouverts par le service, puis vraiment réparés) et, sur
+        les résolutions récentes, des contestations que le service doit trancher.
+        """
+        hasard = self.hasard
+        if plan.statut != STATUT_RESOLU or not plan.resolution:
+            return
+
+        # Faux « résolu » : marqué résolu trop tôt, un habitant conteste, le service rouvre
+        if plan.prise_en_charge and plan.resolution - plan.prise_en_charge > timedelta(days=8) and hasard.random() < 0.07:
+            premiere = plan.prise_en_charge + (plan.resolution - plan.prise_en_charge) * hasard.uniform(0.25, 0.45)
+            invites = self.invites_au(plan, premiere)
+            contestation = premiere + timedelta(hours=hasard.uniform(5, 60))
+            reouverture = contestation + timedelta(hours=hasard.uniform(3, 30))
+            if invites and reouverture < plan.resolution - timedelta(days=1):
+                plan.faux_resolu, plan.reouverture = premiere, reouverture
+                plan.contestataire = hasard.choice(invites)
+                plan.motif_reouverture = hasard.choice(textes.MOTIFS_FAUX_RESOLU)
+                self.reponse(
+                    plan, plan.contestataire, premiere, False, contestation, etat=Verification.RETENUE,
+                    decide_par=self.agents[plan.categorie.pk], date_decision=reouverture,
+                    motif_decision=plan.motif_reouverture,
+                )
+                for invite in invites:
+                    moment = premiere + timedelta(hours=hasard.uniform(2, 48))
+                    if invite is not plan.contestataire and moment < reouverture and hasard.random() < 0.4:
+                        # La réparation n'était pas faite : ce « oui » est écarté
+                        self.reponse(plan, invite, premiere, True, moment, etat=Verification.ECARTEE)
+
+        # Dernière résolution
+        invites = self.invites_au(plan, plan.resolution)
+        fin_tour = plan.resolution + timedelta(days=JOURS_VERIFICATION)
+        recente = plan.resolution > self.fin - timedelta(days=12)
+        oui = []
+        for invite in invites:
+            if hasard.random() > (0.75 if invite is plan.auteur else 0.5):
+                continue
+            moment = plan.resolution + timedelta(hours=min(hasard.expovariate(1 / 30), 24 * JOURS_VERIFICATION - 1))
+            if moment >= self.fin:
+                continue
+            note = self.note_de_l_auteur(plan) if invite is plan.auteur and hasard.random() < 0.8 else None
+            if recente and not plan.conteste and not plan.faux_resolu and hasard.random() < 0.08:
+                plan.conteste = True
+                # Un auteur qui conteste note sévèrement, quand il note
+                note = hasard.choice([1, 2]) if note else None
+                self.reponse(plan, invite, plan.resolution, False, moment, etat=Verification.EN_ATTENTE, note=note)
+            else:
+                oui.append(moment)
+                self.reponse(plan, invite, plan.resolution, True, moment, etat=Verification.EN_ATTENTE, note=note)
+
+        # Confirmée au bout de 7 jours, ou dès que tous les invités ont dit « oui »
+        if not plan.conteste:
+            if invites and len(oui) == len(invites):
+                plan.confirmation = max(oui)
+            elif fin_tour <= self.fin:
+                plan.confirmation = fin_tour
+        if plan.confirmation:
+            for v in plan.verifications:
+                if v['resolution_du'] == plan.resolution and v['reponse'] == Verification.OUI:
+                    v['etat'] = Verification.RETENUE
+
+    # ------------------------------------------
     # Enregistrement
     # ------------------------------------------
 
@@ -654,6 +771,7 @@ class Generateur:
                 date_creation=plan.creation, date_resolution=plan.resolution,
                 date_modification=max(e for e in evenements if e),
                 date_echeance=plan.echeance, retard_signale=plan.alerte_retard is not None,
+                date_confirmation=plan.confirmation, conteste=plan.conteste,
             )
         # Créés dans l'ordre chronologique : les numéros suivent les dates
         Signalement.objects.bulk_create([p.objet for p in plans], batch_size=500)
@@ -670,12 +788,41 @@ class Generateur:
         ActionModeration.objects.bulk_create(actions, batch_size=1000)
         Vote.objects.bulk_create(votes, batch_size=1000)
         Commentaire.objects.bulk_create(commentaires, batch_size=1000)
+        verifications = self.enregistrer_verifications(plans)
         Notification.objects.bulk_create(self.notifications, batch_size=1000)
         return {
             'historiques': len(historiques), 'photos': len(photos), 'actions': len(actions),
             'votes': len(votes), 'commentaires': len(commentaires),
-            'notifications': len(self.notifications),
+            'notifications': len(self.notifications), 'verifications': len(verifications),
+            'contestations': sum(p.conteste for p in plans),
+            'faux_resolus': sum(bool(p.faux_resolu) for p in plans),
         }
+
+    def enregistrer_verifications(self, plans):
+        """Réponses « Est-ce vraiment réparé ? », avec leurs photos et leurs notifications."""
+        lignes = []
+        for plan in plans:
+            signalement = plan.objet
+            titre = plan.titre[:80]
+            for rang, v in enumerate(sorted(plan.verifications, key=lambda v: v['date'])):
+                v = dict(v)
+                photo = ''
+                if v.pop('photo'):
+                    photo = f"{DOSSIER_PHOTOS}/v{signalement.pk}-{rang}.jpg"
+                    # Problème toujours là : la couleur du service ; réparé : blanc
+                    octets = self.image_apres if v['reponse'] == Verification.OUI else self.images_avant[plan.categorie.pk]
+                    self.fichiers.append((photo, octets))
+                lignes.append(Verification(signalement=signalement, photo=photo, **v))
+                if v['reponse'] == Verification.NON:
+                    self.notifier(
+                        [self.agents[plan.categorie.pk]], Notification.CONTESTATION,
+                        f"Résolution contestée : « {titre} »",
+                        f"Un habitant ({v['utilisateur'].username}) répond que le problème est toujours là, "
+                        "photo à l'appui. Confirmez la contestation (le signalement est rouvert) ou refusez-la.",
+                        signalement, v['date'], gestion=True,
+                    )
+        Verification.objects.bulk_create(lignes, batch_size=1000)
+        return lignes
 
     def suites(self, plan, historiques, photos, actions, votes, commentaires):
         """Historique, photos, journal, notifications, votes et commentaires d'un signalement."""
@@ -750,17 +897,48 @@ class Generateur:
             )
             precedent = statut[STATUT_EN_COURS]
 
+        def annoncer_resolution(moment, note):
+            """Invités : « Est-ce vraiment réparé ? » ; autres suiveurs : « est résolu »."""
+            invites = self.invites_au(plan, moment)
+            self.notifier(
+                [u for u in suiveurs(moment) if u not in invites], Notification.STATUT,
+                f"Le signalement « {titre} » est résolu", note, signalement, moment,
+            )
+            fin = timezone.localtime(moment + timedelta(days=JOURS_VERIFICATION))
+            self.notifier(
+                invites, Notification.VERIFICATION,
+                f"« {titre} » est résolu : est-ce vraiment réparé ?",
+                f"Le service a joint une photo de fin de travaux. Répondez d'ici le {fin:%d/%m} : "
+                "« oui » avec une photo rapporte 3 points ; « non », photo à l'appui, renvoie le "
+                "problème au service.",
+                signalement, moment,
+            )
+
+        if plan.faux_resolu:
+            # Marqué résolu trop tôt : un habitant conteste, le service rouvre
+            self.photo(
+                photos, signalement, 'apres', self.image_apres, agent,
+                plan.faux_resolu - timedelta(minutes=2), suffixe='-1',
+            )
+            historique(precedent, STATUT_RESOLU, agent, plan.note_resolution, plan.faux_resolu)
+            annoncer_resolution(plan.faux_resolu, plan.note_resolution)
+            historique(statut[STATUT_RESOLU], STATUT_EN_COURS, agent, plan.motif_reouverture, plan.reouverture)
+            journal(agent, 'contestation', f"Contestation confirmée : {plan.motif_reouverture}", plan.reouverture)
+            self.notifier(
+                [plan.contestataire], Notification.VERIFICATION,
+                f"Contestation retenue : « {titre} » est rouvert",
+                f"Merci : le service confirme que le problème n'était pas réglé. {plan.motif_reouverture}",
+                signalement, plan.reouverture,
+            )
+            precedent = statut[STATUT_EN_COURS]
+
         if plan.resolution:
             self.photo(
                 photos, signalement, 'apres', self.image_apres, agent,
                 plan.resolution - timedelta(minutes=2),
             )
             historique(precedent, STATUT_RESOLU, agent, plan.note_resolution, plan.resolution)
-            self.notifier(
-                suiveurs(plan.resolution), Notification.STATUT,
-                f"Le signalement « {titre} » est résolu",
-                plan.note_resolution, signalement, plan.resolution,
-            )
+            annoncer_resolution(plan.resolution, plan.note_resolution)
 
         if plan.rejet:
             if plan.original:
@@ -805,8 +983,8 @@ class Generateur:
                     f"Nouveau commentaire sur « {titre} »", texte[:200], signalement, moment,
                 )
 
-    def photo(self, photos, signalement, moment, octets, auteur, date):
-        chemin = f'{DOSSIER_PHOTOS}/s{signalement.pk}-{moment}.jpg'
+    def photo(self, photos, signalement, moment, octets, auteur, date, suffixe=''):
+        chemin = f'{DOSSIER_PHOTOS}/s{signalement.pk}-{moment}{suffixe}.jpg'
         photos.append(PhotoSignalement(
             signalement=signalement, fichier=chemin, moment=moment,
             ajoutee_par=auteur, date_upload=date,
@@ -914,6 +1092,11 @@ class Command(BaseCommand):
             f"{totaux['votes']} soutiens, {totaux['commentaires']} commentaires, "
             f"{totaux['notifications']} notifications, {totaux['actions']} lignes de journal, "
             f"{totaux['points']} gains de points."
+        )
+        self.stdout.write(
+            f"Est-ce vraiment réparé ? {totaux['verifications']} réponses d'habitants, "
+            f"{totaux['faux_resolus']} faux « résolus » démasqués, "
+            f"{totaux['contestations']} contestations à trancher."
         )
         self.stdout.write(self.style.SUCCESS(
             f"{len(plans)} signalements du {generateur.debut:%d/%m/%Y} au {generateur.fin:%d/%m/%Y}. "

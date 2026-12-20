@@ -59,6 +59,25 @@ type Periode = '30' | '90' | '365' | '';
           </div>
         </section>
 
+        <section class="avis" aria-label="Avis des habitants">
+          <p>
+            <ua-icone nom="double-coche" [taille]="18" />
+            <span>
+              <strong class="chiffres">{{ d.global.faux_resolus | number }}</strong>
+              {{ d.global.faux_resolus > 1 ? 'faux « résolus » démasqués' : 'faux « résolu » démasqué' }} par les habitants : le service a rouvert le problème après leur photo.
+            </span>
+          </p>
+          @if (d.global.note_moyenne !== null) {
+            <p>
+              <ua-icone nom="etoile" [taille]="18" class="etoile-pleine" />
+              <span>
+                Note moyenne donnée par les auteurs à la réparation :
+                <strong class="chiffres">{{ d.global.note_moyenne | number: '1.1-1' }} / 5</strong> ({{ d.global.nb_notes | number }} avis).
+              </span>
+            </p>
+          }
+        </section>
+
         <section class="bloc" aria-labelledby="titre-services">
           <h2 id="titre-services">Par service</h2>
           <p class="texte-2 intro">Chaque catégorie de problème est traitée par un service, qui s'engage sur un délai pour chaque type de problème.</p>
@@ -72,6 +91,8 @@ type Periode = '30' | '90' | '365' | '';
                   <th scope="col" class="num">Délai moyen</th>
                   <th scope="col" class="num">Dans les délais</th>
                   <th scope="col" class="num">En retard</th>
+                  <th scope="col" class="num" title="Résolus puis rouverts après la photo d'un habitant">Faux résolus</th>
+                  <th scope="col" class="num" title="Note de 1 à 5 donnée par les auteurs">Note</th>
                 </tr>
               </thead>
               <tbody>
@@ -93,6 +114,16 @@ type Periode = '30' | '90' | '365' | '';
                     <td class="num chiffres" data-libelle="Délai moyen">{{ duree(s.delai_moyen_jours) }}</td>
                     <td class="num chiffres" data-libelle="Dans les délais">{{ s.respect_des_delais === null ? '–' : s.respect_des_delais + ' %' }}</td>
                     <td class="num chiffres" data-libelle="En retard" [class.alerte-retard]="s.en_retard > 0">{{ s.en_retard }}</td>
+                    <td class="num chiffres" data-libelle="Faux résolus" [class.alerte-retard]="s.faux_resolus > 0">{{ s.faux_resolus }}</td>
+                    <td class="num" data-libelle="Note des habitants">
+                      @if (s.note_moyenne !== null) {
+                        <span class="note" [attr.aria-label]="(s.note_moyenne | number: '1.1-1') + ' sur 5, ' + s.nb_notes + ' avis'">
+                          <ua-icone nom="etoile" [taille]="14" class="etoile-pleine" />
+                          <strong class="chiffres">{{ s.note_moyenne | number: '1.1-1' }}</strong>
+                          <span class="texte-3">({{ s.nb_notes }})</span>
+                        </span>
+                      } @else { <span class="texte-3">–</span> }
+                    </td>
                   </tr>
                 }
               </tbody>
@@ -140,6 +171,8 @@ type Periode = '30' | '90' | '365' | '';
           <ul>
             <li><strong>Dans les délais</strong> : part des problèmes résolus avant l'échéance fixée à leur réception.</li>
             <li><strong>En retard</strong> : problèmes encore ouverts dont l'échéance est dépassée.</li>
+            <li><strong>Faux « résolus »</strong> : problèmes marqués résolus puis rouverts parce qu'un habitant a montré, photo à l'appui, qu'ils ne l'étaient pas.</li>
+            <li><strong>Note des habitants</strong> : note de 1 à 5 donnée par l'auteur du signalement quand il vérifie la réparation.</li>
             <li>Les signalements rejetés (doublons, hors sujet) ne sont pas comptés. Les sujets sensibles sont comptés, sans jamais être détaillés.</li>
           </ul>
         </section>
@@ -163,22 +196,30 @@ type Periode = '30' | '90' | '365' | '';
     .chiffre span { color: var(--texte-2); font-size: var(--t-sm); }
     .chiffre.vert strong { color: var(--mangrove-texte); }
     .chiffre.rouge strong { color: var(--laterite-texte); }
+    .avis { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; margin: -1.25rem 0 2.5rem; color: var(--texte-2); font-size: var(--t-sm); }
+    .avis p { display: flex; align-items: flex-start; gap: 0.45rem; max-width: 60ch; }
+    .avis ua-icone { flex-shrink: 0; margin-top: 0.1rem; color: var(--mangrove-texte); }
+    .avis strong { color: var(--encre); }
+    .etoile-pleine { color: var(--ambre-texte) !important; }
+    .etoile-pleine ::ng-deep svg { fill: var(--signal); }
+    .note { display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap; }
+    .note ua-icone { flex-shrink: 0; }
     .bloc { margin-bottom: 2.5rem; }
     .bloc h2 { font-size: var(--t-xl); }
     .intro { margin-top: 0.3rem; max-width: 65ch; }
     .defilement { margin-top: 1rem; overflow-x: auto; border: 1px solid var(--trait); border-radius: var(--r-l); background: var(--surface); }
     table { width: 100%; border-collapse: collapse; font-size: var(--t-sm); }
-    th, td { padding: 0.8rem 1rem; text-align: left; border-top: 1px solid var(--trait); vertical-align: middle; }
+    th, td { padding: 0.8rem 0.75rem; text-align: left; border-top: 1px solid var(--trait); vertical-align: middle; }
     thead th { border-top: 0; background: var(--surface-2); font-size: var(--t-xs); color: var(--texte-2); white-space: nowrap; }
     tbody th { font-weight: 600; }
     tbody th a { color: var(--encre); font-weight: 700; }
     .num { text-align: right; white-space: nowrap; }
     .alerte-retard { color: var(--laterite-texte); font-weight: 800; }
-    .service { display: flex; align-items: center; gap: 0.65rem; min-width: 14rem; }
+    .service { display: flex; align-items: center; gap: 0.65rem; min-width: 12rem; }
     .service small { display: block; color: var(--texte-3); font-weight: 500; font-size: var(--t-xs); }
     .pastille { display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; border-radius: 9px;
       color: var(--c); background: color-mix(in srgb, var(--c) 14%, white); }
-    .taux { display: flex; align-items: center; gap: 0.6rem; min-width: 10rem; }
+    .taux { display: flex; align-items: center; gap: 0.6rem; min-width: 8rem; }
     .taux .piste { flex: 1; height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
     .taux .piste span { display: block; height: 100%; border-radius: 4px; background: var(--mangrove); }
     .taux .chiffres { width: 2.8rem; text-align: right; font-weight: 700; }

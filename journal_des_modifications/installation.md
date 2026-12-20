@@ -120,11 +120,12 @@ cd frontend && npx ng test --watch=false             # 8 tests Angular
 | `python manage.py createsuperuser` | Créer le premier compte administrateur (superutilisateur) |
 | `python manage.py alerter_retards` | Prévenir les services de leurs nouveaux retards et envoyer le récapitulatif aux administrateurs (à lancer **une fois par jour**) |
 | `python manage.py alerter_retards --simulation` | Voir ce qui serait envoyé, sans rien envoyer |
+| `python manage.py confirmer_resolutions` | Confirmer les réparations dont les 7 jours de vérification par les habitants sont passés sans contestation, et payer les +3 points (à lancer **une fois par jour**, voir [reparation-confirmee.md](reparation-confirmee.md)) |
 | `python manage.py changepassword <nom>` | Changer le mot de passe d'un compte |
 | `python manage.py nettoyer_donnees` | Simulation du nettoyage des données (voir [base-de-donnees.md](base-de-donnees.md)) |
 | `python manage.py nettoyer_donnees --appliquer` | Appliquer ce nettoyage |
 | `python manage.py check --deploy` | Vérifier les réglages de production |
-| `python manage.py generer_demo` | **Développement seulement :** comptes de test et 570 signalements d'août à décembre 2026 (voir [donnees-de-demonstration.md](donnees-de-demonstration.md)) |
+| `python manage.py generer_demo` | **Développement seulement :** comptes de test et environ 550 signalements d'août à décembre 2026 (voir [donnees-de-demonstration.md](donnees-de-demonstration.md)) |
 | `python manage.py generer_demo --supprimer` | Retirer ces données de démonstration |
 
 Les comptes des agents de service **ne se créent pas en ligne de
@@ -132,12 +133,13 @@ commande** : l'administrateur général les crée depuis le site, dans
 **Gestion › Comptes › Créer un compte** (ou le lien « Créer son compte » du
 tableau de bord). Voir [categories-et-services.md](categories-et-services.md).
 
-### Alerte quotidienne des retards (production)
+### Tâches quotidiennes (production)
 
-Exemple de tâche planifiée (`crontab -e`), tous les jours à 7 h :
+Exemple de tâches planifiées (`crontab -e`), tous les jours à 7 h :
 
 ```
 0 7 * * * cd /chemin/vers/UrbanAlert && ../env/bin/python manage.py alerter_retards
+5 7 * * * cd /chemin/vers/UrbanAlert && ../env/bin/python manage.py confirmer_resolutions
 ```
 
 ## 7. Réglages du `.env`

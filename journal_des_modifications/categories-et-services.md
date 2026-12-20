@@ -321,8 +321,11 @@ Page publique **Transparence** (lien dans le menu), sur 30 jours, 3 mois,
 12 mois ou depuis le début :
 
 - **vue d'ensemble** : signalements, taux de résolution, délai moyen, part
-  résolue dans les délais, retards en cours ;
-- **par service** : signalés, résolus, délai moyen, dans les délais, en retard ;
+  résolue dans les délais, retards en cours ; faux « résolus » démasqués
+  par les habitants et note moyenne des auteurs (lot 3) ;
+- **par service** : signalés, résolus, délai moyen, dans les délais, en
+  retard, faux « résolus », note des habitants (voir
+  [reparation-confirmee.md](reparation-confirmee.md)) ;
 - **par commune** : mêmes chiffres, avec un lien vers les signalements de la
   commune.
 

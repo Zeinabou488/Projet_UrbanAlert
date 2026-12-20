@@ -11,6 +11,7 @@
 from django.db import transaction
 from django.utils import timezone
 
+from interactions import verifications
 from interactions.models import Vote
 from notifications.models import Notification
 from notifications.services import agents_du_service, lien_signalement, notifier, suiveurs
@@ -153,6 +154,18 @@ def changer_statut(signalement, code, note, admin, photos_apres=None):
             admin=admin,
             commentaire_admin=note or None,
         )
+        # Fin du tour de vérification par les habitants (lot 3)
+        contestataires = []
+        if signalement.statut.code == STATUT_RESOLU and code != STATUT_RESOLU:
+            if signalement.conteste:
+                # Rouvrir un signalement contesté, c'est confirmer la contestation
+                contestataires = verifications.clore_le_tour(signalement, True, admin, note)
+                journaliser(signalement, admin, 'contestation', f"Contestation confirmée : {note}")
+            else:
+                verifications.abandonner_le_tour(signalement)
+        signalement.date_confirmation = None
+        signalement.conteste = False
+
         rouvert = signalement.est_clos
         signalement.statut = nouveau
         signalement.date_resolution = timezone.now() if code == STATUT_RESOLU else None
@@ -164,14 +177,109 @@ def changer_statut(signalement, code, note, admin, photos_apres=None):
         phrase = MESSAGES_STATUT.get(code, "a changé de statut").format(service=nom_service(signalement))
         if rouvert and code == STATUT_EN_COURS:
             phrase = "a été rouvert"
+        invites = verifications.invites(signalement) if code == STATUT_RESOLU else []
         notifier(
-            suiveurs(signalement), Notification.STATUT,
+            [p for p in suiveurs(signalement) if p.pk not in invites], Notification.STATUT,
             f"Le signalement « {signalement.titre[:80]} » {phrase}",
             message=note, signalement=signalement, sauf=admin,
         )
-        # Résolu : l'auteur (citoyen) gagne ses points, une seule fois
+        if invites:
+            # L'auteur et les premiers qui ont confirmé vérifient la réparation
+            fin = timezone.localtime(verifications.fin_verification(signalement))
+            notifier(
+                [p for p in suiveurs(signalement) if p.pk in invites], Notification.VERIFICATION,
+                f"« {signalement.titre[:80]} » est résolu : est-ce vraiment réparé ?",
+                message=(
+                    f"Le service a joint une photo de fin de travaux. Répondez d'ici le "
+                    f"{fin.day} {MOIS[fin.month - 1]} : « oui » avec une photo rapporte "
+                    f"3 points ; « non », photo à l'appui, renvoie le problème au service."
+                ),
+                signalement=signalement, lien=f'/signalements/{signalement.pk}#verification', sauf=admin,
+            )
+        if contestataires:
+            notifier(
+                contestataires, Notification.VERIFICATION,
+                f"Contestation retenue : « {signalement.titre[:80]} » est rouvert",
+                message=f"Merci : le service confirme que le problème n'était pas réglé. {note}",
+                signalement=signalement, sauf=admin,
+            )
+        # Résolu : l'auteur (citoyen) gagne ses points, une seule fois ;
+        # contestation confirmée : +10 pour chaque habitant qui l'a contestée
         ajuster_points(signalement)
     return nouveau
+
+
+MOIS = [
+    'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août',
+    'septembre', 'octobre', 'novembre', 'décembre',
+]
+
+
+# ------------------------------------------
+# Contestation d'une résolution (lot 3)
+# ------------------------------------------
+
+DECISIONS_CONTESTATION = ('confirmer', 'refuser')
+
+
+def resolu_par(signalement):
+    """Compte qui a marqué le signalement « résolu » en dernier."""
+    etape = (
+        HistoriqueStatut.objects.filter(signalement=signalement, nouveau_statut__code=STATUT_RESOLU)
+        .order_by('-date_changement', '-id').first()
+    )
+    return etape.admin_id if etape else None
+
+
+def peut_trancher(utilisateur, signalement):
+    """
+    Personne ne juge son propre travail : celui qui a marqué « résolu »
+    laisse trancher un autre membre du service ou l'administrateur général.
+    """
+    if utilisateur.est_administrateur:
+        return True
+    return utilisateur.peut_gerer(signalement) and resolu_par(signalement) != utilisateur.pk
+
+
+def trancher_contestation(signalement, decision, motif, admin):
+    """
+    - confirmer : le problème n'était pas réglé ; le signalement est rouvert
+      (nouveau délai) et chaque habitant qui l'a contesté gagne 10 points ;
+      la page Transparence compte un faux « résolu » pour ce service ;
+    - refuser : rien ne change, aucun point n'est retiré ; la résolution
+      sera confirmée à la fin des 7 jours.
+    """
+    verifier_droits(signalement, admin)
+    motif = (motif or '').strip()
+    if decision not in DECISIONS_CONTESTATION:
+        raise ActionRefusee("Décision inconnue.")
+    if not motif:
+        raise ActionRefusee("Expliquez votre décision : l'habitant la recevra.")
+    if not peut_trancher(admin, signalement):
+        raise ActionInterdite(
+            "Vous avez marqué ce signalement « résolu » : la contestation est tranchée "
+            "par un autre membre du service ou par l'administrateur général."
+        )
+    if decision == 'confirmer':
+        if not signalement.conteste:
+            raise ActionRefusee("Aucune contestation n'est en cours sur ce signalement.")
+        return changer_statut(signalement, STATUT_EN_COURS, f"Faux « résolu » : {motif}", admin)
+
+    with transaction.atomic():
+        signalement = verrouiller(signalement)
+        if not signalement.conteste:
+            raise ActionRefusee("Aucune contestation n'est en cours sur ce signalement.")
+        contestataires = verifications.clore_le_tour(signalement, False, admin, motif)
+        signalement.save(update_fields=['conteste', 'date_modification'])
+        journaliser(signalement, admin, 'contestation', f"Contestation refusée : {motif}")
+        notifier(
+            contestataires, Notification.VERIFICATION,
+            f"Contestation non retenue : « {signalement.titre[:80]} »",
+            message=f"Le service maintient que le problème est réglé. Motif : {motif}",
+            signalement=signalement, sauf=admin,
+        )
+        verifications.confirmer_si_possible(signalement)
+    return signalement.statut
 
 
 # ------------------------------------------

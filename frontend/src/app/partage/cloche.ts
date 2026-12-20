@@ -28,6 +28,8 @@ export const ICONES_NOTIFICATION: Record<NotificationSite['type'], string> = {
   commentaire: 'bulle',
   retard: 'echeance',
   points: 'medaille',
+  verification: 'double-coche',
+  contestation: 'alerte',
 };
 
 @Component({
