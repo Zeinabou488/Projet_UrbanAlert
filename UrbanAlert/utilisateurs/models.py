@@ -182,6 +182,12 @@ class Utilisateur(AbstractUser):
     # Total des points gagnés (citoyens), recopié depuis l'historique
     # points.MouvementPoints à chaque mouvement : voir points/services.py
     points = models.IntegerField(default=0)
+    # Recopiés par points.services.ajuster_utilisateur (affichage sans recompter) :
+    # signalements résolus, signalements jugés (résolus + rejetés hors doublons
+    # + retirés) pour la fiabilité, et niveau atteint.
+    nb_resolus = models.PositiveIntegerField(default=0)
+    nb_juges = models.PositiveIntegerField(default=0)
+    niveau = models.CharField(max_length=20, default='habitant')
 
 
 

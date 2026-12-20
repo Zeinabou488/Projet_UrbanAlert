@@ -1,7 +1,8 @@
 // ==========================================
 // NIVEAU D'UN CITOYEN (Habitant → Pilier de la ville)
-// Gagné avec les points des signalements résolus : voir
-// UrbanAlert/points/services.py. Les couleurs montent avec le niveau.
+// Gagné avec le nombre de signalements résolus (et la fiabilité pour les
+// deux derniers) : voir UrbanAlert/points/services.py. Les couleurs
+// montent avec le niveau ; à partir de Gardien, coche « signaleur vérifié ».
 // ==========================================
 
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
@@ -13,12 +14,20 @@ import { Icone } from './icone';
   selector: 'ua-niveau',
   imports: [Icone],
   template: `
-    <span class="niveau" [attr.data-niveau]="niveau().code" [class.compact]="compact()" [title]="'Niveau ' + niveau().nom">
+    <span class="niveau" [attr.data-niveau]="niveau().code" [class.compact]="compact()"
+      [title]="'Niveau ' + niveau().nom + (niveau().verifie ? ', signaleur vérifié' : '')">
       <ua-icone nom="medaille" [taille]="compact() ? 12 : 14" [epaisseur]="2.2" />{{ niveau().nom }}
     </span>
+    @if (niveau().verifie) {
+      <span class="verifie" title="Signaleur vérifié : ses signalements sont presque toujours fondés">
+        <ua-icone nom="verifie" [taille]="compact() ? 14 : 16" [epaisseur]="2.2" /><span class="lecteur">Signaleur vérifié</span>
+      </span>
+    }
   `,
   styles: `
-    :host { display: inline-flex; flex-shrink: 0; }
+    :host { display: inline-flex; align-items: center; gap: 0.25rem; flex-shrink: 0; }
+    .verifie { display: inline-flex; color: var(--lagune-texte); }
+    .lecteur { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .niveau { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.15rem 0.55rem 0.12rem 0.45rem;
       border-radius: var(--r-rond); font-size: var(--t-xs); font-weight: 750; white-space: nowrap;
       background: var(--gris-pale); color: var(--gris-texte); }

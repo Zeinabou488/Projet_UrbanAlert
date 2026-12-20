@@ -63,41 +63,88 @@ export type CodeNiveau = 'habitant' | 'vigilant' | 'sentinelle' | 'gardien' | 'p
 export interface NiveauPublic {
   code: CodeNiveau;
   nom: string;
+  /** Gardien du quartier et au-delà : « signaleur vérifié » */
+  verifie?: boolean;
 }
 
 export interface Niveau extends NiveauPublic {
   /** 1 (Habitant) à 5 (Pilier de la ville) */
   rang: number;
-  /** Progression vers le niveau suivant, de 0 à 100 */
+  /** Progression vers le niveau suivant (problèmes résolus), de 0 à 100 */
   progression: number;
-  suivant: { nom: string; seuil: number; manque: number } | null;
+  /** seuil et manque : problèmes résolus ; fiabilite : % exigé (null : aucune) */
+  suivant: { nom: string; seuil: number; manque: number; fiabilite: number | null } | null;
 }
 
+/** Barème : jamais de points retirés (rejet, doublon, retrait ne coûtent rien) */
 export interface Bareme {
   faible: number;
   moyen: number;
   eleve: number;
   urgence: number;
-  /** Négatif : signalement retiré du site (faux, abusif) */
-  retrait: number;
+  exemplaire: number;
+  /** Points de chacun des premiers qui ont confirmé le problème */
+  confirmation: number;
+  /** Nombre de confirmations récompensées */
+  confirmations: number;
+  serie: number;
+  semaines_serie: number;
+  /** Multiplicateur quand le quartier est peu couvert (1,5) */
+  quartier_peu_couvert: number;
 }
+
+export interface RegleNiveau {
+  code: CodeNiveau;
+  nom: string;
+  /** Problèmes résolus exigés */
+  resolus: number;
+  /** Fiabilité exigée en % (null : aucune) */
+  fiabilite: number | null;
+  bonus: number;
+  avantages: { texte: string; a_venir: boolean }[];
+}
+
+export interface Regles {
+  bareme: Bareme;
+  niveaux: RegleNiveau[];
+  /** Signalements jugés à partir desquels la fiabilité est affichée */
+  fiabilite_minimum: number;
+}
+
+export type MotifPoints =
+  | 'resolution' | 'confirmation' | 'exemplaire' | 'serie' | 'niveau' | 'retrait' | 'restauration' | 'correction';
 
 export interface MouvementPoints {
   id: number;
   date: string;
   points: number;
-  motif: 'resolution' | 'retrait' | 'restauration';
+  motif: MotifPoints;
+  nature: 'resolution' | 'confirmation' | 'exemplaire' | 'serie' | 'niveau';
   libelle: string;
-  /** Numéro du signalement (null s'il a été retiré du site) */
+  /** Numéro du signalement (null s'il a été retiré du site, ou pour un bonus) */
   signalement: number | null;
 }
 
-export interface MesPoints {
+export interface Badge {
+  code: string;
+  nom: string;
+  description: string;
+  obtenu: boolean;
+  date: string | null;
+  valeur: number;
+  seuil: number;
+}
+
+export interface MesPoints extends Regles {
   gagne_des_points: boolean;
   points: number;
   niveau: Niveau;
   resolus: number;
-  bareme: Bareme;
+  /** pourcentage null : moins de fiabilite_minimum signalements jugés */
+  fiabilite: { pourcentage: number | null; resolus: number; juges: number };
+  /** Semaines de suite avec un problème résolu */
+  serie: { en_cours: number; record: number };
+  badges: Badge[];
   historique: MouvementPoints[];
   pagination: Pagination;
 }
@@ -111,11 +158,21 @@ export interface LigneClassement {
   est_moi: boolean;
 }
 
-export interface Classement {
+export type PeriodeClassement = 'tout' | 'mois';
+
+export interface FiltresClassement {
+  commune: number | null;
+  quartier: number | null;
+  service: number | null;
+}
+
+export interface Classement extends Regles {
   classement: LigneClassement[];
+  /** Citoyens classés (au-delà des 20 affichés) */
+  participants: number;
   moi: { points: number; niveau: Niveau; rang: number | null } | null;
-  bareme: Bareme;
-  niveaux: { seuil: number; code: CodeNiveau; nom: string }[];
+  periode: PeriodeClassement;
+  filtres: FiltresClassement;
 }
 
 export interface Utilisateur {
@@ -270,6 +327,8 @@ export interface EntreeJournal {
 }
 
 export interface DetailGestion extends DetailSignalement {
+  /** Jugé exemplaire par le service : +5 points pour l'auteur à la résolution */
+  est_exemplaire: boolean;
   /** Ce compte traite ce signalement (sinon : lecture seule) */
   peut_agir: boolean;
   contact: { username: string; email: string; telephone: string } | null;

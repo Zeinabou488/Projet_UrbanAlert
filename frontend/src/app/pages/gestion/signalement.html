@@ -128,6 +128,26 @@
           <ua-traitement [id]="s.id" [titre]="s.titre" [actions]="actions" (modifie)="miseAJour($event)" (supprime)="apresSuppression()" />
         </section>
 
+        @if (s.statut.code !== 'rejete') {
+          <section class="panneau panneau-pad" aria-labelledby="titre-exemplaire">
+            <h2 id="titre-exemplaire" class="titre-section">Qualité du signalement</h2>
+            <button type="button" class="tampon" [attr.aria-pressed]="s.est_exemplaire"
+              [disabled]="envoiExemplaire() || (s.est_exemplaire && s.statut.code === 'resolu')" (click)="basculerExemplaire()">
+              <span class="tampon-icone"><ua-icone nom="etoile" [taille]="18" [epaisseur]="2.2" /></span>
+              <span class="tampon-texte">
+                <strong>{{ s.est_exemplaire ? 'Jugé exemplaire' : 'Juger exemplaire' }}</strong>
+                <span>
+                  @if (s.est_exemplaire && s.statut.code === 'resolu') {
+                    Bonus de 5 points versé à l'auteur.
+                  } @else {
+                    Photo nette, position exacte, description utile : 5 points de plus pour l'auteur{{ s.statut.code === 'resolu' ? '' : ' à la résolution' }}.
+                  }
+                </span>
+              </span>
+            </button>
+          </section>
+        }
+
         @if (actions.modifiable) {
           <section class="panneau panneau-pad" aria-labelledby="titre-priorite">
             <h2 id="titre-priorite" class="titre-section">Priorité</h2>

@@ -1,5 +1,6 @@
 # Met à jour les points des citoyens à partir de l'état des signalements.
-# À lancer une fois après la migration qui crée les points, ou après une
+# À lancer après une migration qui change les règles (fin des pénalités et
+# nouveaux gains du 19 décembre 2026 : statistiques, niveaux, badges), ou après une
 # importation de données. Sans risque si on le relance : rien n'est
 # compté deux fois. Aucune notification n'est envoyée.
 

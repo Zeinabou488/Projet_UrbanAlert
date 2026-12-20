@@ -28,6 +28,7 @@ class ActionModeration(models.Model):
         ('doublon',      'Doublon'),
         ('masquage',     'Commentaire masqué'),
         ('affichage',    'Commentaire rétabli'),
+        ('exemplaire',   'Signalement jugé exemplaire'),
     ]
 
     # Signalement concerné par l'action.

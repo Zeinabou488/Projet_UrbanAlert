@@ -14,7 +14,7 @@ Code : application `UrbanAlert/api/`.
 | `vues_gestion.py` | Espace des services et de l'administrateur général |
 | `serialiseurs.py` | Transformation des objets Django en dictionnaires JSON |
 | `outils.py` | Réponses d'erreur communes, pagination, échec CSRF en JSON |
-| `tests/` | 119 tests (voir plus bas) |
+| `tests/` | 131 tests (voir plus bas) |
 
 La logique métier est sortie des vues pour être réutilisable et testable :
 
@@ -73,7 +73,7 @@ Toutes les erreurs ont la même forme :
 | DELETE | `/api/commentaires/<id>/` | Supprimer son commentaire |
 | GET | `/api/mes-signalements/` | Signalements de l'utilisateur connecté, y compris ceux retirés avec leur motif |
 | GET | `/api/transparence/` | Chiffres par service et par commune (`periode` : `30`, `90`, `365` ou vide) |
-| GET | `/api/classement/` | Les 20 citoyens qui ont le plus de points (`rang`, `utilisateur`, `points`, `resolus`, `niveau`, `est_moi`), la place du citoyen connecté (`moi`), le barème et les niveaux. Jamais la liste des signalements de chacun |
+| GET | `/api/classement/` | Les 20 citoyens qui ont le plus de points (`rang`, `utilisateur`, `points`, `resolus`, `niveau`, `est_moi`), `participants`, la place du citoyen connecté (`moi`), le barème, les niveaux (conditions, bonus, avantages) et `fiabilite_minimum`. Filtres facultatifs : `periode` (`tout` ou `mois`), `commune`, `quartier`, `service` (une valeur invalide est ignorée). Jamais la liste des signalements |
 
 ### Compte
 
@@ -88,7 +88,7 @@ Toutes les erreurs ont la même forme :
 | POST | `/api/compte/email/confirmer/` | Confirmer la nouvelle adresse avec le lien reçu |
 | GET | `/api/notifications/` | Ses notifications, paginées (`?non_lues=1`) |
 | POST | `/api/notifications/<id>/ouverte/` | Marque **cette** notification comme lue, quand son destinataire l'ouvre ; renvoie `non_lues`. Il n'y a plus de « tout marquer comme lu » (l'ancienne route `/api/notifications/lues/` est supprimée) : chaque notification doit être vue |
-| GET | `/api/compte/points/` | Ses points : total, niveau (avec progression et niveau suivant), problèmes résolus, barème, historique paginé (`page`) |
+| GET | `/api/compte/points/` | Ses points : total, niveau (progression, niveau suivant avec les résolus et la fiabilité exigés), problèmes résolus, `fiabilite` (`pourcentage`, `resolus`, `juges`), `serie` (`en_cours`, `record`), `badges` (obtenus ou non, avec progression), barème, niveaux, historique paginé (`page`) |
 | POST | `/api/compte/mot-de-passe/` | Changer son mot de passe |
 | POST | `/api/compte/mot-de-passe/oublie/` | Demander un lien de réinitialisation |
 | POST | `/api/compte/mot-de-passe/reinitialiser/` | Choisir un nouveau mot de passe |
@@ -107,6 +107,7 @@ ailleurs, les actions répondent 403 avec le code `hors_service`. Chaque
 | GET | `/api/gestion/signalements/<id>/` | Détail avec contact de l'auteur (sauf anonyme pour un agent), historique, journal |
 | POST | `/api/gestion/signalements/<id>/statut/` | Changer le statut (étapes autorisées) ; multipart `photos` exigé pour « résolu » sans photo « après » |
 | POST | `/api/gestion/signalements/<id>/priorite/` | Priorité et urgence |
+| POST | `/api/gestion/signalements/<id>/exemplaire/` | `{"exemplaire": true}` : signalement jugé exemplaire, +5 points pour l'auteur à la résolution ; ne peut plus être retiré une fois le problème résolu (400) ; refusé pour un signalement rejeté |
 | POST | `/api/gestion/signalements/<id>/transfert/` | Changer de sous-catégorie, donc de service (motif obligatoire) ; `{transfere: true}` si le signalement n'est plus visible |
 | POST | `/api/gestion/signalements/<id>/doublon/` | Marquer comme doublon d'un autre (`original`) |
 | POST | `/api/gestion/signalements/<id>/moderation/` | Rejeter ou mettre à la corbeille (motif obligatoire) |
@@ -132,7 +133,7 @@ ailleurs, les actions répondent 403 avec le code `hors_service`. Chaque
 - Les fichiers d'Angular (polices, images) sont dans `/ressources/` et non
   `/media/`, pour ne pas se mélanger avec les photos des signalements.
 
-## Tests (119)
+## Tests (131)
 
 | Fichier | Nombre | Ce qui est vérifié |
 |---|---|---|
@@ -140,7 +141,7 @@ ailleurs, les actions répondent 403 avec le code `hors_service`. Chaque
 | `api/tests/test_gestion.py` | 19 | Accès par rôle (visiteur, citoyen, agent de service, administrateur), superutilisateur protégé, impossible de se désactiver soi-même, désactivation puis réactivation, workflow des statuts (réouverture avec note, rejet seulement par la modération), actions proposées selon le workflow, motif obligatoire, rejet journalisé, corbeille avec journal conservé, PDF stockés hors de `/media/` et refusés aux citoyens |
 | `api/tests/test_services.py` | 34 | File limitée au service et compteurs du périmètre affiché, lecture seule ailleurs (`hors_service`), administrateur qui agit partout, tableaux de bord (service et général), agent sans service refusé, priorité et urgence décidées par le service, transfert, masquage journalisé, booléens stricts, photo « après » obligatoire, notifications à l'auteur et aux soutiens, image piégée refusée sans être décodée, le citoyen ne choisit ni priorité ni urgence, description limitée à 3 000 caractères, sous-catégorie sensible non publiée, signalements proches, doublons, anonymat préservé dans les commentaires, notification lue seulement quand on l'ouvre (pas celle d'un autre compte, plus de « tout lire »), agent de service qui ne peut pas signaler, lien de la notification de retrait, confirmation d'une nouvelle adresse (jeton falsifié refusé), préférence emails, création d'un agent par l'administrateur, seul un superutilisateur nomme un administrateur, délais réglés par le service, alerte des retards une seule fois, transparence |
 | `api/tests/test_demo.py` | 5 | Commande `generer_demo` : refusée si `DEBUG=False`, comptes des services et des citoyens avec leurs mots de passe, signalements cohérents (dates, photo « après » pour chaque résolu, historique, doublons, notifications, fichiers), relance refusée puis réinitialisation et suppression, vrais comptes jamais touchés |
-| `api/tests/test_points.py` | 11 | Points des citoyens : barème, une seule fois par signalement, retrait puis restauration, rejet sans effet, comptes des services exclus, anonymat, historique, classement, niveaux, recalcul (détail dans [points-et-niveaux.md](points-et-niveaux.md)) |
+| `api/tests/test_points.py` | 23 | Points des citoyens, deuxième étape : barème, quartier peu couvert, une seule fois par signalement, aucune pénalité (retrait, rejet, doublon) et anciennes pénalités rendues, fiabilité, 5 premiers qui confirment, exemplaire, niveaux par résolus, bonus de niveau, séries, badges, « Mes points », classements par période et par zone, signaleur vérifié, recalcul |
 | `api/tests/test_carte_gestion.py` | 7 | Carte de gestion : refusée au visiteur et au citoyen, ouverts du service par défaut (rejetés du service visibles), « tous les services » en lecture seule sans les rejets des autres, retards, urgences et compteurs, filtres par type et par zone, administrateur, carte publique inchangée |
 | `api/tests/test_compte.py` | 10 | Inscription puis activation par le lien, email en double, téléphone invalide, connexion, blocage après 5 échecs, déconnexion en POST uniquement, mot de passe oublié (même réponse pour une adresse inconnue), changement de mot de passe sans déconnexion, profil |
 

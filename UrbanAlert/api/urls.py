@@ -49,6 +49,7 @@ urlpatterns = [
     path('gestion/signalements/<int:pk>/', gestion.signalement, name='api_gestion_signalement'),
     path('gestion/signalements/<int:pk>/statut/', gestion.statut, name='api_statut'),
     path('gestion/signalements/<int:pk>/priorite/', gestion.priorite, name='api_priorite'),
+    path('gestion/signalements/<int:pk>/exemplaire/', gestion.exemplaire, name='api_exemplaire'),
     path('gestion/signalements/<int:pk>/transfert/', gestion.transfert, name='api_transfert'),
     path('gestion/signalements/<int:pk>/doublon/', gestion.doublon, name='api_doublon'),
     path('gestion/signalements/<int:pk>/moderation/', gestion.moderation, name='api_moderation'),

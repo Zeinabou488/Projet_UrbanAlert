@@ -10,7 +10,7 @@ from django.http import JsonResponse
 
 from notifications.models import Notification
 from points.models import MouvementPoints
-from points.services import BAREME, BONUS_URGENCE, PENALITE_RETRAIT, gagne_des_points
+from points.services import catalogue_badges, gagne_des_points, mesures, niveau_de, regles
 from utilisateurs.forms import ConnexionForm, InscriptionForm, ProfilForm, RenvoiActivationForm
 from utilisateurs.models import Utilisateur
 from utilisateurs.services import (
@@ -218,16 +218,20 @@ POINTS_PAR_PAGE = 20
 
 @api('GET', acces='connecte')
 def mes_points(request):
-    """Total, niveau et chaque gain ou perte, du plus récent au plus ancien."""
+    """Total, niveau, fiabilité, badges et chaque mouvement, du plus récent au plus ancien."""
     utilisateur = request.user
     mouvements = MouvementPoints.objects.filter(utilisateur=utilisateur).select_related('signalement')
     page, pagination = paginer(request, mouvements, POINTS_PAR_PAGE)
+    valeurs = mesures(utilisateur)
     return JsonResponse({
         'gagne_des_points': gagne_des_points(utilisateur),
         'points': utilisateur.points,
-        'niveau': ser.niveau(utilisateur.points),
-        'resolus': mouvements.filter(motif=MouvementPoints.RESOLUTION).count(),
-        'bareme': {**BAREME, 'urgence': BONUS_URGENCE, 'retrait': -PENALITE_RETRAIT},
+        'niveau': niveau_de(utilisateur),
+        'resolus': utilisateur.nb_resolus,
+        'fiabilite': ser.fiabilite_de(utilisateur),
+        'serie': {'en_cours': valeurs['serie_en_cours'], 'record': valeurs['serie']},
+        'badges': catalogue_badges(utilisateur, valeurs),
+        **regles(),
         'historique': [ser.mouvement_points(m) for m in page],
         'pagination': pagination,
     })

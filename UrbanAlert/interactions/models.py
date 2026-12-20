@@ -33,6 +33,11 @@ class Vote(models.Model):
     # Date du vote
     date_vote = models.DateTimeField(auto_now_add=True)
 
+    # Soutien ajouté automatiquement quand le signalement de cette personne
+    # a été regroupé avec celui-ci (doublon) : ce n'est pas une confirmation,
+    # il ne compte pas parmi les 5 premières récompensées
+    par_doublon = models.BooleanField(default=False)
+
     class Meta:
         verbose_name = "Vote"
         verbose_name_plural = "Votes"

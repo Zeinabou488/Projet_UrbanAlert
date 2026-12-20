@@ -72,10 +72,12 @@ Avec : 1 390 changements de statut, 914 photos, 1 495 soutiens,
 422 commentaires, 3 435 notifications, 167 lignes du journal de modération.
 
 **Points** : la commande attribue aussi leurs points aux citoyens de
-démonstration, avec les mêmes règles que le site, datés du jour où chaque
-problème a été résolu (sans notification). Dans la base `alert` :
-324 gains de points, 44 citoyens classés ; `ibrag` (136 signalements,
-93 résolus) est premier avec 2 955 points, niveau « Pilier de la ville ».
+démonstration, avec les mêmes règles que le site (résolutions,
+confirmations des 5 premiers, séries, bonus de niveau, badges), et date
+chaque gain, bonus et badge du jour où il a été mérité. Soutiens ajoutés
+par un doublon marqués comme tels. Résultat le 20 décembre 2026 :
+1 163 mouvements, 52 citoyens classés ; `ibrag` (93 résolus, fiabilité
+95 %) est premier avec 4 180 points, niveau « Gardien du quartier ».
 Voir [points-et-niveaux.md](points-et-niveaux.md).
 Les numéros vont de 10 à 579 (les signalements n° 1 à 9 d'origine sont
 conservés tels quels).

@@ -13,6 +13,8 @@ import {
   Carte,
   CarteGestion,
   Classement,
+  FiltresClassement,
+  PeriodeClassement,
   Commentaire,
   Delais,
   DetailGestion,
@@ -104,7 +106,9 @@ export class Api {
   }
   transparence(periode = '') { return this.get<Transparence>('transparence/', parametres({ periode })); }
   /** Citoyens qui ont fait résoudre le plus de problèmes. */
-  classement() { return this.get<Classement>('classement/'); }
+  classement(periode: PeriodeClassement = 'tout', filtres: Partial<FiltresClassement> = {}) {
+    return this.get<Classement>('classement/', parametres({ periode, ...filtres }));
+  }
   signalement(id: number) { return this.get<DetailPublic>(`signalements/${id}/`); }
 
   /** Envoi avec suivi de progression (photos sur réseau mobile). */
@@ -171,6 +175,9 @@ export class Api {
   }
   changerPriorite(id: number, priorite: string, urgence: boolean) {
     return this.post<DetailGestion>(`gestion/signalements/${id}/priorite/`, { priorite, urgence });
+  }
+  marquerExemplaire(id: number, exemplaire: boolean) {
+    return this.post<DetailGestion>(`gestion/signalements/${id}/exemplaire/`, { exemplaire });
   }
   transferer(id: number, sous_categorie: number, motif: string) {
     return this.post<DetailGestion | { transfere: true }>(`gestion/signalements/${id}/transfert/`, { sous_categorie, motif });

@@ -7,7 +7,7 @@
 # Cela vaut aussi pour ses commentaires sur son propre signalement.
 # ==========================================
 
-from points.services import gagne_des_points, niveau
+from points.services import fiabilite, gagne_des_points, niveau_de
 from signalements.models import PhotoSignalement, Signalement
 
 LIBELLES_PRIORITE = dict(Signalement.PRIORITE_CHOICES)
@@ -54,8 +54,8 @@ def niveau_public(utilisateur):
     """Niveau affiché à côté du nom (citoyens ayant déjà gagné des points)."""
     if utilisateur.points <= 0:
         return None
-    n = niveau(utilisateur.points)
-    return {'code': n['code'], 'nom': n['nom']}
+    n = niveau_de(utilisateur)
+    return {'code': n['code'], 'nom': n['nom'], 'verifie': n['verifie']}
 
 
 def utilisateur_public(utilisateur):
@@ -90,7 +90,7 @@ def utilisateur_session(utilisateur):
         # Points et niveau : citoyens seulement (les services n'en gagnent pas)
         'gagne_des_points': gagne_des_points(utilisateur),
         'points': utilisateur.points,
-        'niveau': niveau(utilisateur.points),
+        'niveau': niveau_de(utilisateur),
     }
 
 
@@ -306,6 +306,7 @@ def detail_signalement(s, utilisateur, gestion=False, identite=False):
         'photos': [photo(p) for p in photos_du(s, PhotoSignalement.MOMENT_AVANT)],
         'photos_apres': [photo(p) for p in photos_du(s, PhotoSignalement.MOMENT_APRES)],
         'doublon_de': {'id': original.pk, 'titre': original.titre} if original else None,
+        'est_exemplaire': s.est_exemplaire,
         'historique': [etape_historique(h, gestion) for h in historique],
         'commentaires': [
             commentaire(c, utilisateur, s, gestion, identite) for c in commentaires
@@ -327,6 +328,16 @@ def mouvement_points(m):
         'date': date_iso(m.date),
         'points': m.points,
         'motif': m.motif,
+        'nature': m.nature,
         'libelle': m.libelle,
         'signalement': lien,
+    }
+
+
+def fiabilite_de(utilisateur):
+    """Part de signalements fondés, avec ce qu'il faut pour l'expliquer."""
+    return {
+        'pourcentage': fiabilite(utilisateur.nb_resolus, utilisateur.nb_juges),
+        'resolus': utilisateur.nb_resolus,
+        'juges': utilisateur.nb_juges,
     }

@@ -1,139 +1,212 @@
-# Points et niveaux des citoyens
+# Points, fiabilité, niveaux et badges des citoyens
 
 Un citoyen dont le signalement est **résolu** gagne des points selon la
-gravité du problème. Les points font monter son **niveau** et le placent dans
-un **classement public**. Ils serviront de base à une future rémunération :
-chaque gain et chaque perte est enregistré dans un historique qui n'est
-jamais modifié.
+gravité du problème. D'autres gestes rapportent aussi : confirmer un
+problème parmi les premiers, envoyer un signalement exemplaire, signaler
+dans un quartier oublié, revenir chaque semaine. Les points placent le
+citoyen dans des **classements** ; son **niveau** dépend du nombre de
+problèmes résolus et de sa **fiabilité**. Chaque mouvement est écrit dans un
+historique qui sert de base à la future rémunération (lot 4).
 
-Règles choisies par Ibrahima le 16 décembre 2026 (branche
-`carte-accueil-et-points`, fusionnée dans `main` par la pull request #7).
+| Étape | Date | Branche | État |
+|---|---|---|---|
+| Première étape : barème, niveaux par points, classement global | 16 décembre 2026 | `carte-accueil-et-points` | Fusionnée dans `main` (pull request #7) |
+| **Deuxième étape** (lot 2 de la [feuille de route](feuille-de-route.md)) : plus aucune pénalité, fiabilité, confirmations, exemplaire, quartier peu couvert, séries, niveaux par résolus, bonus de niveau, badges, classements par période et par zone | 19 et 20 décembre 2026 | `points-acte-2` | Pull request #9 ouverte |
+
+Toutes les règles de la deuxième étape ont été **décidées par Ibrahima** le
+19 décembre 2026 (il a pris mes propositions pour les questions Q1, Q2, Q5,
+Q7, Q8 et Q9).
 
 ## À faire après le `git pull`
 
 ```bash
 cd UrbanAlert
-python manage.py migrate              # 3 migrations (voir plus bas)
-python manage.py recalculer_points    # points des signalements déjà résolus
+python manage.py migrate              # 5 migrations de la deuxième étape (voir § 8)
+python manage.py recalculer_points    # anciennes pénalités rendues, confirmations, niveaux, badges
 cd ../frontend && npm run build
 ```
 
 `recalculer_points` ne prévient personne et ne compte jamais rien deux fois :
-on peut la relancer sans risque. Sur une base de démonstration, la commande
-`generer_demo` attribue déjà les points (voir
-[donnees-de-demonstration.md](donnees-de-demonstration.md)).
+on peut la relancer sans risque. Sur une base de démonstration, relancer
+plutôt `generer_demo`, qui recalcule tout et date chaque gain du jour où il
+a été mérité (voir [donnees-de-demonstration.md](donnees-de-demonstration.md)).
 
-## 1. Quand gagne-t-on des points ?
+## 1. Règle générale : on ne retire jamais de points
 
-**À la résolution, et seulement là.** Le service doit joindre une photo de fin
-de travaux pour passer un signalement à « résolu » : seul un problème réel et
-traité rapporte. Un signalement simplement envoyé, pris en charge ou soutenu
-ne rapporte rien.
+- Un **rejet** ne coûte rien. Un **doublon** non plus.
+- Un signalement **retiré du site** (faux ou abusif) ne coûte rien non
+  plus : seuls les points que **ce signalement** avait rapportés (à son
+  auteur et à ceux qui l'avaient confirmé) sont annulés. Remis en ligne
+  depuis la corbeille, il les rend.
+- L'ancienne pénalité de −25 (première étape) est **rendue** par
+  `recalculer_points`, avec une ligne « Fin des pénalités » dans
+  l'historique.
 
 ## 2. Barème
 
 La priorité est fixée par le service qui traite le problème, jamais par
 l'auteur : il ne peut pas gonfler ses points.
 
-| Cas | Points |
-|---|---|
-| Problème résolu, priorité faible | +10 |
-| Problème résolu, priorité moyenne | +25 |
-| Problème résolu, priorité élevée | +50 |
-| Bonus si le service l'a classé « urgence » | +25 |
-| Signalement retiré du site (faux ou abusif) | −25, et les points déjà gagnés pour ce signalement sont annulés |
-| Signalement remis en ligne depuis la corbeille | la pénalité est annulée, les points gagnés sont rendus |
-| Rejet (hors sujet, hors compétence) ou doublon | 0 : ni gain, ni perte |
+| Geste | Points | Quand |
+|---|---|---|
+| Problème résolu, priorité faible | +10 | À la résolution (photo de fin de travaux exigée) |
+| Problème résolu, priorité moyenne | +25 | idem |
+| Problème résolu, priorité élevée | +50 | idem |
+| Classé « urgence » par le service | +25 | idem |
+| **Quartier peu couvert** : le quartier a reçu moins de signalements que la moyenne des quartiers de la ville pendant les 30 jours avant l'envoi | × 1,5 sur les points de résolution (25 → 38) | Calculé une fois, à l'envoi |
+| **Signalement exemplaire** (bouton de l'agent : photo nette, position exacte, description utile) | +5 | À la résolution, ou tout de suite s'il est déjà résolu |
+| **Confirmer un problème** (« Moi aussi ») : seuls les **5 premiers** citoyens qui l'ont confirmé avant sa résolution | +1 chacun | Quand le problème est résolu |
+| **Série** : un problème résolu chaque semaine pendant 4 semaines de suite | +20 | Une fois par bloc de 4 semaines |
+| **Nouveau niveau** | +5, +10, +25, +50 | En l'atteignant (§ 3) |
 
 Autres règles :
 
-- **Une seule fois par signalement.** Rouvert, il garde ses points ; résolu à
-  nouveau, il ne rapporte rien de plus.
-- **Seuls les citoyens** gagnent des points. Les agents des services ne
-  peuvent pas signaler ; l'administrateur général et les superutilisateurs ne
-  gagnent rien, même avec un signalement à leur nom.
-- **Un signalement anonyme compte aussi.** Le classement montre le nom, le
-  niveau et le total, jamais quels signalements : l'anonymat est préservé.
-  Sur la fiche d'un signalement anonyme, aucun niveau n'est affiché.
-- Le citoyen reçoit une **notification dans le site** (pas d'email) :
-  « +75 points : merci pour votre signalement », avec son nouveau niveau.
-  Elle mène à `/profil#points`.
+- **Une seule fois par signalement.** Rouvert, il garde ses points ;
+  résolu à nouveau, il ne rapporte rien de plus. Un changement de priorité
+  après la résolution ne change pas le gain.
+- Un **soutien ajouté par un doublon** (l'auteur du doublon devient soutien
+  de l'original) n'est pas une confirmation : il ne compte pas parmi les 5.
+  Un soutien donné **après** la résolution non plus.
+- **Seuls les citoyens** gagnent des points : ni les agents des services,
+  ni l'administrateur général, ni les superutilisateurs.
+- **Un signalement anonyme compte aussi**, sans être révélé.
+- Une **notification dans le site** (pas d'email) par personne et par
+  événement : « +30 points », « Nouveau niveau : Vigilant » ou « Nouveau
+  badge », avec le détail de chaque ligne. Elle mène à `/profil#points`.
 
-## 3. Niveaux
+## 3. Fiabilité et niveaux
 
-| Niveau | À partir de |
+**Fiabilité** = signalements résolus ÷ signalements jugés (résolus +
+rejetés + retirés du site ; **les doublons ne comptent pas**), en %.
+Affichée à partir de **5 signalements jugés**. Validée à l'essai par
+Ibrahima : on la retire si le résultat ne plaît pas.
+
+Le niveau dépend du **nombre de problèmes résolus** (plus des points : un
+citoyen ne monte pas en confirmant des signalements), et de la fiabilité
+pour les deux derniers :
+
+| Niveau | Problèmes résolus | Fiabilité | Bonus | Avantages |
+|---|---|---|---|---|
+| Habitant | dès l'inscription | — | — | Points à chaque problème résolu |
+| Vigilant | 20 | — | +5 | Niveau affiché à côté du nom |
+| Sentinelle | 40 | — | +10 | Sa vérification d'une réparation compte (lot 3) ; signaler un doublon (à faire) |
+| Gardien du quartier | 80 | 90 % | +25 | **Coche « signaleur vérifié »** à côté du nom (fait) ; ses signalements en tête de la file des services (lot 6) |
+| Pilier de la ville | 150 | 95 % | +50 | Ambassadeur de son quartier ; masquer un commentaire injurieux (à faire) ; missions (lot 5) |
+
+Les avantages pas encore construits sont affichés avec la mention
+« bientôt ». Un bonus de niveau n'est versé qu'une fois : si la fiabilité
+baisse puis remonte, rien n'est versé deux fois. Les points ne baissent
+jamais ; le niveau, lui, peut redescendre si la fiabilité passe sous le
+seuil.
+
+## 4. Badges
+
+Gagnés une fois pour toutes, jamais retirés.
+
+| Badge | Condition |
 |---|---|
-| Habitant | l'inscription |
-| Vigilant | 50 points |
-| Sentinelle | 200 points |
-| Gardien du quartier | 500 points |
-| Pilier de la ville | 1 000 points |
+| Premier problème résolu | 1 signalement résolu |
+| 10 problèmes résolus | 10 signalements résolus |
+| Œil de lynx | 10 signalements résolus jugés exemplaires |
+| Toutes les communes | un problème résolu dans chacune des communes |
+| Lève-tôt | un problème signalé avant 7 h, puis résolu |
+| Pompier | 5 urgences résolues |
+| Fidèle | 12 semaines de suite avec un problème résolu |
+| Vérificateur (20 réparations vérifiées) | Arrive avec le lot 3 |
 
-Le niveau s'affiche :
+## 5. Classements
 
-- sur le profil, avec une barre de progression vers le niveau suivant
-  (« Encore 235 points pour devenir « Pilier de la ville » ») ;
-- à côté du nom de l'auteur sur la fiche d'un signalement, et à côté du nom
-  dans les commentaires (dès que la personne a des points) ;
-- dans le classement.
+Page `/classement`, publique :
 
-Les seuils et le barème sont dans `UrbanAlert/points/services.py`
-(`BAREME`, `BONUS_URGENCE`, `PENALITE_RETRAIT`, `NIVEAUX`) : les changer suffit,
-l'API envoie les valeurs à l'interface.
+- **Période** : depuis le début, ou le mois en cours (remis à zéro chaque
+  mois, puisqu'il ne compte que les points gagnés depuis le 1er) ;
+- **Zone** : toute la ville, une commune, un quartier de cette commune ;
+- **Service** : tous, ou un seul (points gagnés sur ses signalements).
 
-## 4. Où le voir dans le site
+Les filtres se combinent. Les bonus de niveau et de série n'ont pas de lieu
+ni de service : ils ne comptent que dans le classement de toute la ville.
+Ex æquo au même rang. Le classement montre le nom, le niveau, le nombre de
+problèmes résolus et les points, **jamais quels signalements**.
+
+## 6. Où le voir dans le site
 
 | Adresse | Contenu |
 |---|---|
-| `/profil` (section « Mes points », ancre `#points`) | Total, niveau, progression, nombre de problèmes résolus, barème, historique paginé (chaque ligne mène au signalement) ; citoyens seulement |
-| `/classement` | Les 20 premiers (rang, niveau, problèmes résolus, points), « Votre place » pour le citoyen connecté, barème et niveaux ; public. Ex æquo au même rang |
-| Menu du compte | « Mes points » avec le total |
-| Menu principal et pied de page | Lien « Classement » |
+| `/profil` (section « Mes points », ancre `#points`) | Total, niveau et ce qu'il manque pour le suivant (« Encore 7 problèmes résolus et une fiabilité d'au moins 90 % pour devenir Gardien du quartier, +25 points »), bande « Problèmes résolus / Fiabilité / Série », **badges** (obtenus avec leur date, les autres avec leur progression « 4 / 5 »), barème, historique paginé ; citoyens seulement |
+| `/classement` | Filtres période, commune, quartier, service ; les 20 premiers, « Votre place », nombre de citoyens classés et portée (« 32 citoyens classés à Ratoma, en décembre 2026 ») ; barème, niveaux avec leurs conditions et avantages |
+| Fiche d'un signalement dans l'espace de gestion | Bloc **« Qualité du signalement »** : bouton « Juger exemplaire » (un tampon qu'on appose). Impossible à retirer une fois le bonus versé ; caché pour un signalement rejeté. L'action entre dans le journal (icône étoile) |
+| Partout où un nom apparaît avec son niveau | Coche « signaleur vérifié » à partir de Gardien du quartier |
 
-## 5. Comment c'est construit
+## 7. Comment c'est construit
 
-- Nouvelle application Django **`points`** :
-  - modèle `MouvementPoints` : compte, signalement, motif (`resolution`,
-    `retrait`, `restauration`), points (positifs ou négatifs), libellé, date.
-    Visible dans l'administration Django en **lecture seule** (ni ajout, ni
-    modification, ni suppression) : c'est la preuve pour une rémunération ;
-  - `points/services.py` : `ajuster(signalement)` compare ce que le
-    signalement devrait rapporter à ce qui a déjà été compté et écrit la
-    différence. C'est la seule porte d'entrée : l'appeler deux fois ne compte
-    rien deux fois. Le compte est verrouillé pendant le calcul ;
-  - commande `recalculer_points`.
-- Champ **`Utilisateur.points`** : le total, recopié à chaque mouvement pour
-  l'afficher et trier le classement sans tout recompter.
-- Nouveau type de notification **`points`**.
-- Branchements : `changer_statut()` (résolution) et `moderer()` (retrait) dans
-  `moderation/services.py`, action « Restaurer » de la corbeille dans
-  l'administration Django.
+- `points/services.py` :
+  - constantes `BAREME`, `BONUS_URGENCE`, `POINTS_EXEMPLAIRE`,
+    `POINTS_CONFIRMATION`, `CONFIRMATIONS_RECOMPENSEES`, `POINTS_SERIE`,
+    `NIVEAUX`, `AVANTAGES`, `BADGES` : les changer suffit, l'API envoie les
+    valeurs à l'interface (`regles()`) ;
+  - `ajuster(signalement)` : seule porte d'entrée après chaque changement
+    d'un signalement (résolution, rejet, retrait, restauration,
+    exemplaire). Pour chaque gain (résolution, exemplaire, confirmations),
+    compare ce qu'il devrait valoir à ce qui a déjà été compté et écrit la
+    différence ; puis `ajuster_utilisateur()` met à jour les statistiques
+    du compte, verse les bonus de niveau et de série, attribue les badges.
+    L'appeler deux fois ne compte rien deux fois. Les comptes concernés sont
+    verrouillés pendant le calcul ;
+  - `classement(periode, commune, quartier, service)` ;
+  - `recalculer_tout()` (commande `recalculer_points`), avec l'option
+    `depuis_zero` réservée aux données de démonstration.
+- `MouvementPoints` reçoit une **nature** (le gain concerné : résolution,
+  confirmation, exemplaire, série, niveau) et de nouveaux motifs
+  (`confirmation`, `exemplaire`, `serie`, `niveau`, `correction`). Les
+  lignes ne sont jamais modifiées ni effacées.
+- Nouveau modèle **`BadgeObtenu`** (un badge par compte au plus).
+- `Utilisateur` reçoit `nb_resolus`, `nb_juges` et `niveau`, recopiés à
+  chaque calcul pour afficher la fiabilité et le niveau sans tout recompter.
+- `Signalement` reçoit `est_exemplaire` et `quartier_peu_couvert` (calculé
+  à l'envoi). `Vote` reçoit `par_doublon`.
+- `marquer_doublon()` relie le doublon à l'original **avant** de le rejeter
+  (il ne compte pas dans la fiabilité) et envoie le message validé :
+  « Ce problème avait déjà été signalé (n° …). […] Pensez à regarder la
+  carte et la liste des signalements avant d'en envoyer un nouveau. »
+- Nouvelle route `POST /api/gestion/signalements/<id>/exemplaire/` et
+  nouvelle action du journal `exemplaire`.
 
-### Migrations
+## 8. Migrations de la deuxième étape
 
 | Migration | Effet |
 |---|---|
-| `points/0001_initial` | Table de l'historique des points |
-| `utilisateurs/0005_utilisateur_points` | Champ `points` (0 par défaut) |
-| `notifications/0002_alter_notification_type` | Type de notification `points` |
+| `points/0002_natures_et_badges` | Nature des mouvements, nouveaux motifs, table des badges |
+| `utilisateurs/0006_statistiques_et_niveau` | `nb_resolus`, `nb_juges`, `niveau` |
+| `signalements/0009_exemplaire_et_quartier_peu_couvert` | `est_exemplaire`, `quartier_peu_couvert` |
+| `interactions/0004_vote_par_doublon` | `par_doublon` sur les soutiens |
+| `moderation/0005_alter_actionmoderation_type_action` | Action du journal « Signalement jugé exemplaire » |
 
 La base `alert` du poste d'Ibrahima a été migrée et recalculée le
-16 décembre 2026 : 325 gains de points, 44 citoyens classés (le premier,
-`ibrag`, a 2 955 points et 93 problèmes résolus).
+20 décembre 2026 : 1 163 mouvements (325 résolutions, 822 confirmations,
+12 séries, 4 bonus de niveau), aucun total négatif, chaque total égal à la
+somme de son historique. Premier : `ibrag`, 4 180 points, 93 résolus,
+fiabilité 95 %, Gardien du quartier.
 
-## 6. Tests (11, dans `api/tests/test_points.py`)
+## 9. Tests (23, dans `api/tests/test_points.py`)
 
-Barème selon la gravité et l'urgence, notification et session mises à jour,
-une seule fois même rouvert puis résolu, retrait (−25 et gain annulé) puis
-restauration depuis l'administration, rejet sans effet, comptes des services
-exclus, anonyme compté sans être révélé, historique (et refusé sans
-connexion), classement (ordre, rang, « vous », pas de liste des
-signalements), niveaux, recalcul sans double compte ni notification.
+Barème selon la gravité et l'urgence ; quartier peu couvert (× 1,5) ; une
+seule fois même rouvert ; retrait qui annule les gains sans pénalité puis
+restauration ; retrait d'un signalement non résolu gratuit mais compté
+dans la fiabilité ; anciennes pénalités rendues ; rejet gratuit mais compté
+dans la fiabilité ; doublon gratuit et hors fiabilité, soutien marqué « par
+doublon », message ; comptes des services exclus ; anonymat ; 5 premiers
+qui confirment (soutien par doublon, sixième et soutien tardif exclus ;
+rien en double si rouvert ; annulé si retiré) ; exemplaire (refusé au
+citoyen, versé à la résolution ou tout de suite, impossible à retirer
+ensuite) ; niveaux et fiabilité ; bonus de niveau une seule fois et
+badges ; séries de 4 semaines ; « Mes points » ; classement public ;
+classement du mois et par commune, quartier, service ; coche « signaleur
+vérifié » ; recalcul sans double compte ni notification.
 
-## 7. Pas encore fait
+## 10. Pas encore fait
 
-- **La rémunération elle-même** : rien n'est payé par le site. L'historique
-  est prêt ; il reste à décider comment convertir les points (taux, seuil
-  minimal, mode de paiement, validation par l'administrateur).
-- Pas de points pour les soutiens « Moi aussi » ni pour les commentaires.
-- Le classement est global (pas par commune ni par mois).
+- **La rémunération** (lot 4) : rien n'est payé.
+- Les avantages marqués « bientôt » (§ 3) et le badge Vérificateur
+  arrivent avec les lots 3, 5 et 6 ; « signaler un doublon » et « masquer un
+  commentaire » pour les citoyens restent à construire.
+- « Chercher avant de signaler » (près de moi, par quartier) : lot 7.
