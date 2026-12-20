@@ -18,7 +18,7 @@ Lots 1, 2 et 3 (faits), puis lot 4, puis lots 5 à 9.
 |---|---|---|
 | 1 | Carte de gestion | ✅ Fusionné dans `main` (pull request #8) |
 | 2 | Points, deuxième étape : fiabilité, nouveaux gains, niveaux, badges, classements | ✅ Fusionné dans `main` (pull request #9) |
-| 3 | Réparation confirmée par les habitants, contestation d'un faux « résolu » | ✅ Prêt : pull request #10, en attente de fusion |
+| 3 | Réparation confirmée par les habitants, contestation d'un faux « résolu » | ✅ Fusionné dans `main` (pull request #10) |
 | 4 | Rémunération simulée | À faire |
 | 5 | Missions et signaleurs certifiés | À faire |
 | 6 | Rôles (administrateur de service, agent) et file de travail des agents | À faire |
@@ -67,8 +67,7 @@ Fusionné dans `main` (pull request #9) : détail complet dans
 
 ## Lot 3 : réparation confirmée par les habitants ✅
 
-Fait sur la branche `reparation-confirmee` (pull request #10, en attente
-de fusion). Détail complet dans
+Fusionné dans `main` le 20 décembre 2026 (pull request #10). Détail complet dans
 [reparation-confirmee.md](reparation-confirmee.md). Ce qui était décidé :
 
 1. Le service marque « résolu » avec sa photo.

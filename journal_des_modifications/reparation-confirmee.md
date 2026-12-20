@@ -1,6 +1,7 @@
 # Réparation confirmée par les habitants (lot 3)
 
-Branche `reparation-confirmee`, pull request #10. Règles validées par
+Branche `reparation-confirmee`, fusionnée dans `main` le 20 décembre 2026
+(pull request #10). Règles validées par
 Ibrahima le 19 décembre 2026 (feuille de route, lot 3, questions Q3 et Q4).
 Tout est local : aucun service extérieur.
 
