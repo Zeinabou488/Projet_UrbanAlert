@@ -97,7 +97,7 @@ class SignalementAdmin(admin.ModelAdmin):
         for signalement in a_restaurer:
             signalement.date_suppression = None
             signalement.save(update_fields=['date_suppression'])
-            # La pénalité du retrait est annulée, les points gagnés rendus
+            # Les points que ce signalement avait rapportés sont rendus
             ajuster_points(signalement)
         self.message_user(request, f"{len(a_restaurer)} signalement(s) restauré(s).")
 

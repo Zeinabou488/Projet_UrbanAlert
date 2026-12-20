@@ -323,3 +323,53 @@
 
   .aide { margin: 0; }
 }
+
+/* --- Signalement exemplaire : un « tampon » qu'on appose --- */
+.tampon {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.75rem 0.85rem;
+  border: 1.5px dashed var(--trait-fort);
+  border-radius: var(--r-m);
+  background: none;
+  color: var(--texte-2);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color var(--d-court) var(--ease), background-color var(--d-court) var(--ease);
+
+  &:hover:not(:disabled) { border-color: var(--ambre-texte); }
+  &:disabled { cursor: default; }
+
+  &[aria-pressed='true'] {
+    border-style: solid;
+    border-color: var(--signal);
+    background: var(--signal-pale);
+
+    .tampon-icone { background: var(--signal); color: var(--encre); }
+    .tampon-texte strong { color: var(--encre); }
+  }
+}
+
+.tampon-icone {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--texte-3);
+  transition: background-color var(--d-court) var(--ease), color var(--d-court) var(--ease);
+}
+
+.tampon-texte {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: var(--t-xs);
+
+  strong { font-size: var(--t-sm); color: var(--texte); }
+}

@@ -24,6 +24,7 @@ from moderation.services import (
     PHOTOS_APRES_MAX,
     changer_statut,
     marquer_doublon,
+    marquer_exemplaire,
     masquer_commentaire as masquer,
     moderer,
     modifier_priorite,
@@ -380,6 +381,15 @@ def statut(request, pk):
         signalement, str(corps.get('statut', '')), str(corps.get('note', '')),
         request.user, photos_apres=photos_envoyees(request),
     )
+    return detail_gestion(request, charger(request, pk))
+
+
+@api('POST', acces='gestionnaire')
+def exemplaire(request, pk):
+    """Signalement jugé exemplaire (ou plus) : +5 points pour l'auteur à la résolution."""
+    signalement = charger(request, pk)
+    corps = donnees(request)
+    marquer_exemplaire(signalement, booleen(corps.get('exemplaire'), 'exemplaire'), request.user)
     return detail_gestion(request, charger(request, pk))
 
 

@@ -22,7 +22,7 @@ import { PlurielPipe, TempsRelatifPipe, NomServicePipe } from '../../partage/out
 /** Icône de chaque action du journal. */
 export const ICONES_JOURNAL: Record<string, string> = {
   rejet: 'interdit', suppression: 'poubelle', priorite: 'alerte', transfert: 'transfert',
-  doublon: 'doublon', masquage: 'oeil-barre', affichage: 'oeil',
+  doublon: 'doublon', masquage: 'oeil-barre', affichage: 'oeil', exemplaire: 'etoile',
 };
 
 @Component({

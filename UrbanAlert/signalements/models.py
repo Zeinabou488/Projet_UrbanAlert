@@ -419,6 +419,15 @@ class Signalement(models.Model):
     # Le service a déjà été alerté du retard (commande alerter_retards)
     retard_signale = models.BooleanField(default=False)
 
+    # Jugé exemplaire par le service (photo nette, position exacte,
+    # description utile) : 5 points de plus pour l'auteur à la résolution
+    est_exemplaire = models.BooleanField(default=False)
+
+    # Quartier moins signalé que la moyenne de la ville sur les 30 jours
+    # précédant l'envoi : points de résolution × 1,5. Calculé une fois
+    # (None : pas encore calculé, anciens signalements).
+    quartier_peu_couvert = models.BooleanField(null=True, blank=True)
+
     # Doublon : signalement d'origine, si ce signalement en est une copie
     doublon_de = models.ForeignKey(
         'self',

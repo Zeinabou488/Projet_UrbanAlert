@@ -49,8 +49,8 @@ from localisation.models import Quartier
 from moderation.models import ActionModeration
 from notifications.models import Notification
 from notifications.services import lien_signalement
-from points.models import MouvementPoints
-from points.services import recalculer_tout
+from points.models import BadgeObtenu, MouvementPoints
+from points.services import NIVEAUX, recalculer_tout
 from signalements.models import (
     PRIORITE_ELEVEE,
     PRIORITE_FAIBLE,
@@ -157,12 +157,34 @@ def attribuer_points():
     Points des citoyens de démonstration (mêmes règles que le site), datés
     du jour où leur problème a été résolu.
     """
-    signalements = Signalement.tous.filter(utilisateur__in=comptes_demo())
-    nombre = recalculer_tout(signalements)
+    comptes = comptes_demo()
+    # Signalements de démonstration (anonymes compris : leurs soutiens gagnent des points)
+    signalements = Signalement.tous.filter(
+        pk__in=Signalement.tous.filter(photos__fichier__startswith=DOSSIER_PHOTOS + '/').values('pk')
+    )
+    nombre = recalculer_tout(signalements, depuis_zero=True)
     for m in MouvementPoints.objects.filter(signalement__in=signalements).select_related('signalement'):
         s = m.signalement
         m.date = s.date_resolution or s.date_suppression or s.date_creation
         m.save(update_fields=['date'])
+    # Bonus de niveau et de série : datés du problème résolu qui les a déclenchés
+    for compte in comptes:
+        resolutions = list(
+            Signalement.objects.filter(utilisateur=compte, statut__code=STATUT_RESOLU)
+            .exclude(date_resolution=None).order_by('date_resolution').values_list('date_resolution', flat=True)
+        )
+        if not resolutions:
+            continue
+        bonus = MouvementPoints.objects.filter(utilisateur=compte, signalement=None).order_by('id')
+        for rang, m in enumerate(bonus.filter(motif=MouvementPoints.NIVEAU), start=1):
+            m.date = resolutions[min(NIVEAUX[rang][0], len(resolutions)) - 1]
+            m.save(update_fields=['date'])
+        bonus.filter(motif=MouvementPoints.SERIE).update(date=resolutions[-1])
+        # Badges : le 1er et le 10e problème résolu à leur date, les autres au dernier
+        for badge in BadgeObtenu.objects.filter(utilisateur=compte):
+            rang = {'premier_resolu': 1, 'dix_resolus': 10}.get(badge.code, len(resolutions))
+            badge.date = resolutions[min(rang, len(resolutions)) - 1]
+            badge.save(update_fields=['date'])
     return nombre
 
 
@@ -572,9 +594,9 @@ class Generateur:
                 rejet=marquage, original=original,
             )
             # L'auteur du doublon devient un soutien du signalement d'origine
-            votants = {u.pk for u, _ in original.votes}
+            votants = {u.pk for u, *_ in original.votes}
             if auteur and auteur.pk != getattr(original.auteur, 'pk', None) and auteur.pk not in votants:
-                original.votes.append((auteur, marquage))
+                original.votes.append((auteur, marquage, True))  # soutien « par doublon »
             return plan
         return None
 
@@ -677,7 +699,7 @@ class Generateur:
 
         def suiveurs(moment):
             """Auteur et citoyens qui soutenaient déjà le signalement à ce moment."""
-            return [plan.auteur] + [u for u, quand in plan.votes if quand < moment]
+            return [plan.auteur] + [u for u, quand, *_ in plan.votes if quand < moment]
 
         # Envoi
         historique(None, STATUT_EN_ATTENTE, None, "Signalement créé", plan.creation)
@@ -769,8 +791,10 @@ class Generateur:
                 signalement, plan.alerte_retard, gestion=True,
             )
 
-        for votant, moment in plan.votes:
-            votes.append(Vote(utilisateur=votant, signalement=signalement, date_vote=moment))
+        for votant, moment, *doublon in plan.votes:
+            votes.append(Vote(
+                utilisateur=votant, signalement=signalement, date_vote=moment, par_doublon=bool(doublon),
+            ))
         for auteur, moment, texte in plan.commentaires:
             commentaires.append(Commentaire(
                 utilisateur=auteur, signalement=signalement, contenu=texte, date_commentaire=moment,

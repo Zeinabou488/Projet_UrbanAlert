@@ -199,6 +199,35 @@ def modifier_priorite(signalement, priorite, urgence, admin):
 
 
 # ------------------------------------------
+# Signalement exemplaire (photo nette, position exacte, description utile)
+# ------------------------------------------
+
+def marquer_exemplaire(signalement, exemplaire, admin):
+    """
+    Le service juge le signalement exemplaire : +5 points pour l'auteur à la
+    résolution (tout de suite s'il est déjà résolu). Le retirer n'est plus
+    possible une fois le problème résolu : le bonus est versé.
+    """
+    verifier_droits(signalement, admin)
+    with transaction.atomic():
+        signalement = verrouiller(signalement)
+        if signalement.est_exemplaire == exemplaire:
+            return signalement
+        if signalement.statut.code == STATUT_REJETE:
+            raise ActionRefusee("Un signalement rejeté ne peut pas être jugé exemplaire.")
+        if not exemplaire and signalement.statut.code == STATUT_RESOLU:
+            raise ActionRefusee("Ce problème est résolu : son bonus « exemplaire » a déjà été versé.")
+        signalement.est_exemplaire = exemplaire
+        signalement.save(update_fields=['est_exemplaire', 'date_modification'])
+        journaliser(
+            signalement, admin, 'exemplaire',
+            "Jugé exemplaire" if exemplaire else "N'est plus jugé exemplaire",
+        )
+        ajuster_points(signalement)
+    return signalement
+
+
+# ------------------------------------------
 # Transfert vers un autre service (mauvaise catégorie)
 # ------------------------------------------
 
@@ -286,18 +315,24 @@ def marquer_doublon(signalement, original_id, admin):
                 f"marqué comme doublon."
             )
         personnes = suiveurs(signalement)
-        rejeter(signalement, motif, admin, type_action='doublon')
+        # Lien vers l'original posé avant le rejet : un doublon ne compte pas
+        # dans la fiabilité de son auteur
         signalement.doublon_de = original
-        signalement.save(update_fields=['doublon_de', 'date_modification'])
+        rejeter(signalement, motif, admin, type_action='doublon')
         for personne in personnes:
             if personne.pk != original.utilisateur_id:
-                Vote.objects.get_or_create(utilisateur=personne, signalement=original)
+                # Pas une confirmation : ne compte pas parmi les 5 récompensées
+                Vote.objects.get_or_create(
+                    utilisateur=personne, signalement=original, defaults={'par_doublon': True},
+                )
         notifier(
             personnes, Notification.DOUBLON,
             f"Votre signalement « {signalement.titre[:80]} » était déjà signalé",
             message=(
-                "Il a été regroupé avec le signalement d'origine : vous en suivez "
-                "maintenant le traitement."
+                f"Ce problème avait déjà été signalé (n° {original.pk}). Votre signalement "
+                "a été retiré du site et regroupé avec celui d'origine : vous en suivez "
+                "maintenant le traitement. Pensez à regarder la carte et la liste des "
+                "signalements avant d'en envoyer un nouveau."
             ),
             signalement=original, sauf=admin,
         )
@@ -322,6 +357,8 @@ def rejeter(signalement, motif, admin, type_action='rejet'):
     signalement.statut = statut_rejete
     signalement.date_resolution = None
     signalement.save()
+    # Un rejet ne coûte aucun point, mais compte dans la fiabilité de l'auteur
+    ajuster_points(signalement)
 
 
 def moderer(signalement, action, motif, admin):

@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from notifications.models import Notification
 from notifications.services import agents_du_service, lien_signalement, notifier
+from points.services import quartier_peu_couvert
 from UrbanAlert.limitation import adresse_ip, compter, limite_atteinte
 from .models import (
     STATUT_EN_ATTENTE,
@@ -76,6 +77,8 @@ def creer_signalement(request, form):
     signalement.priorite = signalement.sous_categorie.priorite_defaut
     signalement.est_urgence = False
     signalement.fixer_echeance()
+    # Quartier peu signalé ces 30 derniers jours : points de résolution × 1,5
+    signalement.quartier_peu_couvert = quartier_peu_couvert(signalement.quartier_id, timezone.now())
 
     with transaction.atomic():
         signalement.save()

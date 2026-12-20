@@ -117,6 +117,25 @@ export class PageGestionSignalement {
     }
   }
 
+  // --- Signalement exemplaire (+5 points pour l'auteur à la résolution) ---
+
+  protected readonly envoiExemplaire = signal(false);
+
+  protected async basculerExemplaire() {
+    const s = this.s();
+    if (!s) return;
+    this.envoiExemplaire.set(true);
+    try {
+      const r = await firstValueFrom(this.api.marquerExemplaire(s.id, !s.est_exemplaire));
+      this.miseAJour(r);
+      this.notifications.succes(r.est_exemplaire ? 'Signalement jugé exemplaire.' : "Le signalement n'est plus jugé exemplaire.");
+    } catch (e) {
+      this.notifications.erreur((e as ErreurApi).erreur);
+    } finally {
+      this.envoiExemplaire.set(false);
+    }
+  }
+
   // --- Fenêtres ---
 
   protected ouvrir(fenetre: Exclude<Fenetre, null>) {

@@ -22,7 +22,7 @@ from moderation.models import ActionModeration
 from notifications.models import Notification
 from notifications.services import notifier
 from points.models import MouvementPoints
-from points.services import BAREME, BONUS_URGENCE, NIVEAUX, PENALITE_RETRAIT, gagne_des_points
+from points.services import PERIODES, classement as classer, gagne_des_points, niveau_de, regles
 from signalements.forms import FiltreSignalementForm, SignalementForm, PHOTOS_MAX
 from signalements.models import (
     CONAKRY_LATITUDE_MAX,
@@ -632,46 +632,55 @@ def transparence(request):
 CLASSEMENT_TAILLE = 20
 
 
+def identifiant(request, nom):
+    """Paramètre numérique facultatif (?commune=3) ; invalide = ignoré."""
+    valeur = request.GET.get(nom, '')
+    return int(valeur) if valeur.isdigit() else None
+
+
 @api('GET')
 def classement(request):
     """
-    Les citoyens qui ont fait régler le plus de problèmes. Le classement
-    montre le nom d'utilisateur, le niveau et les points, jamais quels
-    signalements (un signalement anonyme compte sans être révélé).
+    Les citoyens qui ont fait régler le plus de problèmes, sur toute la
+    période ou le mois en cours, dans toute la ville ou une commune, un
+    quartier, un service. Le classement montre le nom d'utilisateur, le
+    niveau et les points, jamais quels signalements (un signalement
+    anonyme compte sans être révélé).
     """
-    contributeurs = (
-        Utilisateur.objects.filter(is_active=True, points__gt=0)
-        .select_related('role')
-        .annotate(resolus=Count('mouvements_points', filter=Q(mouvements_points__motif=MouvementPoints.RESOLUTION)))
-        .order_by('-points', 'date_creation')[:CLASSEMENT_TAILLE]
-    )
-    lignes = []
-    for u in contributeurs:
-        if not gagne_des_points(u):
-            continue
-        rang = Utilisateur.objects.filter(is_active=True, points__gt=u.points).count() + 1
-        lignes.append({
-            'rang': rang,
+    periode = request.GET.get('periode', 'tout')
+    if periode not in PERIODES:
+        periode = 'tout'
+    filtres = {nom: identifiant(request, nom) for nom in ('commune', 'quartier', 'service')}
+    lignes = classer(periode, **filtres)
+
+    tete = lignes[:CLASSEMENT_TAILLE]
+    comptes = Utilisateur.objects.select_related('role').in_bulk([l['utilisateur'] for l in tete])
+    moi_connecte = request.user.is_authenticated and gagne_des_points(request.user)
+    resultat = []
+    for l in tete:
+        u = comptes[l['utilisateur']]
+        resultat.append({
+            'rang': l['rang'],
             'utilisateur': ser.utilisateur_public(u),
-            'points': u.points,
-            'resolus': u.resolus,
-            'niveau': ser.niveau(u.points),
-            'est_moi': request.user.is_authenticated and u.pk == request.user.pk,
+            'points': l['points'],
+            'resolus': l['resolus'],
+            'niveau': niveau_de(u),
+            'est_moi': moi_connecte and u.pk == request.user.pk,
         })
 
     moi = None
-    if request.user.is_authenticated and gagne_des_points(request.user):
+    if moi_connecte:
+        ligne = next((l for l in lignes if l['utilisateur'] == request.user.pk), None)
         moi = {
-            'points': request.user.points,
-            'niveau': ser.niveau(request.user.points),
-            'rang': (
-                Utilisateur.objects.filter(is_active=True, points__gt=request.user.points).count() + 1
-                if request.user.points > 0 else None
-            ),
+            'points': ligne['points'] if ligne else 0,
+            'niveau': niveau_de(request.user),
+            'rang': ligne['rang'] if ligne else None,
         }
     return JsonResponse({
-        'classement': lignes,
+        'classement': resultat,
+        'participants': len(lignes),
         'moi': moi,
-        'bareme': {**BAREME, 'urgence': BONUS_URGENCE, 'retrait': -PENALITE_RETRAIT},
-        'niveaux': [{'seuil': seuil, 'code': code, 'nom': nom} for seuil, code, nom in NIVEAUX],
+        'periode': periode,
+        'filtres': filtres,
+        **regles(),
     })

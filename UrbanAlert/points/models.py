@@ -11,13 +11,32 @@ from django.db import models
 
 class MouvementPoints(models.Model):
 
+    # --- Motif : pourquoi la ligne a été écrite ---
     RESOLUTION = 'resolution'      # problème résolu : points selon la gravité
-    RETRAIT = 'retrait'            # signalement retiré (faux, abusif) : pénalité
-    RESTAURATION = 'restauration'  # signalement remis en ligne : pénalité annulée
+    CONFIRMATION = 'confirmation'  # l'un des 5 premiers à confirmer un problème résolu
+    EXEMPLAIRE = 'exemplaire'      # signalement jugé exemplaire par le service
+    SERIE = 'serie'                # 4 semaines de suite avec un problème résolu
+    NIVEAU = 'niveau'              # bonus de passage de niveau
+    RETRAIT = 'retrait'            # signalement retiré (faux, abusif) : ses gains sont annulés
+    RESTAURATION = 'restauration'  # signalement remis en ligne : ses gains sont rétablis
+    CORRECTION = 'correction'      # changement de règle (ex. : fin des pénalités)
     MOTIFS = [
         (RESOLUTION, 'Problème résolu'),
+        (CONFIRMATION, 'Confirmation'),
+        (EXEMPLAIRE, 'Signalement exemplaire'),
+        (SERIE, 'Série de 4 semaines'),
+        (NIVEAU, 'Nouveau niveau'),
         (RETRAIT, 'Signalement retiré'),
         (RESTAURATION, 'Signalement remis en ligne'),
+        (CORRECTION, 'Correction'),
+    ]
+    # --- Nature : quel gain la ligne concerne (un retrait annule une nature précise) ---
+    NATURES = [
+        (RESOLUTION, 'Résolution'),
+        (CONFIRMATION, 'Confirmation'),
+        (EXEMPLAIRE, 'Exemplaire'),
+        (SERIE, 'Série'),
+        (NIVEAU, 'Niveau'),
     ]
 
     utilisateur = models.ForeignKey(
@@ -35,6 +54,7 @@ class MouvementPoints(models.Model):
         related_name='mouvements_points',
     )
     motif = models.CharField(max_length=20, choices=MOTIFS)
+    nature = models.CharField(max_length=20, choices=NATURES, default=RESOLUTION)
     points = models.IntegerField()
     libelle = models.CharField(max_length=200)
     date = models.DateTimeField(auto_now_add=True)
@@ -47,3 +67,24 @@ class MouvementPoints(models.Model):
 
     def __str__(self):
         return f"{self.utilisateur} {self.points:+d} ({self.get_motif_display()})"
+
+
+class BadgeObtenu(models.Model):
+    """Badge gagné par un citoyen (jamais retiré). Le catalogue est dans services.BADGES."""
+
+    utilisateur = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='badges',
+    )
+    code = models.CharField(max_length=30)
+    date = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['date', 'id']
+        verbose_name = "badge obtenu"
+        verbose_name_plural = "badges obtenus"
+        constraints = [
+            models.UniqueConstraint(fields=['utilisateur', 'code'], name='badge_unique_par_compte'),
+        ]
+
+    def __str__(self):
+        return f"{self.utilisateur} : {self.code}"
