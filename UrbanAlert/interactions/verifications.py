@@ -1,0 +1,232 @@
+# ==========================================
+# RÉPARATION CONFIRMÉE PAR LES HABITANTS (lot 3, validé par Ibrahima
+# le 19 décembre 2026)
+#
+# 1. Le service marque « résolu » avec sa photo de fin de travaux.
+# 2. L'auteur et les 5 premiers qui avaient confirmé le problème reçoivent
+#    « Est-ce vraiment réparé ? ». Les citoyens de niveau Sentinelle ou
+#    plus peuvent aussi répondre, sur n'importe quel signalement résolu.
+# 3. Pendant 7 jours, chacun répond une fois :
+#    - « oui » (photo facultative ; avec photo : +3 points quand la
+#      résolution est confirmée) ;
+#    - « non », photo obligatoire : le signalement est « contesté » et
+#      revient dans la file du service, qui tranche
+#      (moderation.services.trancher_contestation).
+# 4. La résolution est confirmée au bout des 7 jours s'il n'y a pas de
+#    contestation en cours, ou plus tôt si tous les habitants invités ont
+#    répondu « oui ». La confirmation servira à rendre les points
+#    définitifs (lot 4, rémunération).
+# 5. L'auteur peut noter le service de 1 à 5 étoiles avec un mot : la
+#    moyenne est publiée sur la page Transparence.
+# ==========================================
+
+from datetime import timedelta
+
+from django.db import transaction
+from django.utils import timezone
+
+from notifications.models import Notification
+from notifications.services import administrateurs, agents_du_service, lien_signalement, notifier
+from points.services import (
+    CONFIRMATIONS_RECOMPENSEES,
+    RANG_VERIFICATEUR,
+    ajuster as ajuster_points,
+    confirmateurs_eligibles,
+    gagne_des_points,
+    niveau_de,
+)
+from signalements.models import STATUT_RESOLU, Signalement
+
+from .models import Verification
+
+JOURS_VERIFICATION = 7
+COMMENTAIRE_MAX = 500
+
+
+class ReponseRefusee(Exception):
+    """Réponse impossible ; le message est affiché tel quel."""
+
+
+# ------------------------------------------
+# Qui peut répondre, et jusqu'à quand
+# ------------------------------------------
+
+def est_resolu(signalement):
+    return signalement.statut.code == STATUT_RESOLU and signalement.date_resolution is not None
+
+
+def fin_verification(signalement):
+    return signalement.date_resolution + timedelta(days=JOURS_VERIFICATION)
+
+
+def invites(signalement):
+    """Comptes invités à vérifier : l'auteur (citoyen) puis les 5 premiers qui avaient confirmé."""
+    ids = []
+    if signalement.utilisateur_id and gagne_des_points(signalement.utilisateur):
+        ids.append(signalement.utilisateur_id)
+    return ids + confirmateurs_eligibles(signalement, CONFIRMATIONS_RECOMPENSEES)
+
+
+def tour(signalement):
+    """Réponses du tour de vérification en cours (dernière résolution)."""
+    return Verification.objects.filter(signalement=signalement, resolution_du=signalement.date_resolution)
+
+
+def raison_de_refus(signalement, utilisateur, ids_invites=None):
+    """None si `utilisateur` peut répondre maintenant, sinon la raison."""
+    if not est_resolu(signalement) or signalement.date_suppression:
+        return "Ce signalement n'est pas marqué « résolu »."
+    if signalement.date_confirmation or timezone.now() >= fin_verification(signalement):
+        return "La vérification de cette réparation est terminée."
+    if not gagne_des_points(utilisateur):
+        return "Seuls les habitants vérifient les réparations."
+    ids_invites = invites(signalement) if ids_invites is None else ids_invites
+    if utilisateur.pk not in ids_invites and niveau_de(utilisateur)['rang'] < RANG_VERIFICATEUR:
+        return (
+            "Seuls l'auteur, les premiers habitants qui ont confirmé le problème et les "
+            "citoyens de niveau Sentinelle ou plus vérifient cette réparation."
+        )
+    if tour(signalement).filter(utilisateur=utilisateur).exists():
+        return "Vous avez déjà répondu pour cette réparation."
+    return None
+
+
+# ------------------------------------------
+# Répondre
+# ------------------------------------------
+
+def repondre(signalement, utilisateur, reponse, photo=None, commentaire='', note=None):
+    """Enregistre la réponse ; un « non » ouvre une contestation."""
+    commentaire = (commentaire or '').strip()
+    if reponse not in (Verification.OUI, Verification.NON):
+        raise ReponseRefusee("Répondez « oui » ou « non ».")
+    if reponse == Verification.NON and not photo:
+        raise ReponseRefusee(
+            "Ajoutez une photo prise aujourd'hui qui montre que le problème est toujours là."
+        )
+    if len(commentaire) > COMMENTAIRE_MAX:
+        raise ReponseRefusee(f"{COMMENTAIRE_MAX} caractères au maximum pour le commentaire.")
+    if note is not None:
+        if signalement.utilisateur_id != utilisateur.pk:
+            raise ReponseRefusee("Seul l'auteur du signalement note le service.")
+        if note not in range(1, 6):
+            raise ReponseRefusee("La note va de 1 à 5 étoiles.")
+
+    with transaction.atomic():
+        signalement = (
+            Signalement.objects.select_for_update(of=('self',))
+            .select_related('statut', 'sous_categorie__categorie', 'utilisateur', 'utilisateur__role')
+            .get(pk=signalement.pk)
+        )
+        raison = raison_de_refus(signalement, utilisateur)
+        if raison:
+            raise ReponseRefusee(raison)
+        verification = Verification.objects.create(
+            signalement=signalement, utilisateur=utilisateur,
+            resolution_du=signalement.date_resolution, reponse=reponse,
+            photo=photo or '', commentaire=commentaire, note=note,
+        )
+        if reponse == Verification.NON:
+            ouvrir_contestation(signalement, utilisateur)
+        else:
+            confirmer_si_possible(signalement)
+    return verification
+
+
+def ouvrir_contestation(signalement, utilisateur):
+    """Le signalement revient dans la file du service (une contestation à la fois)."""
+    if signalement.conteste:
+        return
+    signalement.conteste = True
+    signalement.save(update_fields=['conteste', 'date_modification'])
+    categorie = signalement.sous_categorie.categorie
+    notifier(
+        agents_du_service(categorie.pk) + list(administrateurs()), Notification.CONTESTATION,
+        f"Résolution contestée : « {signalement.titre[:80]} »",
+        message=(
+            f"Un habitant ({utilisateur.username}) répond que le problème est toujours là, "
+            "photo à l'appui. Confirmez la contestation (le signalement est rouvert) ou refusez-la."
+        ),
+        signalement=signalement, lien=lien_signalement(signalement, gestion=True),
+    )
+
+
+# ------------------------------------------
+# Confirmation de la résolution
+# ------------------------------------------
+
+def confirmer(signalement, quand=None):
+    """Résolution confirmée : les « oui » du tour sont retenus (+3 avec photo)."""
+    signalement.date_confirmation = quand or timezone.now()
+    signalement.save(update_fields=['date_confirmation', 'date_modification'])
+    tour(signalement).filter(reponse=Verification.OUI, etat=Verification.EN_ATTENTE).update(
+        etat=Verification.RETENUE,
+    )
+    ajuster_points(signalement)
+
+
+def confirmer_si_possible(signalement, maintenant=None):
+    """
+    Confirme si aucune contestation n'est en cours et que les 7 jours sont
+    passés, ou que tous les invités ont répondu « oui ». Retourne True si
+    la résolution vient d'être confirmée.
+    """
+    if not est_resolu(signalement) or signalement.date_confirmation or signalement.conteste:
+        return False
+    maintenant = maintenant or timezone.now()
+    fin = fin_verification(signalement)
+    if maintenant >= fin:
+        confirmer(signalement, quand=fin if maintenant - fin > timedelta(days=1) else maintenant)
+        return True
+    ids = invites(signalement)
+    oui = set(tour(signalement).filter(reponse=Verification.OUI).values_list('utilisateur_id', flat=True))
+    if ids and set(ids) <= oui:
+        confirmer(signalement, quand=maintenant)
+        return True
+    return False
+
+
+def confirmer_les_resolutions_echues(maintenant=None):
+    """Résolutions sans contestation dont les 7 jours sont passés (commande quotidienne)."""
+    maintenant = maintenant or timezone.now()
+    echues = Signalement.objects.filter(
+        statut__code=STATUT_RESOLU, date_confirmation__isnull=True, conteste=False,
+        date_resolution__lte=maintenant - timedelta(days=JOURS_VERIFICATION),
+    ).select_related('statut', 'utilisateur', 'utilisateur__role')
+    nombre = 0
+    for signalement in echues:
+        with transaction.atomic():
+            if confirmer_si_possible(signalement, maintenant):
+                nombre += 1
+    return nombre
+
+
+# ------------------------------------------
+# Fin d'un tour (appelé par la modération)
+# ------------------------------------------
+
+def clore_le_tour(signalement, contestation_confirmee, admin, motif):
+    """
+    Le service a tranché (ou a rouvert le signalement) : les « non » en
+    attente sont retenus si la contestation est confirmée, écartés sinon.
+    Si elle est confirmée, les « oui » du tour sont écartés (la réparation
+    n'était pas faite). Retourne les comptes qui avaient contesté.
+    """
+    maintenant = timezone.now()
+    non = tour(signalement).filter(reponse=Verification.NON, etat=Verification.EN_ATTENTE)
+    contestataires = [v.utilisateur for v in non.select_related('utilisateur')]
+    non.update(
+        etat=Verification.RETENUE if contestation_confirmee else Verification.ECARTEE,
+        decide_par=admin, date_decision=maintenant, motif_decision=motif,
+    )
+    if contestation_confirmee:
+        tour(signalement).filter(reponse=Verification.OUI, etat=Verification.EN_ATTENTE).update(
+            etat=Verification.ECARTEE,
+        )
+    signalement.conteste = False
+    return contestataires
+
+
+def abandonner_le_tour(signalement):
+    """Signalement rouvert sans contestation : le tour s'arrête, les « oui » en attente sont écartés."""
+    tour(signalement).filter(etat=Verification.EN_ATTENTE).update(etat=Verification.ECARTEE)

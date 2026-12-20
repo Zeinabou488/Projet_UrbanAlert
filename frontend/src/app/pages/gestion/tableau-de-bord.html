@@ -115,6 +115,31 @@
 
   <div class="grille-gestion">
     <div class="colonne">
+      @if (d.contestations.length) {
+        <section class="panneau contestations" aria-labelledby="titre-contestations">
+          <div class="panneau-titre">
+            <h2 id="titre-contestations"><ua-icone nom="alerte" [taille]="18" />Résolutions contestées</h2>
+            <a routerLink="/gestion/carte" [queryParams]="{ etat: 'contestes' }" class="btn btn-fantome btn-sm">Sur la carte</a>
+          </div>
+          <p class="explication-contestations texte-3 petit">
+            Un habitant répond « non, c'est toujours là », photo à l'appui. Celui qui a marqué « résolu » laisse trancher un collègue.
+          </p>
+          <ul class="lignes">
+            @for (s of d.contestations; track s.id) {
+              <li>
+                <a [routerLink]="['/gestion/signalements', s.id]" class="ligne">
+                  <ua-categorie [categorie]="s.categorie" [compact]="true" />
+                  <span class="ligne-corps">
+                    <strong>{{ s.titre }}</strong>
+                    <span class="texte-3 petit">{{ s.quartier.nom }} · résolu {{ s.date_resolution | relatif }}</span>
+                  </span>
+                  <span class="puce-contestee">À trancher</span>
+                </a>
+              </li>
+            }
+          </ul>
+        </section>
+      }
       @if (d.retards.length) {
         <section class="panneau" aria-labelledby="titre-retards">
           <div class="panneau-titre">

@@ -67,6 +67,9 @@
             </div>
           </section>
         }
+        @if (s.verification; as v) {
+          <ua-verification [signalementId]="s.id" [verification]="v" (repondu)="verificationMiseAJour($event)" />
+        }
         @if (s.photos.length) {
           <section class="galerie" aria-label="Photos">
             <button type="button" class="photo-principale" (click)="ouvrirPhoto(photoActive())" aria-label="Agrandir la photo" uaPointeur>

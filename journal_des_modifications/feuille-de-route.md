@@ -12,13 +12,13 @@ Elle est réécrite à chaque décision et à chaque lot terminé.
 
 ## Ordre de travail validé
 
-Lots 1 et 2 (faits), puis lots 3 et 4, puis lots 5 à 9.
+Lots 1, 2 et 3 (faits), puis lot 4, puis lots 5 à 9.
 
 | Lot | Contenu | État |
 |---|---|---|
 | 1 | Carte de gestion | ✅ Fusionné dans `main` (pull request #8) |
 | 2 | Points, deuxième étape : fiabilité, nouveaux gains, niveaux, badges, classements | ✅ Fusionné dans `main` (pull request #9) |
-| 3 | Réparation confirmée par les habitants, contestation d'un faux « résolu » | À faire |
+| 3 | Réparation confirmée par les habitants, contestation d'un faux « résolu » | ✅ Prêt : pull request #10, en attente de fusion |
 | 4 | Rémunération simulée | À faire |
 | 5 | Missions et signaleurs certifiés | À faire |
 | 6 | Rôles (administrateur de service, agent) et file de travail des agents | À faire |
@@ -51,21 +51,25 @@ Fusionné dans `main` (pull request #9) : détail complet dans
 | 4 | **Doublon** : ne rapporte rien et ne coûte rien. Le doublon est retiré du site public et relié à l'original ; l'auteur reçoit un seul message : « déjà signalé, pensez à regarder la carte avant de signaler » (Q9). L'auteur d'un doublon ne compte pas parmi les 5 premiers qui confirment | ✅ message (Q9) ; hors fiabilité |
 | 4 bis | **Chercher avant de signaler** : filtrer les signalements en attente ou en cours par quartier et « près de moi » (Q10) | ⏳ lot 7 |
 | 5 | ~~Points quand d'autres signalent le même problème après soi~~ : **retiré** | — |
-| 6 | **Vérifier une réparation** (répondre « oui, c'est réparé » avec une photo prise sur place, lot 3) : 3 points (Q3) | ⏳ lot 3 |
-| 7 | **Démasquer un faux « résolu »** : **10 points** si la contestation est confirmée (méthode au lot 3, Q4) | ⏳ lot 3 |
+| 6 | **Vérifier une réparation** (répondre « oui, c'est réparé » avec une photo prise sur place, lot 3) : 3 points (Q3) | ✅ lot 3 |
+| 7 | **Démasquer un faux « résolu »** : **10 points** si la contestation est confirmée (méthode au lot 3, Q4) | ✅ lot 3 |
 | 8 | **Signalement exemplaire** (bouton de l'agent) : **5 points** | ✅ |
 | 9 | **Quartier peu couvert** (moins de signalements que la moyenne de la ville sur 30 jours) : points × 1,5 | ✅ |
 | 10 | **Série** : un signalement résolu chaque semaine pendant 4 semaines de suite : **20 points** | ✅ |
 | 11 | **Rejet** : ne coûte **rien** | ✅ (et retrait : 0, Q5) |
 | 12 | ~~Vigilant : 5 photos au lieu de 3~~ : **retiré** | — |
-| 13 | **Sentinelle** : sa vérification d'une réparation compte ; il peut signaler un doublon | ⏳ lot 3 ; « signaler un doublon » à faire |
+| 13 | **Sentinelle** : sa vérification d'une réparation compte ; il peut signaler un doublon | ✅ vérifie n'importe quelle réparation (lot 3) ; « signaler un doublon » à faire |
 | 14 | **Gardien du quartier**, fiable à 90 % : badge « signaleur vérifié », ses signalements passent en tête de la file | ✅ coche « signaleur vérifié » ; ⏳ tête de file au lot 6 |
 | 15 | **Pilier de la ville**, fiable à 95 % : ambassadeur de quartier (masque un commentaire injurieux, l'agent tranche), accès aux missions payées | ✅ titre d'ambassadeur ; ⏳ masquer un commentaire, missions (lot 5) |
 | — | **Seuils baissés** : Vigilant 25 points, Sentinelle 100, Gardien 250, Pilier : Q6. **Nombre de signalements résolus exigé** par niveau (20 pour Vigilant) : Q7. **Bonus à chaque passage de niveau** : Q8 | ✅ niveaux par résolus seulement (Q7) : 20, 40, 80, 150 ; bonus (Q8) |
-| 16 | **Badges** : premier problème résolu, 10 problèmes résolus, œil de lynx (10 exemplaires), toutes les communes, lève-tôt (avant 7 h), pompier (5 urgences résolues), fidèle (12 semaines), vérificateur (20 réparations vérifiées) | ✅ 7 badges ; ⏳ Vérificateur au lot 3 |
+| 16 | **Badges** : premier problème résolu, 10 problèmes résolus, œil de lynx (10 exemplaires), toutes les communes, lève-tôt (avant 7 h), pompier (5 urgences résolues), fidèle (12 semaines), vérificateur (20 réparations vérifiées) | ✅ 8 badges (Vérificateur avec le lot 3) |
 | 17-19 | **Classements** : du mois (remis à zéro), de tous les temps, par commune, par quartier, par service | ✅ |
 
-## Lot 3 : réparation confirmée par les habitants
+## Lot 3 : réparation confirmée par les habitants ✅
+
+Fait sur la branche `reparation-confirmee` (pull request #10, en attente
+de fusion). Détail complet dans
+[reparation-confirmee.md](reparation-confirmee.md). Ce qui était décidé :
 
 1. Le service marque « résolu » avec sa photo.
 2. L'auteur et les 5 premiers qui ont confirmé reçoivent : « Est-ce
@@ -83,6 +87,21 @@ Fusionné dans `main` (pull request #9) : détail complet dans
    les points deviennent définitifs (lot 4).
 6. L'auteur note le service de 1 à 5 étoiles avec un mot ; moyenne sur la
    page Transparence.
+
+Précisions apportées en le construisant :
+
+- **Qui tranche (Q4)** : en attendant le rôle d'administrateur de service
+  (lot 6), c'est **un autre agent du service** ou l'administrateur
+  général ; celui qui a marqué « résolu » ne tranche jamais son propre
+  travail.
+- Celui qui a marqué « résolu » peut **repasser le signalement « en
+  cours »** : cela confirme la contestation (+10 pour l'habitant).
+- La réparation est aussi confirmée **avant** les 7 jours si **tous** les
+  habitants invités ont répondu « oui ».
+- Les citoyens **Sentinelle** ou plus peuvent répondre sur n'importe quel
+  signalement résolu (avantage du lot 2).
+- Une commande quotidienne, `confirmer_resolutions`, confirme les
+  réparations échues.
 
 ## Lot 4 : rémunération (simulée en local)
 

@@ -9,6 +9,7 @@ from io import StringIO
 from pathlib import Path
 
 from django.core.management import call_command
+from django.db import models
 from django.core.management.base import CommandError
 from django.test import TestCase, override_settings
 from django.utils import timezone
@@ -85,6 +86,31 @@ class GenererDemoTests(TestCase):
         # Les photos existent sur le disque
         photo = Signalement.objects.first().photos.first()
         self.assertTrue((Path(DOSSIER_MEDIA) / photo.fichier.name).exists())
+
+    def test_verifications_coherentes(self):
+        """« Est-ce vraiment réparé ? » : mêmes règles que le site."""
+        from interactions.models import Verification
+
+        self.lancer()
+        self.assertTrue(Verification.objects.exists())
+        # Seuls des signalements résolus (ou rouverts puis résolus) ont des réponses
+        self.assertFalse(Verification.objects.exclude(signalement__statut__code='resolu').exists())
+        # Un « non » a toujours sa photo ; seul l'auteur note
+        self.assertFalse(Verification.objects.filter(reponse='non', photo='').exists())
+        self.assertFalse(
+            Verification.objects.exclude(note=None).exclude(utilisateur=models.F('signalement__utilisateur')).exists()
+        )
+        # Contesté = un « non » en attente sur la dernière résolution, jamais confirmé
+        for signalement in Signalement.objects.filter(conteste=True):
+            self.assertIsNone(signalement.date_confirmation)
+            self.assertTrue(signalement.verifications.filter(
+                reponse='non', etat='en_attente', resolution_du=signalement.date_resolution,
+            ).exists())
+        # Une résolution confirmée n'a plus de « oui » en attente
+        self.assertFalse(Verification.objects.filter(
+            signalement__date_confirmation__isnull=False, reponse='oui', etat='en_attente',
+            resolution_du=models.F('signalement__date_resolution'),
+        ).exists())
 
     def test_relance_reinitialisation_et_suppression(self):
         self.lancer()

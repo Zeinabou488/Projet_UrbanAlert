@@ -12,6 +12,7 @@ historique qui sert de base à la future rémunération (lot 4).
 |---|---|---|---|
 | Première étape : barème, niveaux par points, classement global | 16 décembre 2026 | `carte-accueil-et-points` | Fusionnée dans `main` (pull request #7) |
 | **Deuxième étape** (lot 2 de la [feuille de route](feuille-de-route.md)) : plus aucune pénalité, fiabilité, confirmations, exemplaire, quartier peu couvert, séries, niveaux par résolus, bonus de niveau, badges, classements par période et par zone | 19 et 20 décembre 2026 | `points-acte-2` | Fusionnée dans `main` (pull request #9) |
+| **Réparation confirmée** (lot 3) : +3 pour une réparation vérifiée avec photo, +10 pour un faux « résolu » démasqué, badge Vérificateur, avantage Sentinelle. Détail : [reparation-confirmee.md](reparation-confirmee.md) | 20 décembre 2026 | `reparation-confirmee` | Pull request #10, en attente de fusion |
 
 Toutes les règles de la deuxième étape ont été **décidées par Ibrahima** le
 19 décembre 2026 (il a pris mes propositions pour les questions Q1, Q2, Q5,
@@ -58,6 +59,8 @@ l'auteur : il ne peut pas gonfler ses points.
 | **Confirmer un problème** (« Moi aussi ») : seuls les **5 premiers** citoyens qui l'ont confirmé avant sa résolution | +1 chacun | Quand le problème est résolu |
 | **Série** : un problème résolu chaque semaine pendant 4 semaines de suite | +20 | Une fois par bloc de 4 semaines |
 | **Nouveau niveau** | +5, +10, +25, +50 | En l'atteignant (§ 3) |
+| **Réparation vérifiée** : réponse « oui, c'est réparé » avec une photo prise sur place (lot 3) | +3 | Quand la réparation est confirmée (7 jours sans contestation, ou tous les invités ont dit oui) |
+| **Faux « résolu » démasqué** : réponse « non », photo à l'appui, et le service confirme la contestation (lot 3) | +10 | Quand le service confirme |
 
 Autres règles :
 
@@ -89,7 +92,7 @@ pour les deux derniers :
 |---|---|---|---|---|
 | Habitant | dès l'inscription | — | — | Points à chaque problème résolu |
 | Vigilant | 20 | — | +5 | Niveau affiché à côté du nom |
-| Sentinelle | 40 | — | +10 | Sa vérification d'une réparation compte (lot 3) ; signaler un doublon (à faire) |
+| Sentinelle | 40 | — | +10 | **Vérifie n'importe quelle réparation**, même sans l'avoir signalée ni confirmée (fait, lot 3) ; signaler un doublon (à faire) |
 | Gardien du quartier | 80 | 90 % | +25 | **Coche « signaleur vérifié »** à côté du nom (fait) ; ses signalements en tête de la file des services (lot 6) |
 | Pilier de la ville | 150 | 95 % | +50 | Ambassadeur de son quartier ; masquer un commentaire injurieux (à faire) ; missions (lot 5) |
 
@@ -112,7 +115,7 @@ Gagnés une fois pour toutes, jamais retirés.
 | Lève-tôt | un problème signalé avant 7 h, puis résolu |
 | Pompier | 5 urgences résolues |
 | Fidèle | 12 semaines de suite avec un problème résolu |
-| Vérificateur (20 réparations vérifiées) | Arrive avec le lot 3 |
+| Vérificateur | 20 réparations vérifiées avec une photo (« oui » retenus), lot 3 |
 
 ## 5. Classements
 
@@ -206,7 +209,8 @@ vérifié » ; recalcul sans double compte ni notification.
 ## 10. Pas encore fait
 
 - **La rémunération** (lot 4) : rien n'est payé.
-- Les avantages marqués « bientôt » (§ 3) et le badge Vérificateur
-  arrivent avec les lots 3, 5 et 6 ; « signaler un doublon » et « masquer un
-  commentaire » pour les citoyens restent à construire.
+- Les avantages marqués « bientôt » (§ 3) arrivent avec les lots 5 et 6 ;
+  « signaler un doublon » et « masquer un commentaire » pour les citoyens
+  restent à construire. (Le badge Vérificateur et l'avantage Sentinelle
+  sont faits avec le lot 3.)
 - « Chercher avant de signaler » (près de moi, par quartier) : lot 7.

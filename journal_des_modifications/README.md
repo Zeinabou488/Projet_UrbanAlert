@@ -24,8 +24,9 @@ doit faire après un `git pull`.
 | [categories-et-services.md](categories-et-services.md) | **Référence validée :** 9 catégories, 102 sous-catégories avec délais, un service par catégorie, rôles, droits de chacun, création des comptes d'agents, parcours d'un signalement, transparence |
 | [bilan-et-audit.md](bilan-et-audit.md) | **Bilan du projet, pen test (toutes les failles corrigées), logique métier, design, fonctionnalités faites et à faire** |
 | [donnees-locales.md](donnees-locales.md) | Nettoyage des données, des fichiers et du code (ce qui a été supprimé et pourquoi) |
-| [donnees-de-demonstration.md](donnees-de-demonstration.md) | **Commande `generer_demo` :** comptes de test des 9 services et de 52 citoyens, 570 signalements d'août à décembre 2026 pour tester les statistiques |
+| [donnees-de-demonstration.md](donnees-de-demonstration.md) | **Commande `generer_demo` :** comptes de test des 9 services et de 52 citoyens, environ 550 signalements d'août à décembre 2026 pour tester les statistiques, avec les réponses des habitants aux réparations |
 | [feuille-de-route.md](feuille-de-route.md) | **Fonctionnalités à ajouter**, relues et corrigées par Ibrahima le 19 décembre 2026 : ce qui est validé, retiré ou à confirmer (points, réparation confirmée, rémunération simulée, missions, rôles administrateur de service / agent, citoyens, administration, design) ; ordre de travail |
+| [reparation-confirmee.md](reparation-confirmee.md) | **Réparation confirmée par les habitants (lot 3) :** « Est-ce vraiment réparé ? » pour l'auteur et les 5 premiers qui ont confirmé, oui avec photo (+3), non avec photo obligatoire (contestation), qui tranche, faux « résolus » (+10), note du service, page Transparence, commande `confirmer_resolutions` |
 | [points-et-niveaux.md](points-et-niveaux.md) | **Points des citoyens :** gagnés à la résolution selon la gravité, jamais retirés ; confirmations des 5 premiers, signalement exemplaire, quartier peu couvert, séries ; fiabilité ; niveaux par problèmes résolus (Habitant → Pilier de la ville) ; badges ; classements par période, commune, quartier et service ; historique pour la future rémunération ; commande `recalculer_points` |
 
 ## Où en est le projet
@@ -43,14 +44,15 @@ doit faire après un `git pull`.
 | **Carte : les pastilles ne bloquent plus le zoom ; points, niveaux et classement des citoyens** | `carte-accueil-et-points` | Fusionné dans `main` (pull request #7) ; base `alert` d'Ibrahima migrée et points calculés. **Après le `git pull` : `migrate`, `recalculer_points`, `npm run build`** (voir [points-et-niveaux.md](points-et-niveaux.md)) |
 | **Carte de gestion** pour les agents et l'administration ; feuille de route des fonctionnalités | `carte-de-gestion` | Fusionné dans `main` (pull request #8) ; décisions d'Ibrahima sur la feuille de route notées (les 19 questions ont depuis reçu leur réponse) ; rien à migrer, relancer `npm run build` après le `git pull` (voir [feuille-de-route.md](feuille-de-route.md)) |
 | **Points, deuxième étape** (lot 2) : plus aucune pénalité, fiabilité, confirmations, exemplaire, quartier peu couvert, séries, niveaux par résolus, badges, classements filtrés ; les 19 questions de la feuille de route répondues | `points-acte-2` | Fusionné dans `main` (pull request #9) ; base `alert` d'Ibrahima migrée et recalculée. **Après le `git pull` : `migrate`, `recalculer_points`, `npm run build`** (voir [points-et-niveaux.md](points-et-niveaux.md)) |
+| **Réparation confirmée par les habitants** (lot 3) : « Est-ce vraiment réparé ? », contestation d'un faux « résolu » tranchée par un autre membre du service, +3 et +10 points, note du service, faux « résolus » sur la page Transparence | `reparation-confirmee` | Pull request #10, en attente de fusion ; base `alert` d'Ibrahima migrée et démo régénérée. **Après le `git pull` : `migrate`, `npm run build`** ; tâche quotidienne `confirmer_resolutions` (voir [reparation-confirmee.md](reparation-confirmee.md)) |
 | Proposition « plateforme nationale » | `maquettes/` (hors git) | En attente de décision |
 
 ## Tests automatiques
 
 | Partie | Commande | Résultat |
 |---|---|---|
-| Django (API, règles métier, sécurité, services, points, données de démonstration) | `cd UrbanAlert && python manage.py test` | 131 tests, OK |
-| Angular (gardes de navigation) | `cd frontend && npx ng test --watch=false` | 8 tests, OK |
+| Django (API, règles métier, sécurité, services, points, réparation confirmée, données de démonstration) | `cd UrbanAlert && python manage.py test` | 144 tests, OK |
+| Angular (gardes de navigation, bloc « Est-ce vraiment réparé ? ») | `cd frontend && npx ng test --watch=false` | 12 tests, OK |
 
 ## En résumé, après le `git pull` de la refonte
 

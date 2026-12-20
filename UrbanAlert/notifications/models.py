@@ -24,6 +24,8 @@ class Notification(models.Model):
     COMMENTAIRE = 'commentaire'  # nouveau commentaire sur son signalement
     RETARD = 'retard'            # délai cible dépassé
     POINTS = 'points'            # points gagnés ou perdus (citoyen)
+    VERIFICATION = 'verification'  # « Est-ce vraiment réparé ? » (citoyen)
+    CONTESTATION = 'contestation'  # un habitant conteste une résolution (service)
     TYPES = [
         (NOUVEAU, 'Nouveau signalement'),
         (STATUT, 'Changement de statut'),
@@ -34,6 +36,8 @@ class Notification(models.Model):
         (COMMENTAIRE, 'Nouveau commentaire'),
         (RETARD, 'Retard'),
         (POINTS, 'Points'),
+        (VERIFICATION, 'Vérification d\'une réparation'),
+        (CONTESTATION, 'Contestation'),
     ]
 
     destinataire = models.ForeignKey(

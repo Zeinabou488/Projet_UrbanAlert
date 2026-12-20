@@ -213,6 +213,17 @@
   &.lecture { background: var(--surface-2); color: var(--texte-2); border: 1px dashed var(--trait-fort); }
 
   &.sensible { background: var(--signal-pale); color: var(--ambre-texte); }
+
+  /* Résolution contestée par un habitant (lot 3) */
+  &.conteste {
+    align-items: center;
+    background: var(--laterite-pale);
+    color: var(--laterite-texte);
+    border: 1.5px solid color-mix(in srgb, var(--laterite) 35%, transparent);
+
+    > span { flex: 1; }
+    .btn { flex-shrink: 0; }
+  }
 }
 
 .meta-item.retard { color: var(--laterite-texte); font-weight: 700; }
@@ -372,4 +383,111 @@
   font-size: var(--t-xs);
 
   strong { font-size: var(--t-sm); color: var(--texte); }
+}
+
+/* ---------- Vérification par les habitants (lot 3) ---------- */
+
+.verifications .titre-section { display: flex; align-items: center; gap: 0.4rem; }
+
+.reponses { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+
+.reponse {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--trait);
+
+  &:first-child { border-top: 0; padding-top: 0.2rem; }
+}
+
+.pastille-reponse {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--mangrove-pale);
+  color: var(--mangrove-texte);
+
+  [data-reponse='non'] & { background: var(--laterite-pale); color: var(--laterite-texte); }
+}
+
+.corps-reponse { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.2rem; }
+.qui { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.2rem 0.5rem; font-size: var(--t-sm); }
+.verdict { font-weight: 700; color: var(--encre); }
+.commentaire-reponse { color: var(--texte-2); font-size: var(--t-sm); }
+
+.etat-reponse {
+  padding: 0.05rem 0.5rem;
+  border-radius: var(--r-rond);
+  background: var(--surface-2);
+  color: var(--texte-2);
+  font-size: var(--t-xs);
+  font-weight: 700;
+
+  &[data-etat='retenue'] { background: var(--mangrove-pale); color: var(--mangrove-texte); }
+  [data-reponse='non'] &[data-etat='en_attente'] { background: var(--laterite-pale); color: var(--laterite-texte); }
+}
+
+.note-service {
+  display: flex;
+  gap: 0.1rem;
+  color: var(--trait-fort);
+
+  .allumee { color: var(--ambre-texte); }
+  .allumee ::ng-deep svg { fill: var(--signal); }
+}
+
+.photo-reponse {
+  flex-shrink: 0;
+  width: 92px;
+  border-radius: var(--r-s);
+  overflow: hidden;
+
+  img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; transition: transform var(--d-court) var(--ease); }
+  &:hover img { transform: scale(1.04); }
+}
+
+.tours-precedents {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--trait-fort);
+
+  summary { cursor: pointer; color: var(--texte-2); font-size: var(--t-sm); font-weight: 650; }
+  .reponses { margin-top: 0.75rem; opacity: 0.85; }
+}
+
+/* Fenêtre « Trancher la contestation » */
+.comparaison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.6rem;
+
+  figure { margin: 0; }
+  img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r-s); border: 2px solid var(--mangrove); }
+  .contestee img { border-color: var(--laterite); }
+  figcaption { margin-top: 0.25rem; color: var(--texte-3); font-size: var(--t-xs); }
+}
+
+.decisions { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+
+.decision-choix {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  padding: 0.7rem 0.8rem;
+  border: 1.5px solid var(--trait);
+  border-radius: var(--r-m);
+  cursor: pointer;
+
+  input { margin-top: 0.2rem; accent-color: var(--encre); }
+  > span { display: flex; flex-direction: column; gap: 0.15rem; }
+  &.choisie { border-color: var(--encre); background: var(--surface-2); }
+  &:has(input:focus-visible) { outline: 2px solid var(--lagune); outline-offset: 2px; }
+}
+
+@media (max-width: 560px) {
+  .photo-reponse { width: 72px; }
 }

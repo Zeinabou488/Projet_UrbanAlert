@@ -28,7 +28,9 @@ from moderation.services import (
     masquer_commentaire as masquer,
     moderer,
     modifier_priorite,
+    peut_trancher,
     transferer,
+    trancher_contestation,
 )
 from rapports.models import RapportPDF
 from rapports.pdf_generator import generer_pdf_rapport
@@ -173,6 +175,7 @@ def tableau_de_bord(request):
             **compteurs,
             'aujourd_hui': base.filter(date_creation__date=aujourd_hui).count(),
             'urgences': urgences.count(),
+            'contestations': base.filter(conteste=True).count(),
             'echeance_7_jours': base.ouverts().filter(
                 date_echeance__gte=maintenant, date_echeance__lt=maintenant + timedelta(days=7)
             ).count(),
@@ -193,6 +196,11 @@ def tableau_de_bord(request):
         'retards': [
             resume(s, utilisateur)
             for s in avec_details(base.en_retard(maintenant)).order_by('date_echeance')[:6]
+        ],
+        # Résolutions contestées par un habitant, photo à l'appui (lot 3)
+        'contestations': [
+            resume(s, utilisateur)
+            for s in avec_details(base.filter(conteste=True)).order_by('date_resolution')[:6]
         ],
         'derniers': [
             resume(s, utilisateur)
@@ -271,6 +279,9 @@ def filtrer_etat(signalements, etat):
         return signalements.en_retard()
     if etat == 'urgences':
         return signalements.urgences_ouvertes()
+    if etat == 'contestes':
+        # Résolutions contestées par un habitant, à trancher
+        return signalements.filter(conteste=True)
     return signalements.ouverts()
 
 
@@ -279,7 +290,7 @@ def carte(request):
     """
     Carte de travail des services : signalements du service (ou de tous les
     services en lecture seule avec ?perimetre=tous), dans la zone affichée.
-    ?etat=ouverts|en_attente|en_cours|retard|urgences|resolu|rejete|tous,
+    ?etat=ouverts|en_attente|en_cours|retard|urgences|contestes|resolu|rejete|tous,
     filtres de la file (?sous_categorie=, ?priorite=, ?commune=...) et
     ?categories=1,4 comme la carte publique. Contrairement à la carte
     publique, on y voit aussi les rejetés et les sous-catégories sensibles
@@ -309,6 +320,7 @@ def carte(request):
         urgences=Count('id', filter=Q(est_urgence=True) & ~Q(statut__code__in=(STATUT_RESOLU, STATUT_REJETE))),
         resolu=Count('id', filter=Signalement.filtre_statut(STATUT_RESOLU)),
         rejete=Count('id', filter=Signalement.filtre_statut(STATUT_REJETE)),
+        contestes=Count('id', filter=Q(conteste=True)),
     )
 
     selon_etat = filtrer_etat(dans_zone, request.GET.get('etat', 'ouverts'))
@@ -350,6 +362,13 @@ def detail_gestion(request, signalement):
             [action(a) for a in ActionModeration.objects.filter(signalement=signalement).select_related('admin')]
             if peut_gerer else []
         ),
+        # Réponses des habitants à « Est-ce vraiment réparé ? » (dernier tour d'abord)
+        'verifications': [
+            ser.verification_gestion(v, signalement, identite)
+            for v in signalement.verifications.select_related('utilisateur', 'decide_par')
+            .order_by('-resolution_du', 'date', 'id')
+        ] if peut_gerer else [],
+        'peut_trancher': signalement.conteste and peut_trancher(utilisateur, signalement),
     }
     return JsonResponse(reponse)
 
@@ -381,6 +400,15 @@ def statut(request, pk):
         signalement, str(corps.get('statut', '')), str(corps.get('note', '')),
         request.user, photos_apres=photos_envoyees(request),
     )
+    return detail_gestion(request, charger(request, pk))
+
+
+@api('POST', acces='gestionnaire')
+def contestation(request, pk):
+    """Le service tranche une contestation : « confirmer » (rouvert, +10) ou « refuser »."""
+    signalement = charger(request, pk)
+    corps = donnees(request)
+    trancher_contestation(signalement, str(corps.get('decision', '')), str(corps.get('motif', '')), request.user)
     return detail_gestion(request, charger(request, pk))
 
 

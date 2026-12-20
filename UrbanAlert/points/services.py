@@ -17,6 +17,9 @@
 #   soutien ajouté par un doublon ne compte pas.
 # - Série : un problème résolu chaque semaine pendant 4 semaines de suite :
 #   +20 (une fois par bloc de 4 semaines).
+# - Lot 3 (validé le 19 décembre 2026) : réparation vérifiée, photo à
+#   l'appui, +3 quand la résolution est confirmée ; faux « résolu »
+#   démasqué (contestation confirmée par le service) : +10.
 # - Niveaux selon le nombre de signalements résolus (et la fiabilité pour
 #   les deux derniers), bonus à chaque nouveau niveau.
 # - Fiabilité : résolus ÷ (résolus + rejetés hors doublons + retirés),
@@ -48,6 +51,8 @@ POINTS_CONFIRMATION = 1
 CONFIRMATIONS_RECOMPENSEES = 5
 POINTS_SERIE = 20
 SEMAINES_SERIE = 4
+POINTS_VERIFICATION = 3
+POINTS_FAUX_RESOLU = 10
 # Quartier peu couvert : × 1,5 (arrondi au point supérieur à partir de ,5)
 QUARTIER_PEU_COUVERT_JOURS = 30
 
@@ -68,7 +73,7 @@ AVANTAGES = {
     'habitant': [("Des points à chaque problème résolu grâce à vous", False)],
     'vigilant': [("Votre niveau affiché à côté de votre nom", False)],
     'sentinelle': [
-        ("Vos vérifications de réparation comptent", True),
+        ("Vérifier n'importe quelle réparation, même sans l'avoir signalée", False),
         ("Signaler un doublon aux services", True),
     ],
     'gardien': [
@@ -82,6 +87,7 @@ AVANTAGES = {
     ],
 }
 RANG_SIGNALEUR_VERIFIE = 4  # Gardien du quartier et au-delà
+RANG_VERIFICATEUR = 3       # Sentinelle et au-delà : vérifie toute réparation
 
 # --- Classement ---
 PERIODES = ('tout', 'mois')
@@ -95,6 +101,7 @@ BADGES = [
     ('leve_tot', 'Lève-tôt', 'Un problème signalé avant 7 h, puis résolu', 'leve_tot', 1),
     ('pompier', 'Pompier', 'Cinq urgences résolues', 'urgences', 5),
     ('fidele', 'Fidèle', 'Douze semaines de suite avec un problème résolu', 'serie', 12),
+    ('verificateur', 'Vérificateur', 'Vingt réparations vérifiées, photo à l\'appui', 'verifications', 20),
 ]
 
 
@@ -206,6 +213,7 @@ def series(numeros):
 
 def mesures(utilisateur):
     """Ce qui sert aux badges et à la page « Mes points »."""
+    from interactions.models import Verification
     from localisation.models import Commune
     from signalements.models import STATUT_RESOLU, Signalement
 
@@ -225,6 +233,9 @@ def mesures(utilisateur):
         'serie': max(longueurs, default=0),
         'series_completes': sum(n // SEMAINES_SERIE for n in longueurs),
         'serie_en_cours': en_cours,
+        'verifications': Verification.objects.filter(
+            utilisateur=utilisateur, reponse=Verification.OUI, etat=Verification.RETENUE,
+        ).exclude(photo='').count(),
     }
 
 
@@ -254,6 +265,7 @@ def regles():
             **BAREME, 'urgence': BONUS_URGENCE, 'exemplaire': POINTS_EXEMPLAIRE,
             'confirmation': POINTS_CONFIRMATION, 'confirmations': CONFIRMATIONS_RECOMPENSEES,
             'serie': POINTS_SERIE, 'semaines_serie': SEMAINES_SERIE, 'quartier_peu_couvert': 1.5,
+            'verification': POINTS_VERIFICATION, 'faux_resolu': POINTS_FAUX_RESOLU,
         },
         'niveaux': [
             {
@@ -385,6 +397,94 @@ def libelle_resolution(signalement):
     return f"Problème résolu ({', '.join(details)}) : « {signalement.titre[:80]} »"
 
 
+def confirmateurs_eligibles(signalement, limite=CONFIRMATIONS_RECOMPENSEES, deja=()):
+    """
+    Les premiers citoyens qui ont confirmé le problème avant sa résolution
+    (hors soutiens venus d'un doublon et hors auteur), à la suite de `deja`.
+    """
+    from interactions.models import Vote
+
+    elus = list(deja)
+    if not signalement.date_resolution or len(elus) >= limite:
+        return elus
+    votes = (
+        Vote.objects.filter(signalement=signalement, par_doublon=False, date_vote__lte=signalement.date_resolution)
+        .exclude(utilisateur_id=signalement.utilisateur_id)
+        .select_related('utilisateur', 'utilisateur__role').order_by('date_vote', 'id')
+    )
+    for vote in votes:
+        if len(elus) >= limite:
+            break
+        if vote.utilisateur_id not in elus and gagne_des_points(vote.utilisateur):
+            elus.append(vote.utilisateur_id)
+    return elus
+
+
+def aligner(signalement, nature, attendus, libelle_gain):
+    """
+    Met les points d'une nature (pour ce signalement) au montant attendu de
+    chaque compte {id: points} et écrit les différences. Un compte absent de
+    `attendus` mais déjà payé garde ses points (rien n'est jamais retiré),
+    sauf si le signalement est retiré du site.
+    """
+    lignes = (
+        MouvementPoints.objects.filter(signalement=signalement, nature=nature)
+        .values('utilisateur').order_by()
+        .annotate(total=Sum('points'), gains=Sum('points', filter=Q(motif=nature)))
+    )
+    totaux = {l['utilisateur']: (l['total'], l['gains'] or 0) for l in lignes}
+    retire = signalement.date_suppression is not None
+    cibles = {uid: 0 for uid in totaux} if retire else {
+        uid: max(attendus.get(uid, 0), gains) for uid, (_, gains) in totaux.items()
+    } | {uid: v for uid, v in attendus.items() if uid not in totaux}
+
+    titre = f"« {signalement.titre[:80]} »"
+    mouvements = []
+    if cibles:
+        verrouiller(*cibles)
+    for uid, cible in cibles.items():
+        deja, gains = totaux.get(uid, (0, 0))
+        ecart = cible - deja
+        if not ecart:
+            continue
+        if ecart < 0:
+            motif, libelle = MouvementPoints.RETRAIT, f"Signalement retiré du site, points annulés : {titre}"
+        elif deja < gains:
+            motif, libelle = MouvementPoints.RESTAURATION, f"Signalement remis en ligne : {titre}"
+        else:
+            motif, libelle = nature, libelle_gain
+        mouvements.append(ecrire(uid, signalement, nature, motif, ecart, libelle))
+    return mouvements
+
+
+def verifications(signalement):
+    """
+    +3 par réparation vérifiée photo à l'appui (réponse « oui » retenue :
+    résolution confirmée), +10 par faux « résolu » démasqué (réponse « non »
+    retenue : contestation confirmée).
+    """
+    from interactions.models import Verification
+
+    retenues = Verification.objects.filter(
+        signalement=signalement, etat=Verification.RETENUE,
+    ).select_related('utilisateur', 'utilisateur__role')
+    verifiees, faux = {}, {}
+    for v in retenues:
+        if not gagne_des_points(v.utilisateur):
+            continue
+        if v.reponse == Verification.OUI and v.photo:
+            verifiees[v.utilisateur_id] = verifiees.get(v.utilisateur_id, 0) + POINTS_VERIFICATION
+        elif v.reponse == Verification.NON:
+            faux[v.utilisateur_id] = faux.get(v.utilisateur_id, 0) + POINTS_FAUX_RESOLU
+    titre = f"« {signalement.titre[:80]} »"
+    return (
+        aligner(signalement, MouvementPoints.VERIFICATION, verifiees,
+                f"Réparation vérifiée, photo à l'appui : {titre}")
+        + aligner(signalement, MouvementPoints.FAUX_RESOLU, faux,
+                  f"Faux « résolu » démasqué, le problème est rouvert : {titre}")
+    )
+
+
 def confirmations(signalement):
     """
     +1 pour chacun des 5 premiers citoyens qui ont confirmé le problème avant
@@ -462,6 +562,7 @@ def ajuster(signalement, notifier_auteur=True):
                 f"Signalement jugé exemplaire par le service : « {signalement.titre[:80]} »",
             )
         mouvements += confirmations(signalement)
+        mouvements += verifications(signalement)
 
         # Niveau, séries et badges : l'auteur (sa fiabilité bouge aussi avec
         # un rejet ou un retrait) et ceux dont les points ont changé

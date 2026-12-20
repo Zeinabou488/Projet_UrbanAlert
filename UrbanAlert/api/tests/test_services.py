@@ -160,8 +160,10 @@ class ResolutionTests(ApiTestCase):
         self.assertEqual(reponse.status_code, 200)
         photo = PhotoSignalement.objects.get(signalement=self.signalement)
         self.assertEqual(photo.moment, 'apres')
-        destinataires = set(Notification.objects.filter(type='statut').values_list('destinataire__username', flat=True))
+        # Auteur et premiers soutiens : une seule notification, « Est-ce vraiment réparé ? »
+        destinataires = set(Notification.objects.filter(type='verification').values_list('destinataire__username', flat=True))
         self.assertEqual(destinataires, {'auteur', 'soutien'})
+        self.assertFalse(Notification.objects.filter(type='statut').exists())
         self.assertEqual(len(mail.outbox), 2)
 
     def test_image_piegee_refusee_sans_etre_decodee(self):

@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Vote, Commentaire
+from .models import Commentaire, Verification, Vote
 
 
 @admin.register(Vote)
@@ -18,3 +18,17 @@ class CommentaireAdmin(admin.ModelAdmin):
     def moderer_commentaires(self, request, queryset):
         queryset.update(est_modere=True)
     moderer_commentaires.short_description = "Modérer les commentaires sélectionnés"
+
+
+@admin.register(Verification)
+class VerificationAdmin(admin.ModelAdmin):
+    """Réponses « Est-ce vraiment réparé ? » : lecture seule (elles fondent des points)."""
+    list_display = ['signalement', 'utilisateur', 'reponse', 'etat', 'note', 'date']
+    list_filter = ['reponse', 'etat']
+    search_fields = ['signalement__titre', 'utilisateur__username']
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False

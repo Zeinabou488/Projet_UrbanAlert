@@ -297,7 +297,7 @@ class PointsTests(ApiTestCase):
         self.assertEqual(donnees['bareme']['exemplaire'], 5)
         self.assertNotIn('retrait', donnees['bareme'])
         self.assertEqual(donnees['fiabilite'], {'pourcentage': None, 'resolus': 1, 'juges': 1})
-        self.assertEqual(len(donnees['badges']), 7)
+        self.assertEqual(len(donnees['badges']), 8)
         self.assertEqual([n['resolus'] for n in donnees['niveaux']], [0, 20, 40, 80, 150])
         self.assertTrue(donnees['niveaux'][3]['avantages'])
         self.client.logout()

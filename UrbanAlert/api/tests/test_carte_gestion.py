@@ -75,7 +75,7 @@ class CarteGestionTests(ApiTestCase):
         donnees = self.client.get(URL).json()
         self.assertEqual(donnees['compteurs'], {
             'tous': 3, 'ouverts': 2, 'en_attente': 1, 'en_cours': 1,
-            'retard': 1, 'urgences': 1, 'resolu': 1, 'rejete': 0,
+            'retard': 1, 'urgences': 1, 'resolu': 1, 'rejete': 0, 'contestes': 0,
         })
         point = next(p for p in donnees['points'] if p['id'] == en_retard.pk)
         self.assertTrue(point['en_retard'])

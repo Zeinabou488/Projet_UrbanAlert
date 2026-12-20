@@ -20,6 +20,8 @@ class MouvementPoints(models.Model):
     RETRAIT = 'retrait'            # signalement retiré (faux, abusif) : ses gains sont annulés
     RESTAURATION = 'restauration'  # signalement remis en ligne : ses gains sont rétablis
     CORRECTION = 'correction'      # changement de règle (ex. : fin des pénalités)
+    VERIFICATION = 'verification'  # réparation vérifiée, photo à l'appui (résolution confirmée)
+    FAUX_RESOLU = 'faux_resolu'    # contestation confirmée : le problème n'était pas réglé
     MOTIFS = [
         (RESOLUTION, 'Problème résolu'),
         (CONFIRMATION, 'Confirmation'),
@@ -29,6 +31,8 @@ class MouvementPoints(models.Model):
         (RETRAIT, 'Signalement retiré'),
         (RESTAURATION, 'Signalement remis en ligne'),
         (CORRECTION, 'Correction'),
+        (VERIFICATION, 'Réparation vérifiée'),
+        (FAUX_RESOLU, 'Faux « résolu » démasqué'),
     ]
     # --- Nature : quel gain la ligne concerne (un retrait annule une nature précise) ---
     NATURES = [
@@ -37,6 +41,8 @@ class MouvementPoints(models.Model):
         (EXEMPLAIRE, 'Exemplaire'),
         (SERIE, 'Série'),
         (NIVEAU, 'Niveau'),
+        (VERIFICATION, 'Vérification'),
+        (FAUX_RESOLU, 'Faux « résolu »'),
     ]
 
     utilisateur = models.ForeignKey(
