@@ -185,6 +185,8 @@ export interface Utilisateur {
   username: string;
   email: string;
   telephone: string;
+  /** Numéro confirmé par un code (lot 4) : c'est lui qui reçoit les paiements */
+  telephone_verifie: boolean;
   photo: string | null;
   initiales: string;
   role: NomRole;
@@ -535,6 +537,8 @@ export interface Transparence {
   global: Indicateurs & AvisHabitants;
   communes: (Lieu & Indicateurs)[];
   services: (Categorie & Indicateurs & AvisHabitants)[];
+  /** Paiements (simulés) versés aux citoyens, toutes périodes */
+  remuneration: BilanRemuneration;
 }
 
 export interface CompteursGestion extends CompteursStatuts {
@@ -584,7 +588,7 @@ export interface NotificationSite {
   id: number;
   type:
     | 'nouveau' | 'statut' | 'rejet' | 'suppression' | 'transfert' | 'doublon' | 'commentaire' | 'retard' | 'points'
-    | 'verification' | 'contestation';
+    | 'verification' | 'contestation' | 'paiement';
   titre: string;
   message: string;
   lien: string;
@@ -640,4 +644,131 @@ export interface ErreurApi {
   code?: string;
   champs?: Record<string, string[]>;
   statut: number;
+}
+
+// --- Rémunération simulée (lot 4) ---
+
+export type MoyenPaiement = 'credit' | 'orange_money' | 'mtn_momo' | 'cagnotte';
+export type EtatDemande = 'en_attente' | 'payee' | 'refusee' | 'annulee';
+
+export interface ReglagesPublics {
+  /** GNF pour 1 point */
+  valeur_point: number;
+  seuil_points: number;
+  fiabilite_minimum: number;
+}
+
+export interface Soldes {
+  gagnes: number;
+  /** Liés à une réparation que les habitants n'ont pas encore confirmée */
+  en_attente: number;
+  disponibles: number;
+  disponibles_gnf: number;
+  /** Bloqués par la demande en attente */
+  reserves: number;
+  payes: number;
+  verse_gnf: number;
+}
+
+export interface ConditionPaiement {
+  code: 'email' | 'telephone' | 'fiabilite' | 'seuil' | 'une_demande';
+  rempli: boolean;
+  libelle: string;
+  detail: string;
+}
+
+export interface DemandePaiement {
+  id: number;
+  date: string;
+  points: number;
+  valeur_point: number;
+  montant: number;
+  moyen: MoyenPaiement;
+  moyen_libelle: string;
+  /** Masqué pour le citoyen (620 •• •• 56), complet pour l'administrateur */
+  telephone: string;
+  quartier: { id: number; nom: string; commune: string } | null;
+  etat: EtatDemande;
+  etat_libelle: string;
+  date_traitement: string | null;
+  motif_refus: string;
+  /** Référence de l'opération simulée (SIM-OM-202612-00042) */
+  reference: string;
+}
+
+export interface Portefeuille {
+  simulation: string;
+  /** false : agent ou administration (pas de paiement) */
+  citoyen: boolean;
+  reglages: ReglagesPublics;
+  soldes: Soldes;
+  conditions: ConditionPaiement[];
+  peut_demander: boolean;
+  telephone: { numero: string; verifie: boolean; masque: string };
+  moyens: { code: MoyenPaiement; libelle: string }[];
+  en_cours: DemandePaiement | null;
+  budget_epuise: boolean;
+  demandes: DemandePaiement[];
+  releves: { mois: string; libelle: string }[];
+  message?: string;
+}
+
+export interface CodeTelephone {
+  telephone: string;
+  /** SMS simulé : le code est affiché à l'écran en local */
+  code_simule: string;
+  expire_dans: number;
+  message: string;
+}
+
+export interface BudgetMois {
+  mois: string;
+  budget: number;
+  verse: number;
+  reste: number;
+  en_attente: number;
+  demandes_en_attente: number;
+}
+
+export interface DemandeGestion extends DemandePaiement {
+  citoyen: {
+    id: number;
+    username: string;
+    initiales: string;
+    photo: string | null;
+    niveau: Niveau;
+    email_verifie: boolean;
+    telephone_verifie: boolean;
+    fiabilite: { pourcentage: number | null; resolus: number; juges: number };
+    est_actif: boolean;
+  };
+  traitee_par: string | null;
+  soldes?: Soldes;
+  /** « Toujours le même agent » (Q15) : signalé, jamais bloquant */
+  alertes: { code: string; texte: string; part: number }[];
+  /** Ce qui empêche de payer maintenant (budget, fiabilité, numéro…) */
+  blocages: string[];
+}
+
+export type FiltreDemandes = EtatDemande | 'toutes';
+
+export interface ListePaiements {
+  simulation: string;
+  etat: FiltreDemandes;
+  reglages: ReglagesPublics & { budget_mensuel: number; modifie_par: string | null; date_modification: string | null };
+  budget: BudgetMois;
+  compteurs: Record<EtatDemande, number>;
+  demandes: DemandeGestion[];
+  pagination: Pagination;
+  message?: string;
+}
+
+export interface BilanRemuneration {
+  simulation: boolean;
+  valeur_point: number;
+  total: number;
+  dons: number;
+  citoyens: number;
+  par_mois: { mois: string; libelle: string; total: number; dons: number; paiements: number; citoyens: number }[];
+  cagnottes: { quartier: string; commune: string; total: number; dons: number }[];
 }

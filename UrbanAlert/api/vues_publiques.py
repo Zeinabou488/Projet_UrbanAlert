@@ -26,6 +26,7 @@ from notifications.services import notifier
 from points.models import MouvementPoints
 from points.services import PERIODES, classement as classer, gagne_des_points, niveau_de, regles
 from signalements.forms import DIMENSION_MAX_PHOTO, TAILLE_MAX_PHOTO_MO, FiltreSignalementForm, SignalementForm, PHOTOS_MAX
+from remuneration.services import bilan_public as bilan_remuneration
 from signalements.models import (
     CONAKRY_LATITUDE_MAX,
     CONAKRY_LATITUDE_MIN,
@@ -682,6 +683,8 @@ def transparence(request):
     return JsonResponse({
         'periode': periode if periode in PERIODES_TRANSPARENCE else 'tout',
         'global': {**global_, **avis_global},
+        # Lot 4 : paiements (simulés) versés aux citoyens, toutes périodes
+        'remuneration': bilan_remuneration(),
         'communes': sorted(
             [
                 {'id': c.pk, 'nom': c.nom, **par_commune.get(c.pk, VIDE)}

@@ -323,13 +323,44 @@ def classement(periode='tout', commune=None, quartier=None, service=None):
 # ÉCRITURE DES MOUVEMENTS
 # ==========================================
 
+def disponible_des_maintenant(signalement, nature):
+    """
+    Lot 4 : des points sont payables tout de suite s'ils ne dépendent
+    d'aucune réparation (bonus de niveau, de série), si la réparation est
+    déjà confirmée par les habitants, ou pour un faux « résolu » démasqué
+    (le service a tranché). Sinon, ils restent « en attente ».
+    """
+    return (
+        signalement is None
+        or nature == MouvementPoints.FAUX_RESOLU
+        or signalement.date_confirmation is not None
+    )
+
+
+def liberer(signalement, quand=None):
+    """Réparation confirmée : les points en attente de ce signalement deviennent disponibles."""
+    return MouvementPoints.objects.filter(signalement=signalement, disponible_le=None).update(
+        disponible_le=quand or timezone.now(),
+    )
+
+
 def ecrire(utilisateur_id, signalement, nature, motif, points, libelle):
     """Une ligne d'historique et le total du compte (dans la transaction de l'appelant)."""
     from utilisateurs.models import Utilisateur
 
+    maintenant = timezone.now()
+    disponible = disponible_des_maintenant(signalement, nature)
+    if points < 0 and signalement is not None:
+        # Une reprise (signalement retiré) compte tout de suite, et les gains
+        # en attente qu'elle annule aussi : rien ne reste bloqué « en attente »
+        disponible = True
+        MouvementPoints.objects.filter(
+            utilisateur_id=utilisateur_id, signalement=signalement, nature=nature, disponible_le=None,
+        ).update(disponible_le=maintenant)
     mouvement = MouvementPoints.objects.create(
         utilisateur_id=utilisateur_id, signalement=signalement, nature=nature,
         motif=motif, points=points, libelle=libelle[:200],
+        disponible_le=maintenant if disponible else None,
     )
     Utilisateur.objects.filter(pk=utilisateur_id).update(points=F('points') + points)
     return mouvement

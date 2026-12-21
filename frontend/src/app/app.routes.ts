@@ -55,6 +55,12 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/compte/mes-signalements').then((m) => m.PageMesSignalements),
       },
       {
+        path: 'portefeuille',
+        title: 'Mon portefeuille',
+        canActivate: [connecte, pasAgent],
+        loadComponent: () => import('./pages/compte/portefeuille').then((m) => m.PagePortefeuille),
+      },
+      {
         path: 'profil',
         title: 'Mon profil',
         canActivate: [connecte],
@@ -149,6 +155,12 @@ export const routes: Routes = [
         title: 'Comptes',
         canActivate: [administrateur],
         loadComponent: () => import('./pages/gestion/utilisateurs').then((m) => m.PageUtilisateurs),
+      },
+      {
+        path: 'paiements',
+        title: 'Paiements des citoyens',
+        canActivate: [administrateur],
+        loadComponent: () => import('./pages/gestion/paiements').then((m) => m.PagePaiements),
       },
     ],
   },

@@ -218,3 +218,117 @@ def verifier_connexion(request, username, password):
 
     reinitialiser('connexion_compte', cle_compte)
     return utilisateur
+
+
+
+# ==========================================
+# VÉRIFICATION DU TÉLÉPHONE (lot 4, rémunération)
+# En local, aucun SMS n'est envoyé : le code est affiché à l'écran
+# (« SMS simulé »). Une passerelle SMS le remplacera en production.
+# ==========================================
+
+DUREE_CODE_TELEPHONE = 10 * 60      # secondes
+ESSAIS_CODE_TELEPHONE = 5
+DELAI_RENVOI_CODE = 60              # secondes entre deux envois
+
+
+class VerificationRefusee(Exception):
+    """Vérification du téléphone impossible ; le message est affiché tel quel."""
+
+
+def normaliser_telephone(numero):
+    """« +224 620 00 00 00 » → « 620000000 » (9 chiffres), ou None s'il est invalide."""
+    from django.core.exceptions import ValidationError
+
+    from .models import valider_telephone
+
+    numero = (numero or '').replace(' ', '').replace('-', '').replace('.', '')
+    try:
+        valider_telephone(numero)
+    except ValidationError:
+        return None
+    return numero[-9:]
+
+
+def empreinte_code(utilisateur_id, telephone, code):
+    from django.utils.crypto import salted_hmac
+
+    return salted_hmac('urbanalert.code-telephone', f'{utilisateur_id}:{telephone}:{code}').hexdigest()
+
+
+def envoyer_code_telephone(utilisateur, numero):
+    """
+    Prépare un code à 6 chiffres pour ce numéro et le renvoie : c'est le
+    « SMS simulé » affiché à l'utilisateur en local.
+    """
+    import secrets
+    from datetime import timedelta
+
+    from django.db import transaction
+    from django.utils import timezone
+
+    from .models import CodeTelephone
+
+    telephone = normaliser_telephone(numero)
+    if not telephone:
+        raise VerificationRefusee("Numéro invalide. Exemple : 620000000 ou +224620000000.")
+    if Utilisateur.objects.filter(telephone=telephone, telephone_verifie=True).exclude(pk=utilisateur.pk).exists():
+        raise VerificationRefusee("Ce numéro est déjà vérifié sur un autre compte : un numéro, un seul compte.")
+    maintenant = timezone.now()
+    with transaction.atomic():
+        precedent = CodeTelephone.objects.select_for_update().filter(utilisateur=utilisateur).first()
+        if precedent and (maintenant - precedent.date_envoi).total_seconds() < DELAI_RENVOI_CODE:
+            attente = DELAI_RENVOI_CODE - int((maintenant - precedent.date_envoi).total_seconds())
+            raise VerificationRefusee(f"Un code vient d'être envoyé. Réessayez dans {attente} secondes.")
+        code = f'{secrets.randbelow(1_000_000):06d}'
+        CodeTelephone.objects.update_or_create(utilisateur=utilisateur, defaults={
+            'telephone': telephone,
+            'empreinte': empreinte_code(utilisateur.pk, telephone, code),
+            'expire_le': maintenant + timedelta(seconds=DUREE_CODE_TELEPHONE),
+            'essais': 0,
+            'date_envoi': maintenant,
+        })
+    return telephone, code
+
+
+def verifier_code_telephone(utilisateur, code):
+    """Code juste : le numéro devient celui du compte, vérifié."""
+    from django.db import IntegrityError, transaction
+    from django.utils import timezone
+    from django.utils.crypto import constant_time_compare
+
+    from .models import CodeTelephone
+
+    code = (code or '').strip()
+    # Le refus est levé APRÈS la transaction : sinon l'essai compté (ou le
+    # code effacé) serait annulé avec elle, et les essais seraient illimités
+    refus = None
+    with transaction.atomic():
+        attendu = CodeTelephone.objects.select_for_update().filter(utilisateur=utilisateur).first()
+        if attendu is None:
+            refus = "Demandez d'abord un code."
+        elif attendu.expire_le < timezone.now() or attendu.essais >= ESSAIS_CODE_TELEPHONE:
+            attendu.delete()
+            refus = "Ce code n'est plus valable : demandez-en un nouveau."
+        elif not constant_time_compare(attendu.empreinte, empreinte_code(utilisateur.pk, attendu.telephone, code)):
+            attendu.essais += 1
+            attendu.save(update_fields=['essais'])
+            restants = ESSAIS_CODE_TELEPHONE - attendu.essais
+            refus = (
+                f"Code incorrect. Encore {restants} essai{'s' if restants > 1 else ''}."
+                if restants else "Code incorrect. Demandez un nouveau code."
+            )
+        else:
+            utilisateur.telephone = attendu.telephone
+            utilisateur.telephone_verifie = True
+            try:
+                with transaction.atomic():
+                    utilisateur.save(update_fields=['telephone', 'telephone_verifie'])
+            except IntegrityError:
+                utilisateur.refresh_from_db()
+                refus = "Ce numéro est déjà vérifié sur un autre compte : un numéro, un seul compte."
+            else:
+                attendu.delete()
+    if refus:
+        raise VerificationRefusee(refus)
+    return utilisateur

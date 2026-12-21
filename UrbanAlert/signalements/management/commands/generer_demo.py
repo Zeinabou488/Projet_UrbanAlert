@@ -41,6 +41,7 @@ from django.contrib.auth.hashers import make_password
 from django.core.management.base import BaseCommand, CommandError
 from django.core.management.color import no_style
 from django.db import connection, transaction
+from django.db.models import Count, F, Q, Sum
 from django.utils import timezone
 from PIL import Image
 
@@ -51,7 +52,9 @@ from moderation.models import ActionModeration
 from notifications.models import Notification
 from notifications.services import lien_signalement
 from points.models import BadgeObtenu, MouvementPoints
-from points.services import CONFIRMATIONS_RECOMPENSEES, NIVEAUX, recalculer_tout
+from points.services import CONFIRMATIONS_RECOMPENSEES, NIVEAUX, fiabilite, recalculer_tout
+from remuneration.models import DemandePaiement, Reglages
+from remuneration.services import PREFIXES_REFERENCE, SIMULATION, gnf, telephone_masque
 from signalements.models import (
     PRIORITE_ELEVEE,
     PRIORITE_FAIBLE,
@@ -67,7 +70,7 @@ from signalements.models import (
     Signalement,
     StatutSignalement,
 )
-from utilisateurs.models import ROLE_AGENT, Role, Utilisateur
+from utilisateurs.models import ROLE_ADMINISTRATEUR, ROLE_AGENT, Role, Utilisateur
 
 from . import _textes_demo as textes
 
@@ -75,7 +78,7 @@ from . import _textes_demo as textes
 # Tables remplies par la commande
 MODELES_GENERES = (
     Utilisateur, Signalement, HistoriqueStatut, PhotoSignalement, ActionModeration,
-    Vote, Commentaire, Notification, Verification,
+    Vote, Commentaire, Notification, Verification, DemandePaiement,
 )
 
 DOMAINE_EMAIL = 'demo.urbanalert.test'
@@ -98,6 +101,13 @@ PART_DOUBLONS = 0.03      # problème déjà signalé par quelqu'un d'autre
 PART_REJETS = 0.065
 PART_ABANDONNES = 0.22    # jamais menés à terme : ils finissent en retard
 PART_DIRECTS = 0.12       # résolus sans passer par « en cours »
+
+# Rémunération simulée (lot 4)
+PART_TELEPHONES_VERIFIES = 0.8
+CHANCE_DEMANDE_PAR_MOIS = 0.45   # citoyen qui a assez de points disponibles
+PART_REFUS_PAIEMENT = 0.07
+JOURS_SANS_DECISION = 4          # demandes plus récentes : encore à traiter
+CHANCE_DEMANDE_RECENTE = 0.6     # citoyen éligible aujourd'hui : une demande à traiter
 
 # Saison des pluies : plus d'inondations et de caniveaux en août-septembre
 SAISON_DES_PLUIES = {8: 2.0, 9: 1.7, 10: 1.1, 11: 0.7, 12: 0.6}
@@ -199,6 +209,156 @@ def attribuer_points():
             badge.date = resolutions[min(rang, len(resolutions)) - 1]
             badge.save(update_fields=['date'])
     return nombre
+
+
+def dater_disponibilites():
+    """
+    Points « en attente » ou « disponibles » aux dates de la démo, avec les
+    règles du site : bonus et faux « résolus » tout de suite, gains d'un
+    signalement à la confirmation de sa réparation, reprises tout de suite
+    (avec les gains en attente qu'elles annulent).
+    """
+    lignes = MouvementPoints.objects.filter(utilisateur__in=comptes_demo())
+    lignes.update(disponible_le=None)
+    lignes.filter(Q(signalement=None) | Q(nature=MouvementPoints.FAUX_RESOLU)).update(disponible_le=F('date'))
+    for m in lignes.filter(signalement__date_confirmation__isnull=False, disponible_le=None).select_related('signalement'):
+        m.disponible_le = max(m.date, m.signalement.date_confirmation)
+        m.save(update_fields=['disponible_le'])
+    for reprise in lignes.filter(points__lt=0).exclude(signalement=None).order_by('date'):
+        lignes.filter(
+            utilisateur_id=reprise.utilisateur_id, signalement_id=reprise.signalement_id,
+            nature=reprise.nature, disponible_le=None,
+        ).update(disponible_le=reprise.date)
+
+
+def simuler_paiements(generateur):
+    """
+    Téléphones vérifiés pour la plupart des citoyens, puis, mois après mois,
+    des demandes de paiement sur les points disponibles à ce moment-là :
+    payées (simulé) ou refusées quelques jours plus tard, les plus récentes
+    encore à traiter. Les réglages du site ne sont pas modifiés.
+    """
+    hasard, fin = generateur.hasard, generateur.fin
+    reglages = Reglages.charger()
+    admin = (
+        Utilisateur.objects.filter(Q(is_superuser=True) | Q(role__nom=ROLE_ADMINISTRATEUR), is_active=True)
+        .exclude(email__endswith='@' + DOMAINE_EMAIL).order_by('pk').first()
+    )
+    citoyens = list(Utilisateur.objects.filter(pk__in=[u.pk for u in generateur.citoyens]).order_by('date_joined'))
+    for rang, u in enumerate(citoyens):
+        # 62… chez Orange, 66… chez MTN
+        u.telephone = f"{'66' if rang % 3 == 0 else '62'}{rang + 1:07d}"
+        u.telephone_verifie = hasard.random() < PART_TELEPHONES_VERIFIES
+    Utilisateur.objects.bulk_update(citoyens, ['telephone', 'telephone_verifie'])
+
+    quartiers = {}
+    for ligne in (
+        Signalement.tous.filter(utilisateur__in=citoyens).values('utilisateur', 'quartier')
+        .annotate(n=Count('id')).order_by('utilisateur', '-n')
+    ):
+        quartiers.setdefault(ligne['utilisateur'], ligne['quartier'])
+
+    def libres(u, quand):
+        """Points disponibles à cette date, moins ceux déjà payés (demandes créées dans l'ordre des dates)."""
+        liberes = MouvementPoints.objects.filter(utilisateur=u, disponible_le__lte=quand).aggregate(t=Sum('points'))['t'] or 0
+        engages = DemandePaiement.objects.filter(
+            utilisateur=u, etat__in=[DemandePaiement.PAYEE, DemandePaiement.EN_ATTENTE],
+        ).aggregate(t=Sum('points'))['t'] or 0
+        return liberes - engages
+
+    budget_utilise = {}
+    notifications = []
+    annee, mois = DEBUT.year, DEBUT.month + 1
+    while (annee, mois) <= (fin.year, fin.month):
+        debut_mois = timezone.make_aware(datetime(annee, mois, 1))
+        suivant = timezone.make_aware(datetime(annee + mois // 12, mois % 12 + 1, 1))
+        for u in citoyens:
+            pct = fiabilite(u.nb_resolus, u.nb_juges)
+            if not u.telephone_verifie or (pct is not None and pct < reglages.fiabilite_minimum):
+                continue
+            quand = debut_mois + (min(suivant, fin) - debut_mois) * hasard.random()
+            # Une demande à la fois : la précédente doit être tranchée
+            derniere = DemandePaiement.objects.filter(utilisateur=u).order_by('-date_demande').first()
+            if derniere and (derniere.etat == DemandePaiement.EN_ATTENTE or derniere.date_traitement > quand):
+                continue
+            disponibles = libres(u, quand)
+            if disponibles < reglages.seuil_points or hasard.random() > CHANCE_DEMANDE_PAR_MOIS:
+                continue
+            points = (disponibles // 10) * 10 if hasard.random() < 0.7 else hasard.randrange(reglages.seuil_points, disponibles + 1, 10)
+            tirage = hasard.random()
+            if tirage < 0.15 and quartiers.get(u.pk):
+                moyen = DemandePaiement.CAGNOTTE
+            elif tirage < 0.3:
+                moyen = DemandePaiement.CREDIT
+            else:
+                moyen = DemandePaiement.MTN_MOMO if u.telephone.startswith('66') else DemandePaiement.ORANGE_MONEY
+            demande = DemandePaiement(
+                utilisateur=u, points=points, valeur_point=reglages.valeur_point,
+                montant=points * reglages.valeur_point, moyen=moyen, date_demande=quand,
+                telephone='' if moyen == DemandePaiement.CAGNOTTE else u.telephone,
+                quartier_id=quartiers.get(u.pk) if moyen == DemandePaiement.CAGNOTTE else None,
+            )
+            traitement = quand + timedelta(days=hasard.uniform(0.3, 3.5))
+            cle = (timezone.localtime(traitement).year, timezone.localtime(traitement).month)
+            if traitement > fin - timedelta(days=1) or quand > fin - timedelta(days=JOURS_SANS_DECISION):
+                demande.save()
+                continue
+            if budget_utilise.get(cle, 0) + demande.montant > reglages.budget_mensuel:
+                continue
+            demande.traitee_par, demande.date_traitement = admin, traitement
+            if hasard.random() < PART_REFUS_PAIEMENT:
+                demande.etat = DemandePaiement.REFUSEE
+                demande.motif_refus = hasard.choice(textes.MOTIFS_REFUS_PAIEMENT)
+                demande.save()
+                titre = "Demande de paiement refusée"
+                message = f"Motif : {demande.motif_refus} Vos {demande.points} points redeviennent disponibles."
+            else:
+                demande.etat = DemandePaiement.PAYEE
+                demande.save()
+                demande.reference = f"SIM-{PREFIXES_REFERENCE[moyen]}-{timezone.localtime(traitement):%Y%m}-{demande.pk:05d}"
+                demande.save(update_fields=['reference'])
+                budget_utilise[cle] = budget_utilise.get(cle, 0) + demande.montant
+                titre = "Votre paiement a été effectué (simulé)"
+                if moyen == DemandePaiement.CAGNOTTE:
+                    envoi = f"{gnf(demande.montant)} versés à la cagnotte de {demande.quartier.nom}."
+                else:
+                    envoi = f"{gnf(demande.montant)} envoyés par {demande.get_moyen_display()} au {telephone_masque(u.telephone)}."
+                message = f"{envoi} Référence {demande.reference}. {SIMULATION}"
+            notifications.append(Notification(
+                destinataire=u, type=Notification.PAIEMENT, titre=titre, message=message,
+                lien='/portefeuille', lue=traitement < fin - timedelta(days=3) or hasard.random() < 0.3,
+                date_creation=traitement,
+            ))
+        annee, mois = (annee, mois + 1) if mois < 12 else (annee + 1, 1)
+
+    # Demandes récentes, encore à traiter par l'administration
+    for u in citoyens:
+        pct = fiabilite(u.nb_resolus, u.nb_juges)
+        if not u.telephone_verifie or (pct is not None and pct < reglages.fiabilite_minimum):
+            continue
+        quand = fin - timedelta(days=hasard.uniform(0.2, JOURS_SANS_DECISION))
+        derniere = DemandePaiement.objects.filter(utilisateur=u).order_by('-date_demande').first()
+        if derniere and (derniere.etat == DemandePaiement.EN_ATTENTE or derniere.date_traitement > quand):
+            continue
+        disponibles = libres(u, quand)
+        if disponibles < reglages.seuil_points or hasard.random() > CHANCE_DEMANDE_RECENTE:
+            continue
+        points = (disponibles // 10) * 10
+        moyen = DemandePaiement.MTN_MOMO if u.telephone.startswith('66') else DemandePaiement.ORANGE_MONEY
+        DemandePaiement.objects.create(
+            utilisateur=u, points=points, valeur_point=reglages.valeur_point, montant=points * reglages.valeur_point,
+            moyen=moyen, telephone=u.telephone, date_demande=quand,
+        )
+    Notification.objects.bulk_create(notifications)
+    demandes = DemandePaiement.objects.filter(utilisateur__in=citoyens)
+    return {
+        'telephones': sum(u.telephone_verifie for u in citoyens),
+        'demandes': demandes.count(),
+        'payees': demandes.filter(etat=DemandePaiement.PAYEE).count(),
+        'refusees': demandes.filter(etat=DemandePaiement.REFUSEE).count(),
+        'a_traiter': demandes.filter(etat=DemandePaiement.EN_ATTENTE).count(),
+        'verse': demandes.filter(etat=DemandePaiement.PAYEE).aggregate(t=Sum('montant'))['t'] or 0,
+    }
 
 
 @contextmanager
@@ -1070,6 +1230,8 @@ class Command(BaseCommand):
             plans = generateur.planifier_tout()
             totaux = generateur.enregistrer(plans)
             totaux['points'] = attribuer_points()
+            dater_disponibilites()
+            totaux['paiements'] = simuler_paiements(generateur)
         generateur.ecrire_photos()
         self.bilan(generateur, plans, totaux)
 
@@ -1097,6 +1259,12 @@ class Command(BaseCommand):
             f"Est-ce vraiment réparé ? {totaux['verifications']} réponses d'habitants, "
             f"{totaux['faux_resolus']} faux « résolus » démasqués, "
             f"{totaux['contestations']} contestations à trancher."
+        )
+        p = totaux['paiements']
+        self.stdout.write(
+            f"Rémunération simulée : {p['telephones']} téléphones vérifiés, {p['demandes']} demandes de paiement "
+            f"({p['payees']} payées, {p['refusees']} refusées, {p['a_traiter']} à traiter), "
+            f"{gnf(p['verse'])} versés (simulé)."
         )
         self.stdout.write(self.style.SUCCESS(
             f"{len(plans)} signalements du {generateur.debut:%d/%m/%Y} au {generateur.fin:%d/%m/%Y}. "

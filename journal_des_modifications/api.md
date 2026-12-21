@@ -73,7 +73,7 @@ Toutes les erreurs ont la même forme :
 | POST | `/api/signalements/<id>/commentaires/` | Commenter (l'auteur du signalement est prévenu) |
 | DELETE | `/api/commentaires/<id>/` | Supprimer son commentaire |
 | GET | `/api/mes-signalements/` | Signalements de l'utilisateur connecté, y compris ceux retirés avec leur motif |
-| GET | `/api/transparence/` | Chiffres par service et par commune (`periode` : `30`, `90`, `365` ou vide) ; par service et au global : `faux_resolus`, `note_moyenne`, `nb_notes` |
+| GET | `/api/transparence/` | Chiffres par service et par commune (`periode` : `30`, `90`, `365` ou vide) ; par service et au global : `faux_resolus`, `note_moyenne`, `nb_notes` ; bloc `remuneration` (total versé, dons, citoyens payés, 12 derniers mois, 5 cagnottes de quartier), toutes périodes |
 | GET | `/api/classement/` | Les 20 citoyens qui ont le plus de points (`rang`, `utilisateur`, `points`, `resolus`, `niveau`, `est_moi`), `participants`, la place du citoyen connecté (`moi`), le barème, les niveaux (conditions, bonus, avantages) et `fiabilite_minimum`. Filtres facultatifs : `periode` (`tout` ou `mois`), `commune`, `quartier`, `service` (une valeur invalide est ignorée). Jamais la liste des signalements |
 
 ### Compte
@@ -89,6 +89,12 @@ Toutes les erreurs ont la même forme :
 | POST | `/api/compte/email/confirmer/` | Confirmer la nouvelle adresse avec le lien reçu |
 | GET | `/api/notifications/` | Ses notifications, paginées (`?non_lues=1`) |
 | POST | `/api/notifications/<id>/ouverte/` | Marque **cette** notification comme lue, quand son destinataire l'ouvre ; renvoie `non_lues`. Il n'y a plus de « tout marquer comme lu » (l'ancienne route `/api/notifications/lues/` est supprimée) : chaque notification doit être vue |
+| GET | `/api/portefeuille/` | **Portefeuille (lot 4, simulé)** : soldes (`disponibles`, `en_attente`, `reserves`, `payes`, `verse_gnf`), réglages publics, `conditions`, `peut_demander`, téléphone, moyens, demande en cours, `budget_epuise`, demandes, mois des relevés. Voir [remuneration-simulee.md](remuneration-simulee.md) |
+| POST | `/api/portefeuille/telephone/code/` | `{"telephone"}` : code de vérification renvoyé dans `code_simule` (SMS simulé), **seulement si `SMS_SIMULES`** ; sinon 503. 403 pour un compte de service |
+| POST | `/api/portefeuille/telephone/verifier/` | `{"code"}` : 10 minutes, 5 essais ; un numéro vérifié pour un seul compte |
+| POST | `/api/portefeuille/demandes/` | `{"points", "moyen", "quartier"}` (`credit`, `orange_money`, `mtn_momo`, `cagnotte`) ; 400 avec la condition manquante ; 403 pour un compte de service |
+| POST | `/api/portefeuille/demandes/<id>/annulation/` | Annuler sa demande encore en attente |
+| GET | `/api/portefeuille/releve/?mois=AAAA-MM` | Relevé PDF du mois (404 pour un mois sans relevé) |
 | GET | `/api/compte/points/` | Ses points : total, niveau (progression, niveau suivant avec les résolus et la fiabilité exigés), problèmes résolus, `fiabilite` (`pourcentage`, `resolus`, `juges`), `serie` (`en_cours`, `record`), `badges` (obtenus ou non, avec progression), barème, niveaux, historique paginé (`page`) |
 | POST | `/api/compte/mot-de-passe/` | Changer son mot de passe |
 | POST | `/api/compte/mot-de-passe/oublie/` | Demander un lien de réinitialisation |
@@ -122,6 +128,9 @@ ailleurs, les actions répondent 403 avec le code `hors_service`. Chaque
 | GET / POST | `/api/gestion/utilisateurs/` | Comptes (filtres `role`, `service`, `actif`) / **créer un compte** **(administrateur général)** |
 | GET / POST | `/api/gestion/utilisateurs/<id>/` | Voir / modifier un compte, son rôle et son service **(administrateur général)** |
 | POST | `/api/gestion/utilisateurs/<id>/activation/` | Activer / désactiver un compte **(administrateur général)** |
+| GET | `/api/gestion/paiements/` | Demandes de paiement (`?etat=en_attente` par défaut, `payee`, `refusee`, `annulee`, `toutes` ; `page`), budget du mois, réglages, compteurs ; chaque demande à traiter porte `alertes` (« même agent », jamais bloquante), `blocages` et `soldes` **(administrateur général)** |
+| POST | `/api/gestion/paiements/<id>/` | `{"decision": "valider" \| "refuser", "motif"}` : paiement simulé (référence `SIM-…`) ou refus motivé ; 400 si un blocage l'empêche **(administrateur général)** |
+| POST | `/api/gestion/paiements/reglages/` | `valeur_point`, `seuil_points`, `budget_mensuel`, `fiabilite_minimum` **(administrateur général)** |
 
 ## Service de l'interface par Django
 
@@ -135,15 +144,16 @@ ailleurs, les actions répondent 403 avec le code `hors_service`. Chaque
 - Les fichiers d'Angular (polices, images) sont dans `/ressources/` et non
   `/media/`, pour ne pas se mélanger avec les photos des signalements.
 
-## Tests (144)
+## Tests (161)
 
 | Fichier | Nombre | Ce qui est vérifié |
 |---|---|---|
 | `api/tests/test_public.py` | 33 | Référentiel, filtres et recherche (400 si filtre invalide), liste à nombre de requêtes constant, carte, rejetés et corbeille invisibles au public (sauf le rejet pour son auteur), auteur anonyme jamais envoyé, commentaires masqués absents, soumission avec photos allégées, 5 photos refusées, honeypot, faux fichier image, limite anti-spam, position hors Conakry refusée, votes (pas d'auto-vote, retrait possible), commentaires (longueur, limite, suppression par l'auteur), CSRF refusé en JSON, 404 JSON pour `/api/` inconnu, pages Angular servies par Django |
 | `api/tests/test_gestion.py` | 19 | Accès par rôle (visiteur, citoyen, agent de service, administrateur), superutilisateur protégé, impossible de se désactiver soi-même, désactivation puis réactivation, workflow des statuts (réouverture avec note, rejet seulement par la modération), actions proposées selon le workflow, motif obligatoire, rejet journalisé, corbeille avec journal conservé, PDF stockés hors de `/media/` et refusés aux citoyens |
 | `api/tests/test_services.py` | 34 | File limitée au service et compteurs du périmètre affiché, lecture seule ailleurs (`hors_service`), administrateur qui agit partout, tableaux de bord (service et général), agent sans service refusé, priorité et urgence décidées par le service, transfert, masquage journalisé, booléens stricts, photo « après » obligatoire, notifications à l'auteur et aux soutiens, image piégée refusée sans être décodée, le citoyen ne choisit ni priorité ni urgence, description limitée à 3 000 caractères, sous-catégorie sensible non publiée, signalements proches, doublons, anonymat préservé dans les commentaires, notification lue seulement quand on l'ouvre (pas celle d'un autre compte, plus de « tout lire »), agent de service qui ne peut pas signaler, lien de la notification de retrait, confirmation d'une nouvelle adresse (jeton falsifié refusé), préférence emails, création d'un agent par l'administrateur, seul un superutilisateur nomme un administrateur, délais réglés par le service, alerte des retards une seule fois, transparence |
-| `api/tests/test_demo.py` | 6 | Commande `generer_demo` : refusée si `DEBUG=False`, comptes des services et des citoyens avec leurs mots de passe, signalements cohérents (dates, photo « après » pour chaque résolu, historique, doublons, notifications, fichiers), réponses des habitants cohérentes (photo pour chaque « non », notes de l'auteur seulement, contestés jamais confirmés), relance refusée puis réinitialisation et suppression, vrais comptes jamais touchés |
+| `api/tests/test_demo.py` | 7 | Commande `generer_demo` : refusée si `DEBUG=False`, comptes des services et des citoyens avec leurs mots de passe, signalements cohérents (dates, photo « après » pour chaque résolu, historique, doublons, notifications, fichiers), réponses des habitants cohérentes (photo pour chaque « non », notes de l'auteur seulement, contestés jamais confirmés), portefeuilles cohérents (points disponibles datés, aucun solde négatif, numéros vérifiés uniques), relance refusée puis réinitialisation et suppression, vrais comptes jamais touchés |
 | `api/tests/test_verifications.py` | 12 | Réparation confirmée par les habitants : invitations, Sentinelle, une seule réponse, confirmation (tous oui ou 7 jours, commande `confirmer_resolutions`), note de l'auteur publiée, « non » sans photo refusé, contestation au tableau de bord et sur la carte, celui qui a résolu ne tranche pas, contestation confirmée (+10, rouvert) ou refusée (rien retiré), réouverture qui confirme, retrait du site, barème et badge |
+| `api/tests/test_remuneration.py` | 16 | Rémunération simulée : points en attente puis disponibles, reprise, vérification du téléphone (essais comptés, un numéro par compte, jamais de code hors développement), conditions, agents exclus, annulation, validation par l'administrateur général, refus motivé, budget du mois, fiabilité, alerte « même agent » non bloquante, réglages, relevé PDF, Transparence |
 | `api/tests/test_points.py` | 23 | Points des citoyens, deuxième étape : barème, quartier peu couvert, une seule fois par signalement, aucune pénalité (retrait, rejet, doublon) et anciennes pénalités rendues, fiabilité, 5 premiers qui confirment, exemplaire, niveaux par résolus, bonus de niveau, séries, badges, « Mes points », classements par période et par zone, signaleur vérifié, recalcul |
 | `api/tests/test_carte_gestion.py` | 7 | Carte de gestion : refusée au visiteur et au citoyen, ouverts du service par défaut (rejetés du service visibles), « tous les services » en lecture seule sans les rejets des autres, retards, urgences et compteurs, filtres par type et par zone, administrateur, carte publique inchangée |
 | `api/tests/test_compte.py` | 10 | Inscription puis activation par le lien, email en double, téléphone invalide, connexion, blocage après 5 échecs, déconnexion en POST uniquement, mot de passe oublié (même réponse pour une adresse inconnue), changement de mot de passe sans déconnexion, profil |

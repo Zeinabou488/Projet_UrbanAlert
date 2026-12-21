@@ -14,6 +14,7 @@ import {
   Megaphone, Menu, MessageCircle, Pencil, Phone, Plus, RefreshCw, RotateCcw, Route, Search, Send,
   Shield, ShieldCheck, Siren, SlidersHorizontal, ThumbsUp, Timer, Trash2, TrendingUp, TriangleAlert,
   Trophy, Undo2, Upload, User, UserPlus, Users, X, Zap, Star, Flame, BadgeCheck, Sunrise, Compass, Gauge,
+  Wallet, Banknote, PiggyBank, Smartphone,
 } from 'lucide';
 
 type NoeudIcone = [string, Record<string, string | number | undefined>][];
@@ -37,6 +38,7 @@ const ICONES: Record<string, NoeudIcone> = {
   utilisateur: User, inscription: UserPlus, utilisateurs: Users, croix: X, eclair: Zap,
   medaille: Award, trophee: Trophy, etoile: Star, flamme: Flame, verifie: BadgeCheck, aube: Sunrise,
   boussole: Compass, jauge: Gauge,
+  portefeuille: Wallet, billet: Banknote, cagnotte: PiggyBank, mobile: Smartphone,
 };
 
 /** Icône Font Awesome enregistrée en base (catégories) → icône Lucide. */

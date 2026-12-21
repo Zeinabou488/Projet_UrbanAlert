@@ -33,6 +33,7 @@ from points.services import (
     ajuster as ajuster_points,
     confirmateurs_eligibles,
     gagne_des_points,
+    liberer as liberer_points,
     niveau_de,
 )
 from signalements.models import STATUT_RESOLU, Signalement
@@ -163,6 +164,8 @@ def confirmer(signalement, quand=None):
         etat=Verification.RETENUE,
     )
     ajuster_points(signalement)
+    # Lot 4 : les points de ce signalement deviennent payables
+    liberer_points(signalement, signalement.date_confirmation)
 
 
 def confirmer_si_possible(signalement, maintenant=None):

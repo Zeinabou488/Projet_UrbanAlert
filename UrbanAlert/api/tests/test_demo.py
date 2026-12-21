@@ -112,6 +112,30 @@ class GenererDemoTests(TestCase):
             resolution_du=models.F('signalement__date_resolution'),
         ).exists())
 
+    def test_portefeuilles_coherents(self):
+        """Rémunération simulée : points en attente ou disponibles, demandes, téléphones."""
+        from points.models import MouvementPoints
+        from remuneration.models import DemandePaiement
+        from remuneration.services import points_libres
+
+        self.lancer()
+        lignes = MouvementPoints.objects.all()
+        # Bonus et faux « résolus » : disponibles ; en attente = réparation pas encore confirmée
+        self.assertFalse(lignes.filter(signalement=None, disponible_le=None).exists())
+        self.assertFalse(lignes.filter(disponible_le=None, signalement__date_confirmation__isnull=False).exists())
+        self.assertFalse(lignes.filter(disponible_le__lt=models.F('date')).exists())
+        citoyens = Utilisateur.objects.filter(role=None, email__endswith='@demo.urbanalert.test')
+        telephones = [u.telephone for u in citoyens.filter(telephone_verifie=True)]
+        self.assertTrue(telephones)
+        self.assertEqual(len(telephones), len(set(telephones)))
+        for u in citoyens:
+            self.assertGreaterEqual(points_libres(u), 0, u.username)
+            self.assertLessEqual(u.demandes_paiement.filter(etat='en_attente').count(), 1)
+        for d in DemandePaiement.objects.all():
+            self.assertTrue(d.utilisateur.telephone_verifie)
+            self.assertEqual(d.etat == 'payee', bool(d.reference))
+            self.assertEqual(d.montant, d.points * d.valeur_point)
+
     def test_relance_reinitialisation_et_suppression(self):
         self.lancer()
         with self.assertRaises(CommandError):

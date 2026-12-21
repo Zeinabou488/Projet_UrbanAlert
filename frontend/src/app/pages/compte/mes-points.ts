@@ -37,7 +37,10 @@ const ICONES_BADGES: Record<string, string> = {
     <section id="points" class="panneau points" aria-labelledby="titre-points">
       <div class="tete">
         <h2 id="titre-points">Mes points</h2>
-        <a routerLink="/classement" class="lien-classement"><ua-icone nom="trophee" [taille]="16" />Voir le classement</a>
+        <span class="liens-tete">
+          <a routerLink="/portefeuille" class="lien-classement"><ua-icone nom="portefeuille" [taille]="16" />Mon portefeuille</a>
+          <a routerLink="/classement" class="lien-classement"><ua-icone nom="trophee" [taille]="16" />Voir le classement</a>
+        </span>
       </div>
 
       @if (erreur()) {
@@ -173,6 +176,7 @@ const ICONES_BADGES: Record<string, string> = {
     .points { padding: clamp(1.25rem, 0.9rem + 1.5vw, 1.9rem); scroll-margin-top: calc(var(--entete, 64px) + 1rem); }
     .tete { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
     h2 { font-size: var(--t-lg); }
+    .liens-tete { display: inline-flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; }
     .lien-classement { display: inline-flex; align-items: center; gap: 0.35rem; font-size: var(--t-sm); font-weight: 700; }
 
     .resume { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 1.25rem 1.75rem; margin-top: 1.1rem; }

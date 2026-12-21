@@ -26,6 +26,7 @@ class Notification(models.Model):
     POINTS = 'points'            # points gagnés ou perdus (citoyen)
     VERIFICATION = 'verification'  # « Est-ce vraiment réparé ? » (citoyen)
     CONTESTATION = 'contestation'  # un habitant conteste une résolution (service)
+    PAIEMENT = 'paiement'          # demande de paiement (administration) ou sa décision (citoyen)
     TYPES = [
         (NOUVEAU, 'Nouveau signalement'),
         (STATUT, 'Changement de statut'),
@@ -38,6 +39,7 @@ class Notification(models.Model):
         (POINTS, 'Points'),
         (VERIFICATION, 'Vérification d\'une réparation'),
         (CONTESTATION, 'Contestation'),
+        (PAIEMENT, 'Paiement'),
     ]
 
     destinataire = models.ForeignKey(

@@ -203,3 +203,11 @@ COMMENTAIRES_RETARD = [
     "Toujours rien depuis mon signalement.",
     "Le délai est dépassé, quand allez-vous intervenir ?",
 ]
+
+
+# Refus d'une demande de paiement (rémunération simulée, lot 4)
+MOTIFS_REFUS_PAIEMENT = [
+    "Plusieurs signalements de ce compte ont été retirés ce mois-ci : nous vérifions avant de payer.",
+    "Le numéro indiqué ne répond pas au nom du compte. Mettez-le à jour puis refaites la demande.",
+    "Activité inhabituelle sur ce compte : demande suspendue le temps d'une vérification.",
+]

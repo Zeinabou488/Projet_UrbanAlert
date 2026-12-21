@@ -42,6 +42,7 @@ import { Avatar } from '../partage/outils';
           <a routerLink="/gestion/rapports" routerLinkActive="actif"><ua-icone nom="document" />Rapports PDF</a>
           @if (session.administrateur()) {
             <a routerLink="/gestion/utilisateurs" routerLinkActive="actif"><ua-icone nom="utilisateurs" />Comptes</a>
+            <a routerLink="/gestion/paiements" routerLinkActive="actif"><ua-icone nom="billet" />Paiements</a>
           }
         </nav>
 

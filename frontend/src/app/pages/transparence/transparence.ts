@@ -166,6 +166,61 @@ type Periode = '30' | '90' | '365' | '';
           </div>
         </section>
 
+        @let r = d.remuneration;
+        <section class="bloc remuneration" aria-labelledby="titre-remuneration">
+          <h2 id="titre-remuneration">Argent versé aux citoyens</h2>
+          <p class="texte-2 intro">
+            Les points gagnés quand un problème est résolu se changent en crédit, en mobile money ou en don pour un quartier
+            (1 point = {{ r.valeur_point }} GNF). <strong class="simule">Paiements simulés : aucun argent réel n'est versé pour l'instant.</strong>
+          </p>
+          @if (r.total) {
+            <div class="bilan">
+              <dl class="totaux">
+                <div><dt>Versé au total</dt><dd class="chiffres">{{ r.total | number }} <small>GNF</small></dd></div>
+                <div><dt>Dont dons aux cagnottes</dt><dd class="chiffres">{{ r.dons | number }} <small>GNF</small></dd></div>
+                <div><dt>Citoyens payés</dt><dd class="chiffres">{{ r.citoyens | number }}</dd></div>
+              </dl>
+              <figure class="mois-verses">
+                <figcaption>
+                  <span>Montant versé chaque mois, sur un an</span>
+                  <span class="legende">
+                    <span><i class="paiement" aria-hidden="true"></i>Crédit et mobile money</span>
+                    <span><i class="don" aria-hidden="true"></i>Dons aux cagnottes</span>
+                  </span>
+                </figcaption>
+                <ol class="colonnes-mois">
+                  @for (m of r.par_mois; track m.mois; let dernier = $last) {
+                    <li [attr.aria-label]="m.libelle + ' : ' + (m.total | number) + ' GNF versés, dont ' + (m.dons | number) + ' GNF de dons, ' + m.paiements + ' paiements'"
+                      [attr.title]="m.libelle + ' : ' + (m.total | number) + ' GNF (' + m.paiements + ' paiements)'">
+                      <span class="pile" [style.height.%]="hauteur(m.total, r)">
+                        @if (m.dons) { <span class="don" [style.flex-grow]="m.dons"></span> }
+                        @if (m.total - m.dons) { <span class="paiement" [style.flex-grow]="m.total - m.dons"></span> }
+                      </span>
+                      @if (dernier && m.total) { <span class="valeur chiffres" [style.bottom.%]="hauteur(m.total, r)">{{ m.total | number }}</span> }
+                      <span class="mois-court" aria-hidden="true">{{ m.libelle.slice(0, 3) }}</span>
+                    </li>
+                  }
+                </ol>
+              </figure>
+            </div>
+            @if (r.cagnottes.length) {
+              <h3 class="sous-titre">Cagnottes de quartier les plus soutenues</h3>
+              <ol class="cagnottes">
+                @for (c of r.cagnottes; track c.quartier + c.commune) {
+                  <li>
+                    <ua-icone nom="cagnotte" [taille]="18" />
+                    <span><strong>{{ c.quartier }}</strong> <span class="texte-3">{{ c.commune }}</span></span>
+                    <span class="chiffres">{{ c.total | number }} GNF</span>
+                    <span class="texte-3">{{ c.dons }} don{{ c.dons > 1 ? 's' : '' }}</span>
+                  </li>
+                }
+              </ol>
+            }
+          } @else {
+            <p class="texte-3">Aucun paiement versé pour l'instant.</p>
+          }
+        </section>
+
         <section class="methode" aria-labelledby="titre-methode">
           <h2 id="titre-methode">Comment lire ces chiffres</h2>
           <ul>
@@ -173,6 +228,7 @@ type Periode = '30' | '90' | '365' | '';
             <li><strong>En retard</strong> : problèmes encore ouverts dont l'échéance est dépassée.</li>
             <li><strong>Faux « résolus »</strong> : problèmes marqués résolus puis rouverts parce qu'un habitant a montré, photo à l'appui, qu'ils ne l'étaient pas.</li>
             <li><strong>Note des habitants</strong> : note de 1 à 5 donnée par l'auteur du signalement quand il vérifie la réparation.</li>
+            <li><strong>Argent versé</strong> : demandes de paiement validées par l'administration, toutes périodes confondues. Un citoyen ne peut demander que les points des réparations confirmées par les habitants.</li>
             <li>Les signalements rejetés (doublons, hors sujet) ne sont pas comptés. Les sujets sensibles sont comptés, sans jamais être détaillés.</li>
           </ul>
         </section>
@@ -205,6 +261,35 @@ type Periode = '30' | '90' | '365' | '';
     .note { display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap; }
     .note ua-icone { flex-shrink: 0; }
     .bloc { margin-bottom: 2.5rem; }
+    .simule { color: var(--ambre-texte); font-weight: 700; }
+    .bilan { display: grid; grid-template-columns: minmax(12rem, 0.6fr) minmax(0, 2fr); gap: 1.5rem 2.5rem; align-items: end; margin-top: 1.1rem; }
+    .totaux { display: flex; flex-direction: column; gap: 0.9rem; margin: 0; }
+    .totaux dt { color: var(--texte-2); font-size: var(--t-sm); font-weight: 650; }
+    .totaux dd { margin: 0.1rem 0 0; font-size: var(--t-xl); font-weight: 800; color: var(--encre); line-height: 1.1; }
+    .totaux small { font-size: var(--t-sm); color: var(--texte-2); font-weight: 650; }
+    .mois-verses { margin: 0; min-width: 0; }
+    .mois-verses figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.4rem 1rem; font-size: var(--t-sm); color: var(--texte-2); font-weight: 650; }
+    .legende { display: inline-flex; flex-wrap: wrap; gap: 0.3rem 1rem; font-weight: 500; }
+    .legende > span { display: inline-flex; align-items: center; gap: 0.35rem; }
+    .legende i { width: 10px; height: 10px; border-radius: 3px; }
+    .paiement { background: var(--mangrove); }
+    .don { background: repeating-linear-gradient(135deg, var(--lagune) 0 3px, color-mix(in srgb, var(--lagune) 55%, white) 3px 6px); }
+    .colonnes-mois { list-style: none; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; height: 170px;
+      margin: 0.8rem 0 0; padding: 0 0 1.4rem; border-bottom: 1px solid var(--trait); position: relative; }
+    .colonnes-mois li { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; }
+    .pile { display: flex; flex-direction: column; gap: 2px; width: 100%; max-width: 34px; min-height: 0; border-radius: 4px 4px 0 0; overflow: hidden;
+      transition: filter var(--d-court) var(--ease); }
+    .colonnes-mois li:hover .pile { filter: brightness(1.12); }
+    .pile span { min-height: 2px; }
+    .valeur { position: absolute; right: 0; transform: translateY(-4px); font-size: var(--t-xs); font-weight: 750; color: var(--encre); white-space: nowrap; }
+    .mois-court { position: absolute; bottom: -1.3rem; font-size: var(--t-xs); color: var(--texte-3); }
+    .sous-titre { margin-top: 1.6rem; font-size: var(--t-md); }
+    .cagnottes { list-style: none; margin: 0.5rem 0 0; padding: 0; max-width: 40rem; }
+    .cagnottes li { display: grid; grid-template-columns: auto 1fr auto auto; gap: 0.75rem; align-items: center; padding: 0.55rem 0;
+      border-top: 1px solid var(--trait); font-size: var(--t-sm); }
+    .cagnottes li:first-child { border-top: 0; }
+    .cagnottes ua-icone { color: var(--lagune-texte); }
+    @media (max-width: 760px) { .bilan { grid-template-columns: 1fr; } .totaux { flex-direction: row; flex-wrap: wrap; gap: 1rem 2rem; } }
     .bloc h2 { font-size: var(--t-xl); }
     .intro { margin-top: 0.3rem; max-width: 65ch; }
     .defilement { margin-top: 1rem; overflow-x: auto; border: 1px solid var(--trait); border-radius: var(--r-l); background: var(--surface); }
@@ -246,6 +331,12 @@ type Periode = '30' | '90' | '365' | '';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PageTransparence {
+  /** Hauteur d'une colonne : part du mois le plus versé */
+  protected hauteur(total: number, r: Transparence['remuneration']) {
+    const max = Math.max(...r.par_mois.map((m) => m.total));
+    return max ? Math.max(total ? 2 : 0, (total * 100) / max) : 0;
+  }
+
   private readonly api = inject(Api);
   protected readonly iconeCat = iconeCategorie;
   protected readonly d = signal<Transparence | null>(null);
