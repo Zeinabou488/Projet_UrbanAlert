@@ -14,7 +14,7 @@ historique qui sert de base à la rémunération (lot 4) : chaque ligne y est
 | Première étape : barème, niveaux par points, classement global | 16 décembre 2026 | `carte-accueil-et-points` | Fusionnée dans `main` (pull request #7) |
 | **Deuxième étape** (lot 2 de la [feuille de route](feuille-de-route.md)) : plus aucune pénalité, fiabilité, confirmations, exemplaire, quartier peu couvert, séries, niveaux par résolus, bonus de niveau, badges, classements par période et par zone | 19 et 20 décembre 2026 | `points-acte-2` | Fusionnée dans `main` (pull request #9) |
 | **Réparation confirmée** (lot 3) : +3 pour une réparation vérifiée avec photo, +10 pour un faux « résolu » démasqué, badge Vérificateur, avantage Sentinelle. Détail : [reparation-confirmee.md](reparation-confirmee.md) | 20 décembre 2026 | `reparation-confirmee` | Fusionnée dans `main` (pull request #10) |
-| **Rémunération simulée** (lot 4) : points en attente ou disponibles, portefeuille, demandes de paiement (crédit, Orange Money, MTN MoMo, cagnotte de quartier), validation par l'administrateur général, relevé PDF. Détail : [remuneration-simulee.md](remuneration-simulee.md) | 21 décembre 2026 | `remuneration-simulee` | Pull request #11, à relire |
+| **Rémunération simulée** (lot 4) : points en attente ou disponibles, portefeuille, demandes de paiement (crédit, Orange Money, MTN MoMo, cagnotte de quartier), validation par l'administrateur général, relevé PDF. Détail : [remuneration-simulee.md](remuneration-simulee.md) | 21 décembre 2026 | `remuneration-simulee` | Fusionnée dans `main` (pull request #11) |
 
 Toutes les règles de la deuxième étape ont été **décidées par Ibrahima** le
 19 décembre 2026 (il a pris mes propositions pour les questions Q1, Q2, Q5,

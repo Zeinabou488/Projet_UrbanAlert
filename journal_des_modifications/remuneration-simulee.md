@@ -1,6 +1,7 @@
 # Rémunération simulée des citoyens (lot 4)
 
-Branche `remuneration-simulee`, pull request #11 (à relire). Règles validées par
+Branche `remuneration-simulee`, fusionnée dans `main` le 21 décembre 2026
+(pull request #11). Règles validées par
 Ibrahima le 19 décembre 2026 (feuille de route, lot 4, questions Q12 à Q15).
 
 **Tout est simulé, en local.** Aucun argent n'est versé, aucun SMS n'est
