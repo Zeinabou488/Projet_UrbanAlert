@@ -12,14 +12,14 @@ Elle est réécrite à chaque décision et à chaque lot terminé.
 
 ## Ordre de travail validé
 
-Lots 1, 2 et 3 (faits), lot 4 (fait, pull request à relire), puis lots 5 à 9.
+Lots 1, 2 et 3 (faits), lot 4 (fait, pull request #11 à relire), puis lots 5 à 9.
 
 | Lot | Contenu | État |
 |---|---|---|
 | 1 | Carte de gestion | ✅ Fusionné dans `main` (pull request #8) |
 | 2 | Points, deuxième étape : fiabilité, nouveaux gains, niveaux, badges, classements | ✅ Fusionné dans `main` (pull request #9) |
 | 3 | Réparation confirmée par les habitants, contestation d'un faux « résolu » | ✅ Fusionné dans `main` (pull request #10) |
-| 4 | Rémunération simulée | ✅ Fait sur la branche `remuneration-simulee` (pull request à relire) |
+| 4 | Rémunération simulée | ✅ Fait sur la branche `remuneration-simulee` (pull request #11, à relire) |
 | 5 | Missions et signaleurs certifiés | À faire |
 | 6 | Rôles (administrateur de service, agent) et file de travail des agents | À faire |
 | 7 | Citoyens : profil public, alerte de quartier, suivi, recherche, partage, recherche près de soi, position automatique | À faire |
