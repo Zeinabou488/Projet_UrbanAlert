@@ -12,14 +12,14 @@ Elle est réécrite à chaque décision et à chaque lot terminé.
 
 ## Ordre de travail validé
 
-Lots 1, 2 et 3 (faits), puis lot 4, puis lots 5 à 9.
+Lots 1, 2 et 3 (faits), lot 4 (fait, pull request #11 à relire), puis lots 5 à 9.
 
 | Lot | Contenu | État |
 |---|---|---|
 | 1 | Carte de gestion | ✅ Fusionné dans `main` (pull request #8) |
 | 2 | Points, deuxième étape : fiabilité, nouveaux gains, niveaux, badges, classements | ✅ Fusionné dans `main` (pull request #9) |
 | 3 | Réparation confirmée par les habitants, contestation d'un faux « résolu » | ✅ Fusionné dans `main` (pull request #10) |
-| 4 | Rémunération simulée | À faire |
+| 4 | Rémunération simulée | ✅ Fait sur la branche `remuneration-simulee` (pull request #11, à relire) |
 | 5 | Missions et signaleurs certifiés | À faire |
 | 6 | Rôles (administrateur de service, agent) et file de travail des agents | À faire |
 | 7 | Citoyens : profil public, alerte de quartier, suivi, recherche, partage, recherche près de soi, position automatique | À faire |
@@ -83,7 +83,7 @@ Fusionné dans `main` le 20 décembre 2026 (pull request #10). Détail complet d
    - contestation **refusée** (photo d'un autre endroit, travaux bien
      faits) : rien ne change, aucun point retiré.
 5. **Oui**, ou **7 jours** sans réponse : la résolution est confirmée et
-   les points deviennent définitifs (lot 4).
+   les points deviennent disponibles pour un paiement (fait au lot 4).
 6. L'auteur note le service de 1 à 5 étoiles avec un mot ; moyenne sur la
    page Transparence.
 
@@ -102,7 +102,11 @@ Précisions apportées en le construisant :
 - Une commande quotidienne, `confirmer_resolutions`, confirme les
   réparations échues.
 
-## Lot 4 : rémunération (simulée en local)
+## Lot 4 : rémunération (simulée en local) ✅
+
+Fait sur la branche `remuneration-simulee`. Détail complet dans
+[remuneration-simulee.md](remuneration-simulee.md). Ce qui était décidé
+(avec les réponses Q12 à Q15) :
 
 | Élément | Décision |
 |---|---|
@@ -110,12 +114,28 @@ Précisions apportées en le construisant :
 | Valeur | 1 point = 10 GNF, réglable par l'administrateur |
 | Seuil | À partir de 500 points disponibles (5 000 GNF) |
 | Fréquence | **À tout moment** dès que le seuil est atteint |
-| Moyens | Crédit téléphonique, don à une cagnotte de quartier ; Orange Money et MTN MoMo : Q12 |
-| Validation | Chaque demande validée ou refusée avec motif (par qui : Q14) ; relevé PDF mensuel pour chaque citoyen |
+| Moyens | Crédit téléphonique, don à une cagnotte de quartier, Orange Money et MTN MoMo (Q12, simulés) |
+| Validation | Chaque demande validée ou refusée avec motif, par l'administrateur principal (Q14) ; relevé PDF mensuel pour chaque citoyen |
 | Budget | Enveloppe mensuelle réglable ; épuisée, les demandes attendent le mois suivant |
-| Fraude | Un seul compte par numéro de téléphone ; demandes bloquées si la fiabilité baisse ; **pas de plafond de points par jour** ; alerte « toujours le même agent » : Q15 |
-| Conditions | Q13 |
+| Fraude | Un seul compte par numéro de téléphone ; demandes bloquées si la fiabilité baisse ; **pas de plafond de points par jour** ; alerte « toujours le même agent » pour l'administrateur, sans rien bloquer (Q15) |
+| Conditions | Email confirmé, téléphone vérifié (code affiché en local), fiabilité ≥ 80 % (Q13) |
 | Transparence | Total versé chaque mois affiché sur la page Transparence |
+
+Précisions apportées en le construisant :
+
+- Une seule demande **en attente** à la fois ; le citoyen peut l'annuler
+  avant la décision.
+- Les points d'un signalement deviennent disponibles à la **confirmation
+  de la réparation** (lot 3) ; une fois disponibles, ils le restent.
+- La fiabilité ne bloque pas tant qu'elle n'est pas mesurée (moins de
+  5 signalements jugés).
+- Alerte « toujours le même agent » : au moins 5 problèmes résolus, dont
+  au moins 75 % marqués « résolu » par le même compte.
+- Le code du téléphone n'est affiché qu'en développement (`SMS_SIMULES`) ;
+  en production, il faudra une passerelle SMS.
+- Les réglages (valeur du point, seuil, budget, fiabilité minimum) sont
+  déjà modifiables sur la page Paiements ; le lot 8 gardera les réglages
+  des autres points.
 
 ## Lot 5 : missions et signaleurs certifiés
 

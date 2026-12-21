@@ -77,6 +77,15 @@ class Role(models.Model):
 class Utilisateur(AbstractUser):
 
 
+    class Meta(AbstractUser.Meta):
+        constraints = [
+            # Un seul compte par numéro de téléphone vérifié (lot 4, fraude)
+            models.UniqueConstraint(
+                fields=['telephone'], condition=models.Q(telephone_verifie=True),
+                name='un_compte_par_telephone_verifie',
+            ),
+        ]
+
     # =========================
     # CHAMP TELEPHONE
     # =========================
@@ -179,6 +188,11 @@ class Utilisateur(AbstractUser):
     # dans le site restent toujours actives.
     recevoir_emails = models.BooleanField(default=True)
 
+    # Lot 4 (rémunération) : numéro confirmé par un code reçu par SMS
+    # (simulé en local). Un numéro ne peut être vérifié que sur un seul
+    # compte : c'est lui qui reçoit les paiements.
+    telephone_verifie = models.BooleanField(default=False)
+
     # Total des points gagnés (citoyens), recopié depuis l'historique
     # points.MouvementPoints à chaque mouvement : voir points/services.py
     points = models.IntegerField(default=0)
@@ -260,3 +274,30 @@ class Utilisateur(AbstractUser):
             self.est_agent
             and signalement.sous_categorie.categorie_id == self.service_id
         )
+
+
+# =========================
+# CODE DE VÉRIFICATION DU TÉLÉPHONE (lot 4)
+# =========================
+
+class CodeTelephone(models.Model):
+    """
+    Dernier code envoyé pour vérifier un numéro. Seule une empreinte du
+    code est gardée ; il expire après 10 minutes et 5 essais.
+    """
+
+    utilisateur = models.OneToOneField(
+        Utilisateur, on_delete=models.CASCADE, related_name='code_telephone',
+    )
+    telephone = models.CharField(max_length=9)
+    empreinte = models.CharField(max_length=64)
+    expire_le = models.DateTimeField()
+    essais = models.PositiveSmallIntegerField(default=0)
+    date_envoi = models.DateTimeField()
+
+    class Meta:
+        verbose_name = "code de vérification du téléphone"
+        verbose_name_plural = "codes de vérification du téléphone"
+
+    def __str__(self):
+        return f"{self.utilisateur} : {self.telephone}"

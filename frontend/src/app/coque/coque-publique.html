@@ -35,6 +35,7 @@
             @if (u.gagne_des_points) {
               <a cdkMenuItem routerLink="/profil" fragment="points"><ua-icone nom="medaille" [taille]="18" />Mes points
                 <span class="menu-points chiffres">{{ u.points }}</span></a>
+              <a cdkMenuItem routerLink="/portefeuille"><ua-icone nom="portefeuille" [taille]="18" />Mon portefeuille</a>
             }
             @if (!u.est_agent) {
               <a cdkMenuItem routerLink="/mes-signalements"><ua-icone nom="liste" [taille]="18" />Mes signalements</a>
@@ -74,6 +75,9 @@
         }
         <a routerLink="/notifications" routerLinkActive="actif"><ua-icone nom="cloche" />Notifications
           @if (u.notifications_non_lues) { <span class="nb-mobile">{{ u.notifications_non_lues }}</span> }</a>
+        @if (u.gagne_des_points) {
+          <a routerLink="/portefeuille" routerLinkActive="actif"><ua-icone nom="portefeuille" />Mon portefeuille</a>
+        }
         <a routerLink="/profil" routerLinkActive="actif"><ua-icone nom="utilisateur" />Mon profil</a>
         @if (u.est_gestionnaire) {
           <a routerLink="/gestion"><ua-icone nom="tableau" />Espace de gestion</a>
@@ -112,6 +116,7 @@
       @if (session.connecte()) {
         @if (session.peutSignaler()) {
           <a routerLink="/mes-signalements">Mes signalements</a>
+          <a routerLink="/portefeuille">Mon portefeuille</a>
         }
         <a routerLink="/profil">Mon profil</a>
       } @else {

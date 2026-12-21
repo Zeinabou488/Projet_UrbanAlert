@@ -7,6 +7,7 @@ from django.urls import path, re_path
 from . import vues_compte as compte
 from . import vues_gestion as gestion
 from . import vues_publiques as public
+from . import vues_remuneration as remuneration
 from .outils import route_inconnue
 
 urlpatterns = [
@@ -43,6 +44,14 @@ urlpatterns = [
     path('compte/mot-de-passe/oublie/', compte.mot_de_passe_oublie, name='api_mot_de_passe_oublie'),
     path('compte/mot-de-passe/reinitialiser/', compte.reinitialiser_mot_de_passe, name='api_reinitialiser'),
 
+    # Portefeuille du citoyen (rémunération simulée, lot 4)
+    path('portefeuille/', remuneration.portefeuille, name='api_portefeuille'),
+    path('portefeuille/telephone/code/', remuneration.telephone_code, name='api_telephone_code'),
+    path('portefeuille/telephone/verifier/', remuneration.telephone_verifier, name='api_telephone_verifier'),
+    path('portefeuille/demandes/', remuneration.demandes, name='api_demandes_paiement'),
+    path('portefeuille/demandes/<int:pk>/annulation/', remuneration.demande_annulation, name='api_annuler_paiement'),
+    path('portefeuille/releve/', remuneration.releve, name='api_releve'),
+
     # Gestion (agents des services et administrateur général)
     path('gestion/tableau-de-bord/', gestion.tableau_de_bord, name='api_tableau_de_bord'),
     path('gestion/signalements/', gestion.signalements, name='api_gestion_signalements'),
@@ -64,6 +73,9 @@ urlpatterns = [
     path('gestion/utilisateurs/', gestion.utilisateurs, name='api_utilisateurs'),
     path('gestion/utilisateurs/<int:pk>/', gestion.utilisateur, name='api_utilisateur'),
     path('gestion/utilisateurs/<int:pk>/activation/', gestion.activation_compte, name='api_activation_compte'),
+    path('gestion/paiements/', remuneration.paiements, name='api_paiements'),
+    path('gestion/paiements/reglages/', remuneration.reglages_paiements, name='api_reglages_paiements'),
+    path('gestion/paiements/<int:pk>/', remuneration.paiement, name='api_paiement'),
 
     # Toute autre adresse /api/... : 404 en JSON (jamais la page Angular)
     re_path(r'^(?P<chemin>.*)$', route_inconnue),

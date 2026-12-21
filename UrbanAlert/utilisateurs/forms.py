@@ -88,6 +88,9 @@ class ProfilForm(ValidationCompteMixin, forms.ModelForm):
         utilisateur = super().save(commit=False)
         if self.cleaned_data.get('retirer_photo') and not self.files.get('photo_profil'):
             utilisateur.photo_profil = None
+        if 'telephone' in self.changed_data:
+            # Nouveau numéro : il faudra le vérifier de nouveau (lot 4)
+            utilisateur.telephone_verifie = False
         demande = self.cleaned_data.get('email', '')
         if demande and demande.lower() != (self.email_actuel or '').lower():
             utilisateur.nouvel_email = demande

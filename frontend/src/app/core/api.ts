@@ -21,7 +21,12 @@ import {
   DetailPublic,
   ErreurApi,
   Filtres,
+  CodeTelephone,
+  FiltreDemandes,
   MesPoints,
+  MoyenPaiement,
+  ListePaiements,
+  Portefeuille,
   MesSignalements,
   Page,
   PageGestion,
@@ -159,6 +164,17 @@ export class Api {
   }
   mesPoints(page = 1) { return this.get<MesPoints>('compte/points/', parametres({ page })); }
 
+  // --- Portefeuille (rémunération simulée, lot 4) ---
+  portefeuille() { return this.get<Portefeuille>('portefeuille/'); }
+  /** SMS simulé : la réponse contient le code, affiché à l'écran en local. */
+  envoyerCodeTelephone(telephone: string) { return this.post<CodeTelephone>('portefeuille/telephone/code/', { telephone }); }
+  verifierTelephone(code: string) { return this.post<Portefeuille>('portefeuille/telephone/verifier/', { code }); }
+  demanderPaiement(points: number, moyen: MoyenPaiement, quartier: number | null) {
+    return this.post<Portefeuille>('portefeuille/demandes/', { points, moyen, quartier });
+  }
+  annulerDemande(id: number) { return this.post<Portefeuille>(`portefeuille/demandes/${id}/annulation/`); }
+  urlReleve(mois: string) { return `/api/portefeuille/releve/?mois=${encodeURIComponent(mois)}`; }
+
   // --- Gestion ---
   tableauDeBord() { return this.get<TableauDeBord>('gestion/tableau-de-bord/'); }
   signalementsGestion(filtres: Filtres) { return this.get<PageGestion>('gestion/signalements/', parametres(filtres)); }
@@ -211,6 +227,16 @@ export class Api {
   utilisateur(id: number) { return this.get<UtilisateurGestion>(`gestion/utilisateurs/${id}/`); }
   creerCompte(corps: Record<string, unknown>) { return this.post<UtilisateurGestion>('gestion/utilisateurs/', corps); }
   modifierUtilisateur(id: number, formulaire: FormData) { return this.post<UtilisateurGestion>(`gestion/utilisateurs/${id}/`, formulaire); }
+  paiements(etat: FiltreDemandes = 'en_attente', page = 1) {
+    return this.get<ListePaiements>('gestion/paiements/', parametres({ etat, page }));
+  }
+  /** Les filtres de la liste restent ceux de la page affichée. */
+  deciderPaiement(id: number, decision: 'valider' | 'refuser', motif: string, etat: FiltreDemandes, page: number) {
+    return this.post<ListePaiements>(`gestion/paiements/${id}/?${parametres({ etat, page })}`, { decision, motif });
+  }
+  reglerPaiements(reglages: Record<string, number>, etat: FiltreDemandes, page: number) {
+    return this.post<ListePaiements>(`gestion/paiements/reglages/?${parametres({ etat, page })}`, reglages);
+  }
   activerCompte(id: number, actif: boolean) {
     return this.post<UtilisateurGestion>(`gestion/utilisateurs/${id}/activation/`, { actif });
   }

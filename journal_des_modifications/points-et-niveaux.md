@@ -6,13 +6,15 @@ problème parmi les premiers, envoyer un signalement exemplaire, signaler
 dans un quartier oublié, revenir chaque semaine. Les points placent le
 citoyen dans des **classements** ; son **niveau** dépend du nombre de
 problèmes résolus et de sa **fiabilité**. Chaque mouvement est écrit dans un
-historique qui sert de base à la future rémunération (lot 4).
+historique qui sert de base à la rémunération (lot 4) : chaque ligne y est
+**en attente** ou **disponible** pour un paiement.
 
 | Étape | Date | Branche | État |
 |---|---|---|---|
 | Première étape : barème, niveaux par points, classement global | 16 décembre 2026 | `carte-accueil-et-points` | Fusionnée dans `main` (pull request #7) |
 | **Deuxième étape** (lot 2 de la [feuille de route](feuille-de-route.md)) : plus aucune pénalité, fiabilité, confirmations, exemplaire, quartier peu couvert, séries, niveaux par résolus, bonus de niveau, badges, classements par période et par zone | 19 et 20 décembre 2026 | `points-acte-2` | Fusionnée dans `main` (pull request #9) |
 | **Réparation confirmée** (lot 3) : +3 pour une réparation vérifiée avec photo, +10 pour un faux « résolu » démasqué, badge Vérificateur, avantage Sentinelle. Détail : [reparation-confirmee.md](reparation-confirmee.md) | 20 décembre 2026 | `reparation-confirmee` | Fusionnée dans `main` (pull request #10) |
+| **Rémunération simulée** (lot 4) : points en attente ou disponibles, portefeuille, demandes de paiement (crédit, Orange Money, MTN MoMo, cagnotte de quartier), validation par l'administrateur général, relevé PDF. Détail : [remuneration-simulee.md](remuneration-simulee.md) | 21 décembre 2026 | `remuneration-simulee` | Pull request #11, à relire |
 
 Toutes les règles de la deuxième étape ont été **décidées par Ibrahima** le
 19 décembre 2026 (il a pris mes propositions pour les questions Q1, Q2, Q5,
@@ -33,6 +35,10 @@ plutôt `generer_demo`, qui recalcule tout et date chaque gain du jour où il
 a été mérité (voir [donnees-de-demonstration.md](donnees-de-demonstration.md)).
 
 ## 1. Règle générale : on ne retire jamais de points
+
+(Payer des points ne les retire pas non plus : le total, le niveau et le
+classement restent les mêmes. Le portefeuille du lot 4 décompte à part ce
+qui a déjà été payé.)
 
 - Un **rejet** ne coûte rien. Un **doublon** non plus.
 - Un signalement **retiré du site** (faux ou abusif) ne coûte rien non
@@ -208,7 +214,10 @@ vérifié » ; recalcul sans double compte ni notification.
 
 ## 10. Pas encore fait
 
-- **La rémunération** (lot 4) : rien n'est payé.
+- ~~La rémunération (lot 4)~~ : faite, simulée, voir
+  [remuneration-simulee.md](remuneration-simulee.md). Un point lié à un
+  signalement devient payable quand les habitants ont confirmé la
+  réparation.
 - Les avantages marqués « bientôt » (§ 3) arrivent avec les lots 5 et 6 ;
   « signaler un doublon » et « masquer un commentaire » pour les citoyens
   restent à construire. (Le badge Vérificateur et l'avantage Sentinelle

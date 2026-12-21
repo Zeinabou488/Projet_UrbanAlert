@@ -171,3 +171,34 @@ L'administration technique de Django est à `/console-django/` (réglable par
 Elle n'est pas nécessaire au quotidien : comptes, délais et signalements se
 gèrent depuis l'espace **Gestion** du site. Reste à faire en production :
 limiter son accès (adresse IP, VPN) et ajouter une double authentification.
+
+## 11. Rémunération simulée (lot 4)
+
+Détail dans [remuneration-simulee.md](remuneration-simulee.md). Aucun argent
+réel ni service extérieur, mais les protections sont déjà celles d'un vrai
+paiement :
+
+- **Seul l'administrateur général** valide, refuse ou règle les paiements
+  (403 pour un agent de service) ; les comptes des
+  services n'ont pas de portefeuille.
+- **Code du téléphone** : 6 chiffres, valable 10 minutes, 5 essais, un
+  nouveau code au plus par minute ; seule une **empreinte** du code est en
+  base. Un défaut trouvé par les tests est corrigé : le refus d'un mauvais
+  code annulait aussi l'essai compté, donc les essais étaient illimités.
+- Le code n'est renvoyé par l'API (« SMS simulé ») que si **`SMS_SIMULES`**
+  est vrai, ce qui n'est le cas par défaut qu'avec `DEBUG=True`. En
+  production, la vérification répond « pas encore disponible » tant qu'il
+  n'y a pas de passerelle SMS.
+- **Un numéro vérifié = un seul compte** (contrainte en base) ; changer de
+  numéro retire la vérification.
+- **Une seule demande en attente** par citoyen et **montant = points ×
+  valeur** : contraintes en base. Les demandes sont traitées sous verrou
+  (deux validations simultanées ne paient pas deux fois, deux demandes
+  simultanées ne réservent pas deux fois les mêmes points).
+- Paiement **bloqué** si la fiabilité tombe sous le minimum, si le compte
+  est désactivé, si le numéro n'est plus vérifié, si les points ne couvrent
+  plus la demande ou si le budget du mois est épuisé. L'alerte « toujours
+  le même agent » est affichée sans rien bloquer (Q15).
+- Relevé PDF : seulement pour soi, numéro masqué (`620 •• •• 56`).
+- Demandes et réglages en lecture seule dans l'administration Django (pas
+  de suppression).

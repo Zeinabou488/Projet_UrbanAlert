@@ -35,6 +35,11 @@ SECRET_KEY = env('SECRET_KEY')
 # Désactivé par défaut : ne s'active que si DEBUG=True dans le .env
 DEBUG = env.bool('DEBUG', default=False)
 
+# Rémunération (lot 4) : aucun SMS n'est envoyé, le code de vérification du
+# téléphone est affiché à l'écran. Jamais en production : sans passerelle
+# SMS, la vérification y est simplement indisponible.
+SMS_SIMULES = env.bool('SMS_SIMULES', default=DEBUG)
+
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['localhost', '127.0.0.1'])
 
 
@@ -56,6 +61,7 @@ INSTALLED_APPS = [
     'rapports',
     'notifications',
     'points',
+    'remuneration',
     'api',
 ]
 

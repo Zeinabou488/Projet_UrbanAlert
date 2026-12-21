@@ -116,9 +116,10 @@ enlevé de l'en-tête et de la barre de gestion).
 | `/signalements/:id` | Détail : photos avec agrandissement, **avant / après** une fois résolu, service chargé et échéance (badge « En retard »), bandeau « doublon de… », « Moi aussi, je l'ai vu » (pas pour l'auteur), partage, suivi des étapes, mini-carte (le lien « Ouvrir dans OpenStreetMap » a été retiré), discussion ; une fois résolu, **bloc « Est-ce vraiment réparé ? »** (trois étapes, oui / non, photo, étoiles pour l'auteur, ancre `#verification`, voir [reparation-confirmee.md](reparation-confirmee.md)) |
 | `/signaler` | **Visiteurs et citoyens seulement** (un agent de service est renvoyé vers la gestion). Formulaire en 4 étapes (le problème, le lieu, les détails, vérification) : 9 catégories puis le type précis, **service destinataire et délai affichés**, **signalements semblables à moins de 100 m proposés** (bouton « Moi aussi »), avertissement pour les sujets sensibles non publiés ; plus de choix de priorité ni d'urgence ; description de 15 à 3 000 caractères ; brouillon conservé si on recharge la page, géolocalisation, jusqu'à 4 photos, barre de progression |
 | `/carte` | Carte plein écran avec filtres (panneau à gauche, boutons + et − en haut à droite pour ne pas le chevaucher) (statuts, urgences, catégories avec leur nombre) ; ne charge que la zone affichée et **regroupe les points** quand ils sont nombreux (pastille chiffrée, un clic zoome dessus) |
-| `/transparence` | Chiffres publics par service et par commune (30 jours, 3 mois, 12 mois, depuis le début), en cartes sur téléphone ; **faux « résolus »** démasqués par les habitants et **note** des auteurs, au global et par service |
+| `/transparence` | Chiffres publics par service et par commune (30 jours, 3 mois, 12 mois, depuis le début), en cartes sur téléphone ; **faux « résolus »** démasqués par les habitants et **note** des auteurs, au global et par service ; bloc **« Argent versé aux citoyens »** (lot 4, simulé) : totaux, colonnes du montant versé chaque mois sur un an (mobile money et crédit en vert, dons en bleu rayé, montant au survol), cagnottes de quartier les plus soutenues |
 | `/classement` | **Classement des citoyens** : filtres période (depuis le début, mois en cours), commune, quartier, service ; les 20 premiers (rang, podium, niveau avec la coche « signaleur vérifié », problèmes résolus, points), nombre de citoyens classés et portée, « Votre place », barème, niveaux avec conditions, bonus et avantages (« bientôt » pour ceux à venir). Voir [points-et-niveaux.md](points-et-niveaux.md) |
 | `/notifications` | Notifications du compte (aussi par la cloche de l'en-tête, rafraîchie chaque minute). **Une notification devient lue quand on l'ouvre**, et seulement ainsi : plus de « Tout marquer comme lu » ni de bouton « Marquer comme lue » ; un badge « N à lire » les compte |
+| `/portefeuille` | **Mon portefeuille** (citoyens, lot 4, simulé) : bandeau « Paiement simulé », montant disponible en GNF, barre des points (disponibles, en attente rayés, demandés, payés), conditions, **vérification du téléphone** (code dans une bulle « SMS simulé »), demande (curseur, quatre moyens en cartes, commune et quartier pour une cagnotte, fenêtre de confirmation), demande en cours avec **Annuler**, **relevés PDF** mensuels, historique. Lien dans le menu du compte, le menu mobile, le pied de page et « Mes points ». Voir [remuneration-simulee.md](remuneration-simulee.md) |
 | `/compte/email/:jeton` | Confirmation d'une nouvelle adresse email |
 | `/connexion`, `/inscription` | Comptes ; lien pour renvoyer l'email d'activation si besoin |
 | `/compte/activation/...`, `/mot-de-passe-oublie`, `/compte/mot-de-passe/nouveau/...` | Liens reçus par email |
@@ -141,6 +142,7 @@ sa catégorie. L'administrateur général voit les 9 services.
 | `/gestion/notifications` | Nouveaux signalements, retards, transferts du service |
 | `/gestion/statistiques` | Évolution mensuelle, catégories (types de problème pour un agent : **les 7 plus fréquents en 7 couleurs distinctes**, vérifiées pour les daltoniens, le reste regroupé en gris « N autres types », détaillé au survol ; chaque libellé porte son nombre), priorités, communes avec retards, **part résolue dans les délais** |
 | `/gestion/rapports` | Rapports PDF (limités au service pour un agent) |
+| `/gestion/paiements` | **Paiements (administrateur général, lot 4, simulé)** : budget du mois (reste, versé, demandé) et jauge, onglets À traiter / Payées / Refusées / Annulées / Toutes, chaque demande avec le citoyen, le montant, le moyen, les contrôles, l'**alerte « même agent »** (ambre, non bloquante) et les **blocages** (rouge, « Payer » grisé), boutons **Payer (simulé)** et **Refuser** (motif obligatoire), fenêtre **Réglages** (valeur du point, seuil, budget, fiabilité minimum) |
 | `/gestion/utilisateurs` | Comptes **(administrateur général)** : **créer un compte** (rôle, service, mot de passe initial généré), modifier rôle et service, filtres par rôle et service |
 
 ### Barre de filtres (liste publique, file de gestion, comptes)
@@ -252,6 +254,19 @@ service. La carte de gestion est dans la barre latérale, entre
   bloc « Est-ce vraiment réparé ? » (« non » sans photo n'envoie rien,
   étoiles réservées à l'auteur, envoi de la réponse, rappel après la
   réponse).
+- `frontend/src/app/pages/compte/portefeuille.spec.ts` : 2 tests du
+  portefeuille (sans téléphone vérifié, pas de formulaire mais le code du
+  SMS simulé s'affiche ; demande sous le seuil impossible, demande
+  envoyée avec le bon moyen).
+- `frontend/src/app/pages/gestion/paiements.spec.ts` : 3 tests de la page
+  Paiements (alerte « même agent » sans blocage, blocage qui grise
+  « Payer », refus impossible sans motif).
+- **Lot 4, vérifié le 21 décembre** dans le navigateur avec les comptes de
+  démonstration : vérification d'un téléphone (mauvais code puis le bon),
+  don à la cagnotte de Kipé, relevé PDF, portefeuille sur téléphone, bloc
+  « Argent versé aux citoyens » de la Transparence. La page Paiements de
+  l'administrateur général est couverte par les tests mais n'a pas été
+  ouverte dans le navigateur (pas de compte administrateur de test).
 - **Lot 3, vérifié le 20 décembre** dans le navigateur avec les comptes de
   démonstration : réponse « oui » avec 4 étoiles d'un auteur, tableau de
   bord et fiche d'un signalement contesté (agent de l'assainissement),

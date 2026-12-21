@@ -101,11 +101,11 @@ DJANGO_PORT=8001 npm start
 ## 5. Tests
 
 ```bash
-cd UrbanAlert && python manage.py test               # 131 tests Django
+cd UrbanAlert && python manage.py test               # 161 tests Django
 ```
 
 ```bash
-cd frontend && npx ng test --watch=false             # 8 tests Angular
+cd frontend && npx ng test --watch=false             # 17 tests Angular
 ```
 
 - Les tests Django créent puis détruisent une base `test_alert`. Si une
@@ -152,6 +152,7 @@ développement :
 | `SITE_URL` | Adresse du site dans les liens des emails | `http://localhost:8000` |
 | `ADMIN_URL` | Adresse de l'administration Django | `console-django/` |
 | `CACHE_URL` | Cache partagé (anti-spam, anti brute-force) ; **obligatoire en production** avec plusieurs processus : `dbcache://urbanalert_cache` puis `python manage.py createcachetable` | Mémoire du processus |
+| `SMS_SIMULES` | Rémunération (lot 4) : le code de vérification du téléphone s'affiche à l'écran au lieu d'un SMS. **Jamais en production** : sans passerelle SMS, la vérification y répond « pas encore disponible » | Vrai si `DEBUG=True`, sinon faux |
 
 ## 8. Emails en développement
 

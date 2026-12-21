@@ -64,6 +64,11 @@ class MouvementPoints(models.Model):
     points = models.IntegerField()
     libelle = models.CharField(max_length=200)
     date = models.DateTimeField(auto_now_add=True)
+    # Lot 4 (rémunération) : date à laquelle ces points deviennent
+    # disponibles pour un paiement. Vide = « en attente » : les points
+    # liés à un signalement attendent que les habitants aient confirmé la
+    # réparation. Une fois remplie, elle ne change plus.
+    disponible_le = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ['-date', '-id']
