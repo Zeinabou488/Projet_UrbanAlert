@@ -5,11 +5,14 @@
 from django.contrib import admin
 from .models import (
     CategorieProbleme,
+    CauseDegat,
     SousCategorie,
     StatutSignalement,
     Signalement,
     PhotoSignalement,
-    HistoriqueStatut
+    HistoriqueStatut,
+    ReponseService,
+    VideoSignalement,
 )
 
 
@@ -42,8 +45,8 @@ class CategorieProblemeAdmin(admin.ModelAdmin):
 
 @admin.register(SousCategorie)
 class SousCategorieAdmin(admin.ModelAdmin):
-    list_display = ['nom', 'categorie', 'delai_jours', 'priorite_defaut', 'sensible']
-    list_filter = ['categorie', 'sensible', 'priorite_defaut']
+    list_display = ['nom', 'categorie', 'delai_jours', 'priorite_defaut', 'sensible', 'sans_reparation']
+    list_filter = ['categorie', 'sensible', 'sans_reparation', 'priorite_defaut']
     search_fields = ['nom', 'categorie__nom']
 
 
@@ -82,7 +85,7 @@ class SignalementAdmin(admin.ModelAdmin):
     ]
     search_fields = ['titre', 'description']
     readonly_fields = ['date_creation', 'date_resolution', 'date_modification', 'date_suppression']
-    inlines = [PhotoInline, HistoriqueInline]
+    inlines = [PhotoInline, HistoriqueInline]  # cause, vidéo, réponses : pages dédiées plus bas
     actions = ['restaurer']
 
     def get_queryset(self, request):
@@ -112,3 +115,38 @@ class PhotoSignalementAdmin(admin.ModelAdmin):
 class HistoriqueStatutAdmin(admin.ModelAdmin):
     list_display = ['signalement', 'ancien_statut', 'nouveau_statut', 'admin', 'date_changement']
     readonly_fields = ['date_changement']
+
+
+# ------------------------------------------
+# Lot 4 bis : dégâts causés par un tiers
+# Le suivi et la publication passent par l'espace de gestion (règles et
+# journal) : ici, consultation seulement.
+# ------------------------------------------
+
+class LectureSeuleAdmin(admin.ModelAdmin):
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(CauseDegat)
+class CauseDegatAdmin(LectureSeuleAdmin):
+    list_display = ['signalement', 'vehicule', 'plaque', 'responsable_identifie', 'vehicule_immobilise', 'reparation_payee', 'date_suivi']
+    list_filter = ['vehicule', 'responsable_identifie', 'vehicule_immobilise', 'reparation_payee']
+    search_fields = ['plaque', 'proces_verbal', 'signalement__titre']
+
+
+@admin.register(VideoSignalement)
+class VideoSignalementAdmin(LectureSeuleAdmin):
+    list_display = ['signalement', 'type_mime', 'duree', 'taille', 'publique', 'validee_par', 'date_upload']
+    list_filter = ['publique', 'type_mime']
+    exclude = ['fichier']  # le lien /media/ ne mènerait nulle part : la vidéo se lit sur la fiche de gestion
+
+
+@admin.register(ReponseService)
+class ReponseServiceAdmin(LectureSeuleAdmin):
+    list_display = ['signalement', 'auteur', 'date', 'masquee']
+    list_filter = ['masquee']
+    search_fields = ['texte', 'signalement__titre']

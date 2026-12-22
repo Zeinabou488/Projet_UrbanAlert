@@ -11,9 +11,15 @@ Tout ce qu'il faut faire après un `git pull` pour avoir le projet qui tourne.
 | Python | 3.12 | `python --version` |
 | PostgreSQL | base `alert` | `psql -l` |
 | **Node.js** | **22.22 ou plus récent, ou 24.15 ou plus récent** (exigé par Angular 22) | `node --version` |
+| ffmpeg (facultatif) | toute version | `ffmpeg -version` |
 
 Node n'était pas nécessaire avant la refonte. Sur le poste d'Ibrahima, Node 24
 est installé dans `~/.local/bin` (sans droits administrateur).
+
+ffmpeg ne sert qu'à `generer_demo`, pour fabriquer les vidéos de
+démonstration (lot 4 bis) ; sans lui, la démo se fait sans vidéo. Le site
+contrôle les vidéos envoyées sans ffmpeg (`sudo apt install ffmpeg` pour
+l'avoir).
 
 ## 2. Côté Django
 
@@ -35,7 +41,9 @@ mkdir -p sauvegardes && pg_dump -Fc -U postgres -f sauvegardes/alert-$(date +%F)
 ```
 
 Le dossier `sauvegardes/` est ignoré par git (il contient des données
-personnelles). Pour revenir en arrière :
+personnelles). Le dossier `UrbanAlert/prive/` (rapports PDF, vidéos des
+signalements) l'est aussi : il est servi seulement par des vues qui vérifient
+les droits. Pour revenir en arrière :
 `pg_restore --clean -U postgres -d alert sauvegardes/<fichier>.dump`.
 
 Il n'y a plus de fichiers `fixtures` à charger : catégories, sous-catégories,
@@ -101,11 +109,11 @@ DJANGO_PORT=8001 npm start
 ## 5. Tests
 
 ```bash
-cd UrbanAlert && python manage.py test               # 161 tests Django
+cd UrbanAlert && python manage.py test               # 175 tests Django
 ```
 
 ```bash
-cd frontend && npx ng test --watch=false             # 17 tests Angular
+cd frontend && npx ng test --watch=false             # 22 tests Angular
 ```
 
 - Les tests Django créent puis détruisent une base `test_alert`. Si une
@@ -125,7 +133,7 @@ cd frontend && npx ng test --watch=false             # 17 tests Angular
 | `python manage.py nettoyer_donnees` | Simulation du nettoyage des données (voir [base-de-donnees.md](base-de-donnees.md)) |
 | `python manage.py nettoyer_donnees --appliquer` | Appliquer ce nettoyage |
 | `python manage.py check --deploy` | Vérifier les réglages de production |
-| `python manage.py generer_demo` | **Développement seulement :** comptes de test et environ 550 signalements d'août à décembre 2026 (voir [donnees-de-demonstration.md](donnees-de-demonstration.md)) |
+| `python manage.py generer_demo` | **Développement seulement :** comptes de test et environ 570 signalements d'août à décembre 2026 (voir [donnees-de-demonstration.md](donnees-de-demonstration.md)) |
 | `python manage.py generer_demo --supprimer` | Retirer ces données de démonstration |
 
 Les comptes des agents de service **ne se créent pas en ligne de

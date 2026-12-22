@@ -19,15 +19,17 @@ from signalements.models import CategorieProbleme, HistoriqueStatut, Signalement
 from utilisateurs.models import Utilisateur
 
 DOSSIER_MEDIA = tempfile.mkdtemp(prefix='urbanalert-demo-')
+DOSSIER_PRIVE = tempfile.mkdtemp(prefix='urbanalert-demo-prive-')
 DEMO = '@demo.urbanalert.test'
 
 
-@override_settings(MEDIA_ROOT=DOSSIER_MEDIA)
+@override_settings(MEDIA_ROOT=DOSSIER_MEDIA, PRIVATE_MEDIA_ROOT=DOSSIER_PRIVE)
 class GenererDemoTests(TestCase):
 
     @classmethod
     def tearDownClass(cls):
         shutil.rmtree(DOSSIER_MEDIA, ignore_errors=True)
+        shutil.rmtree(DOSSIER_PRIVE, ignore_errors=True)
         super().tearDownClass()
 
     def lancer(self, *options):
@@ -66,9 +68,12 @@ class GenererDemoTests(TestCase):
         self.assertFalse(Signalement.objects.filter(date_creation__gt=timezone.now()).exists())
 
         # Règle du site : pas de « résolu » sans photo de fin de travaux
+        # (sauf conduite dangereuse, lot 4 bis : rien à réparer, une note suffit)
         resolus = Signalement.objects.filter(statut__code='resolu')
         self.assertTrue(resolus.exists())
-        self.assertFalse(resolus.exclude(photos__moment='apres').exists())
+        self.assertFalse(
+            resolus.filter(sous_categorie__sans_reparation=False).exclude(photos__moment='apres').exists()
+        )
         self.assertFalse(resolus.filter(date_resolution__isnull=True).exists())
 
         # Chaque signalement a son historique, qui part de la création
@@ -136,6 +141,34 @@ class GenererDemoTests(TestCase):
             self.assertEqual(d.etat == 'payee', bool(d.reference))
             self.assertEqual(d.montant, d.points * d.valeur_point)
 
+    def test_degats_causes_par_un_tiers(self):
+        """Lot 4 bis : causes, suivis, conduites dangereuses, vidéos et réponses suivent les règles du site."""
+        from points.models import MouvementPoints
+        from signalements.models import CauseDegat, ReponseService, VideoSignalement
+
+        with override_settings(DEBUG=True):
+            call_command('generer_demo', '--par-service', '12', stdout=StringIO())
+        self.assertTrue(CauseDegat.objects.exists())
+        # Réparation payée seulement par un responsable identifié (contrainte de la base)
+        self.assertFalse(CauseDegat.objects.filter(reparation_payee=True, responsable_identifie=False).exists())
+        # Conduite dangereuse : toujours un véhicule, jamais de photo « après » ni de vérification
+        for s in Signalement.objects.filter(sous_categorie__sans_reparation=True):
+            self.assertTrue(CauseDegat.objects.filter(signalement=s).exists())
+            self.assertFalse(s.photos.filter(moment='apres').exists())
+            self.assertFalse(s.verifications.exists())
+            if s.statut.code == 'resolu':
+                self.assertEqual(s.date_confirmation, s.date_resolution)
+        # Signalement décisif : +10 pour l'auteur de chaque responsable identifié, payables tout de suite
+        for cause in CauseDegat.objects.filter(responsable_identifie=True).exclude(signalement__utilisateur=None):
+            gain = MouvementPoints.objects.get(signalement=cause.signalement, nature='decisif')
+            self.assertEqual((gain.points, gain.date, gain.disponible_le), (10, cause.date_identification, cause.date_identification))
+        self.assertFalse(Signalement.objects.filter(cause__responsable_identifie=False, mouvements_points__nature='decisif').exists())
+        # Vidéos dans le dossier privé ; publiques seulement si un agent les a validées
+        for video in VideoSignalement.objects.all():
+            self.assertTrue((Path(DOSSIER_PRIVE) / video.fichier.name).exists())
+            self.assertEqual(video.publique, video.validee_par_id is not None)
+        self.assertFalse(ReponseService.objects.exclude(signalement__statut__code__in=['en_cours', 'resolu']).exists())
+
     def test_relance_reinitialisation_et_suppression(self):
         self.lancer()
         with self.assertRaises(CommandError):
@@ -147,6 +180,7 @@ class GenererDemoTests(TestCase):
         self.assertFalse(Utilisateur.objects.filter(email__endswith=DEMO).exists())
         self.assertFalse(Signalement.tous.exists())
         self.assertFalse((Path(DOSSIER_MEDIA) / 'signalements' / 'demo').exists())
+        self.assertFalse((Path(DOSSIER_PRIVE) / 'videos' / 'demo').exists())
 
     def test_ne_touche_pas_aux_vrais_comptes(self):
         Utilisateur.objects.create_user('ibravoir', 'vrai@exemple.test', 'x')

@@ -133,7 +133,14 @@ def changer_statut(signalement, code, note, admin, photos_apres=None):
                 "Expliquez pourquoi ce signalement est rouvert : "
                 "la note de traitement est obligatoire."
             )
-        if code == STATUT_RESOLU and not photos_apres and not signalement.photos.filter(
+        sans_reparation = signalement.sous_categorie.sans_reparation
+        if code == STATUT_RESOLU and sans_reparation and not note:
+            # Conduite dangereuse (lot 4 bis) : rien à photographier, le service explique
+            raise ActionRefusee(
+                "Expliquez ce qui a été fait (conducteur identifié, verbalisé, averti…) : "
+                "la note est obligatoire pour ce type de signalement."
+            )
+        if code == STATUT_RESOLU and not sans_reparation and not photos_apres and not signalement.photos.filter(
             moment=PhotoSignalement.MOMENT_APRES
         ).exists():
             raise ActionRefusee(
@@ -177,7 +184,9 @@ def changer_statut(signalement, code, note, admin, photos_apres=None):
         phrase = MESSAGES_STATUT.get(code, "a changé de statut").format(service=nom_service(signalement))
         if rouvert and code == STATUT_EN_COURS:
             phrase = "a été rouvert"
-        invites = verifications.invites(signalement) if code == STATUT_RESOLU else []
+        elif code == STATUT_RESOLU and sans_reparation:
+            phrase = f"a été traité par {nom_service(signalement)}"
+        invites = verifications.invites(signalement) if code == STATUT_RESOLU and not sans_reparation else []
         notifier(
             [p for p in suiveurs(signalement) if p.pk not in invites], Notification.STATUT,
             f"Le signalement « {signalement.titre[:80]} » {phrase}",
@@ -206,6 +215,9 @@ def changer_statut(signalement, code, note, admin, photos_apres=None):
         # Résolu : l'auteur (citoyen) gagne ses points, une seule fois ;
         # contestation confirmée : +10 pour chaque habitant qui l'a contestée
         ajuster_points(signalement)
+        if code == STATUT_RESOLU and sans_reparation:
+            # Rien à faire vérifier : traitement confirmé tout de suite, points payables
+            verifications.confirmer(signalement)
     return nouveau
 
 

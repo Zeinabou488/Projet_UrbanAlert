@@ -146,6 +146,7 @@ def sous_categorie(sc):
         'delai_jours': sc.delai_jours,
         'priorite_defaut': sc.priorite_defaut,
         'sensible': sc.sensible,
+        'sans_reparation': sc.sans_reparation,
     }
 
 
@@ -187,7 +188,10 @@ def resume_signalement(s, identite=False):
         # Le badge urgence ne reste affiché que tant que le problème est ouvert
         'urgence': s.urgence_active,
         'categorie': categorie(sous_cat.categorie),
-        'sous_categorie': {'id': sous_cat.pk, 'nom': sous_cat.nom, 'sensible': sous_cat.sensible},
+        'sous_categorie': {
+            'id': sous_cat.pk, 'nom': sous_cat.nom, 'sensible': sous_cat.sensible,
+            'sans_reparation': sous_cat.sans_reparation,
+        },
         'commune': {'id': s.quartier.commune_id, 'nom': s.quartier.commune.nom},
         'quartier': {'id': s.quartier_id, 'nom': s.quartier.nom},
         'adresse': s.adresse_manuelle or '',
@@ -313,11 +317,91 @@ def detail_signalement(s, utilisateur, gestion=False, identite=False):
         'doublon_de': {'id': original.pk, 'titre': original.titre} if original else None,
         'est_exemplaire': s.est_exemplaire,
         'verification': verification_publique(s, utilisateur),
+        # Lot 4 bis : cause du dégât, vidéo, réponses du service
+        'cause': cause_degat(s, utilisateur, gestion),
+        'video': video(s, utilisateur, gestion),
+        'reponses_service': reponses_service(s, gestion),
         'historique': [etape_historique(h, gestion) for h in historique],
         'commentaires': [
             commentaire(c, utilisateur, s, gestion, identite) for c in commentaires
         ],
     }
+
+
+# ------------------------------------------
+# Lot 4 bis : dégâts causés par un tiers
+# ------------------------------------------
+
+def est_auteur_de(s, utilisateur):
+    return utilisateur.is_authenticated and s.utilisateur_id == utilisateur.pk
+
+
+def cause_degat(s, utilisateur, gestion=False):
+    """
+    « Je sais ce qui a causé ce dégât ». Le public voit le type de véhicule et
+    l'issue (responsable identifié, réparation payée) ; la plaque, la date et
+    le récit restent à l'auteur et au service ; le suivi, au service.
+    """
+    c = getattr(s, 'cause', None)
+    if c is None:
+        return None
+    donnees = {
+        'vehicule': c.vehicule,
+        'vehicule_libelle': c.get_vehicule_display(),
+        'responsable_identifie': c.responsable_identifie,
+        'vehicule_immobilise': c.vehicule_immobilise,
+        'reparation_payee': c.reparation_payee,
+        'prive': None,
+        'suivi': None,
+    }
+    if gestion or est_auteur_de(s, utilisateur):
+        donnees['prive'] = {'plaque': c.plaque, 'date_faits': date_iso(c.date_faits), 'recit': c.recit}
+    if gestion:
+        donnees['suivi'] = {
+            'proces_verbal': c.proces_verbal,
+            'montant_prejudice': c.montant_prejudice,
+            'note': c.note_suivi,
+            'date_identification': date_iso(c.date_identification),
+            'identifie_par': c.identifie_par.username if c.identifie_par else None,
+            'date_suivi': date_iso(c.date_suivi),
+            'suivi_par': c.suivi_par.username if c.suivi_par else None,
+        }
+    return donnees
+
+
+def video(s, utilisateur, gestion=False):
+    """Vidéo : publique une fois validée par le service ; avant, seuls l'auteur et le service la voient."""
+    v = getattr(s, 'video', None)
+    if v is None or not (v.publique or gestion or est_auteur_de(s, utilisateur)):
+        return None
+    return {
+        'url': f'/api/signalements/{s.pk}/video/',
+        'type': v.type_mime,
+        'duree': v.duree,
+        'taille': v.taille,
+        'publique': v.publique,
+        'date_validation': date_iso(v.date_validation),
+    }
+
+
+def reponses_service(s, gestion=False):
+    """Réponses officielles du service (les masquées : pour le service seulement)."""
+    reponses = s.reponses_service.select_related('auteur', 'masquee_par')
+    if not gestion:
+        reponses = reponses.filter(masquee=False)
+    service = s.sous_categorie.categorie.service or s.sous_categorie.categorie.nom
+    return [
+        {
+            'id': r.pk,
+            'texte': r.texte,
+            'date': date_iso(r.date),
+            'service': service,
+            'auteur': (r.auteur.username if r.auteur else None) if gestion else None,
+            'masquee': r.masquee,
+            'motif_masquage': r.motif_masquage if gestion else '',
+        }
+        for r in reponses
+    ]
 
 
 # ------------------------------------------

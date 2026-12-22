@@ -16,10 +16,12 @@ from points.services import quartier_peu_couvert
 from UrbanAlert.limitation import adresse_ip, compter, limite_atteinte
 from .models import (
     STATUT_EN_ATTENTE,
+    CauseDegat,
     HistoriqueStatut,
     PhotoSignalement,
     Signalement,
     StatutSignalement,
+    VideoSignalement,
 )
 
 
@@ -90,6 +92,18 @@ def creer_signalement(request, form):
         )
         for photo in form.cleaned_data.get('photos') or []:
             PhotoSignalement.objects.create(signalement=signalement, fichier=photo)
+        donnees = form.cleaned_data
+        if donnees.get('video'):
+            # Lot 4 bis : privée tant qu'un agent ne l'a pas validée
+            VideoSignalement.objects.create(signalement=signalement, **donnees['video'])
+        if donnees.get('cause_connue'):
+            CauseDegat.objects.create(
+                signalement=signalement,
+                vehicule=donnees['cause_vehicule'],
+                plaque=donnees.get('cause_plaque') or '',
+                date_faits=donnees.get('cause_date'),
+                recit=donnees.get('cause_recit') or '',
+            )
 
         categorie = signalement.sous_categorie.categorie
         notifier(

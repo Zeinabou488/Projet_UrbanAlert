@@ -139,6 +139,7 @@ const ICONES_BADGES: Record<string, string> = {
             <li><span>{{ d.bareme.semaines_serie }} semaines de suite avec un problème résolu</span><strong class="chiffres">+{{ d.bareme.serie }}</strong></li>
             <li><span>Réparation vérifiée avec une photo, une fois confirmée</span><strong class="chiffres">+{{ d.bareme.verification }}</strong></li>
             <li><span>Faux « résolu » démasqué : le service vous donne raison</span><strong class="chiffres">+{{ d.bareme.faux_resolu }}</strong></li>
+            <li><span>Signalement décisif : grâce à vous, le service identifie le responsable d'un dégât</span><strong class="chiffres">+{{ d.bareme.decisif }}</strong></li>
             <li><span>Chaque nouveau niveau</span><strong class="chiffres">+{{ bonusNiveaux() }}</strong></li>
           </ul>
           <p class="aide">

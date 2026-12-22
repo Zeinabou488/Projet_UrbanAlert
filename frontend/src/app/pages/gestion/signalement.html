@@ -151,11 +151,121 @@
         </li>
       </ng-template>
 
+      @if (s.video; as v) {
+        <section class="panneau panneau-pad" aria-labelledby="titre-video">
+          <h2 id="titre-video" class="titre-section"><ua-icone nom="video" [taille]="18" />Vidéo de l'habitant</h2>
+          <ua-video-signalement [video]="v" [gestion]="true" />
+          @if (s.peut_agir) {
+            <div class="ligne-action">
+              <span class="texte-3 petit">
+                @if (v.publique) { Validée le {{ v.date_validation | dateLongue: true }} : visible de tous. }
+                @else if (s.sous_categorie.sensible) { Signalement sensible : la vidéo n'est jamais publiée. }
+                @else { Vérifiez qu'on n'y reconnaît personne d'autre que le véhicule avant de la publier. }
+              </span>
+              @if (v.publique || !s.sous_categorie.sensible) {
+                <button type="button" class="btn btn-sm" [class.btn-encre]="!v.publique" [class.btn-contour]="v.publique" [disabled]="envoiVideo()" (click)="basculerVideo()">
+                  @if (envoiVideo()) { <span class="rouage"></span> } @else { <ua-icone [nom]="v.publique ? 'oeil-barre' : 'oeil'" [taille]="16" /> }
+                  {{ v.publique ? 'Retirer du public' : 'Valider et publier' }}
+                </button>
+              }
+            </div>
+          }
+        </section>
+      }
+
       <section class="panneau panneau-pad">
         <h2 class="titre-section">Description</h2>
         <p class="description">{{ s.description }}</p>
         @if (s.adresse) { <p class="adresse"><ua-icone nom="route" [taille]="16" />{{ s.adresse }}</p> }
       </section>
+
+      @if (s.cause; as c) {
+        <section class="panneau panneau-pad" aria-labelledby="titre-cause">
+          <h2 id="titre-cause" class="titre-section"><ua-icone nom="camion" [taille]="18" />
+            {{ s.sous_categorie.sans_reparation ? 'Véhicule en cause' : 'Dégât causé par un tiers' }}</h2>
+          <ua-cause [cause]="c" [conduite]="s.sous_categorie.sans_reparation" [gestion]="true" />
+
+          @if (c.suivi; as sv) {
+            @if (sv.date_identification) {
+              <p class="texte-3 petit trace-suivi">Responsable identifié le {{ sv.date_identification | dateLongue: true }}@if (sv.identifie_par) { par {{ sv.identifie_par }}}.</p>
+            }
+          }
+
+          @if (s.peut_agir && s.statut.code !== 'rejete') {
+            <form class="suivi-degat" (ngSubmit)="enregistrerSuivi()" novalidate>
+              <h3 class="sous-titre">Suite donnée <span class="texte-3 petit">(casseur-payeur : le site n'inflige aucune amende, il garde la trace)</span></h3>
+              <label class="interrupteur">
+                <input type="checkbox" name="responsable_identifie" [checked]="suivi().responsable_identifie"
+                  [disabled]="c.responsable_identifie" (change)="majSuivi('responsable_identifie', $any($event.target).checked)" />
+                <span class="libelle-urgence"><strong>Responsable identifié</strong>
+                  <span class="aide">{{ c.responsable_identifie ? 'Ne peut plus être retiré : l’auteur a été remercié.' : 'L’auteur reçoit 10 points et un message de remerciement.' }}</span></span>
+              </label>
+              <label class="interrupteur">
+                <input type="checkbox" name="vehicule_immobilise" [checked]="suivi().vehicule_immobilise" (change)="majSuivi('vehicule_immobilise', $any($event.target).checked)" />
+                <span class="libelle-urgence"><strong>Véhicule immobilisé</strong></span>
+              </label>
+              @if (!s.sous_categorie.sans_reparation) {
+                <label class="interrupteur">
+                  <input type="checkbox" name="reparation_payee" [checked]="suivi().reparation_payee" (change)="majSuivi('reparation_payee', $any($event.target).checked)" />
+                  <span class="libelle-urgence"><strong>Réparation payée par le responsable</strong>
+                    <span class="aide">Compté sur la page Transparence.</span></span>
+                </label>
+              }
+              <div class="deux">
+                <div class="champ">
+                  <label class="etiquette" for="proces-verbal">Procès-verbal <span class="facultatif">(référence)</span></label>
+                  <input id="proces-verbal" class="controle controle-sm" maxlength="100" name="proces_verbal" placeholder="Ex. : PV-2026-118"
+                    [ngModel]="suivi().proces_verbal" (ngModelChange)="majSuivi('proces_verbal', $event)" />
+                </div>
+                @if (!s.sous_categorie.sans_reparation) {
+                  <div class="champ">
+                    <label class="etiquette" for="montant">Préjudice estimé <span class="facultatif">(GNF)</span></label>
+                    <input id="montant" type="number" min="0" step="1000" class="controle controle-sm" name="montant_prejudice" placeholder="Ex. : 4500000"
+                      [ngModel]="suivi().montant_prejudice" (ngModelChange)="majSuivi('montant_prejudice', $event === '' || $event === null ? null : +$event)" />
+                  </div>
+                }
+              </div>
+              <div class="champ">
+                <label class="etiquette" for="note-suivi">Note interne <span class="facultatif">(facultatif)</span></label>
+                <textarea id="note-suivi" class="controle" rows="2" maxlength="1000" name="note" placeholder="Ex. : le transporteur s'est engagé à refaire les bordures."
+                  [ngModel]="suivi().note" (ngModelChange)="majSuivi('note', $event)"></textarea>
+              </div>
+              @if (erreurSuivi()) { <p class="erreur-champ" role="alert">{{ erreurSuivi() }}</p> }
+              <button type="submit" class="btn btn-encre btn-sm" [disabled]="envoiSuivi()">
+                @if (envoiSuivi()) { <span class="rouage"></span> } Enregistrer le suivi
+              </button>
+            </form>
+          } @else if (c.suivi; as sv) {
+            <dl class="suivi-lecture">
+              @if (sv.proces_verbal) { <dt>Procès-verbal</dt><dd>{{ sv.proces_verbal }}</dd> }
+              @if (sv.montant_prejudice !== null) { <dt>Préjudice estimé</dt><dd>{{ sv.montant_prejudice.toLocaleString('fr-FR') }} GNF</dd> }
+              @if (sv.note) { <dt>Note</dt><dd>{{ sv.note }}</dd> }
+            </dl>
+          }
+        </section>
+      }
+
+      @if (s.reponses_service.length || s.peut_agir) {
+        <section class="panneau panneau-pad" aria-labelledby="titre-reponses">
+          <h2 id="titre-reponses" class="titre-section"><ua-icone nom="reponse" [taille]="18" />Réponse officielle du service</h2>
+          @if (s.reponses_service.length) {
+            <ua-reponses-service [reponses]="s.reponses_service" [peutMasquer]="s.peut_masquer_reponses" (masquer)="basculerReponse($event)" />
+          }
+          @if (s.peut_agir) {
+            <form class="nouvelle-reponse" (ngSubmit)="publierReponse()" novalidate>
+              <label class="etiquette" for="texte-reponse">{{ s.reponses_service.length ? 'Nouvelle réponse' : 'Répondre publiquement' }}</label>
+              <textarea id="texte-reponse" class="controle" rows="3" maxlength="1500" name="texte" [(ngModel)]="texteReponse"
+                placeholder="Ex. : merci pour ce signalement. Le camion a été identifié ; la réfection du trottoir est prévue lundi."
+                [attr.aria-invalid]="!!erreurReponse()"></textarea>
+              <p class="aide">Visible de tous sur la fiche, au nom du service. L'auteur et les habitants qui suivent ce signalement sont prévenus.</p>
+              @if (erreurReponse()) { <p class="erreur-champ" role="alert">{{ erreurReponse() }}</p> }
+              <button type="submit" class="btn btn-encre btn-sm" [disabled]="envoiReponse() || !texteReponse().trim()">
+                @if (envoiReponse()) { <span class="rouage"></span> } @else { <ua-icone nom="envoyer" [taille]="16" /> } Publier la réponse
+              </button>
+            </form>
+          }
+        </section>
+      }
 
       @if (s.position) {
         <section class="panneau localisation">
@@ -302,6 +412,9 @@
         </section>
       }
 
+      @if (s.peut_agir) {
+        <a [href]="api.urlDossier(s.id)" class="btn btn-contour btn-bloc" download><ua-icone nom="dossier" [taille]="17" />Dossier PDF à transmettre</a>
+      }
       @if (s.statut.code !== 'rejete' && !s.sous_categorie.sensible) {
         <a [routerLink]="['/signalements', s.id]" class="btn btn-contour btn-bloc"><ua-icone nom="oeil" [taille]="17" />Voir la page publique</a>
       }
@@ -393,6 +506,16 @@
             <label class="etiquette" for="motif-contestation">Motif *</label>
             <textarea id="motif-contestation" class="controle" rows="2" maxlength="300" name="motif" [(ngModel)]="motif"
               placeholder="Ex. : la photo montre la rue voisine, le trou signalé est bien rebouché"></textarea>
+          </div>
+        }
+        @case ('reponse') {
+          @if (reponseAMasquer(); as r) {
+            <p class="texte-2">Cette réponse du <strong>{{ r.service }}</strong> ne sera plus visible du public. Le motif est inscrit au journal.</p>
+            <blockquote class="citation">{{ r.texte }}</blockquote>
+          }
+          <div class="champ">
+            <label class="etiquette" for="motif-reponse">Motif *</label>
+            <input id="motif-reponse" class="controle" maxlength="300" name="motif" [(ngModel)]="motif" placeholder="Ex. : réponse publiée sur la mauvaise fiche" />
           </div>
         }
         @case ('masquage') {

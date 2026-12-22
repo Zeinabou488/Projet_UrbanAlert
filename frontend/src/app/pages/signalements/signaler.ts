@@ -11,12 +11,13 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { Api, SignalementEnvoye } from '../../core/api';
-import { ErreurApi, Position, SignalementProche } from '../../core/modeles';
+import { CodeVehicule, ErreurApi, Position, SignalementProche } from '../../core/modeles';
 import { Notifications } from '../../core/notifications';
 import { ReferentielStore } from '../../core/referentiel';
 import { Session } from '../../core/session';
 import { Carte } from '../../partage/carte';
 import { DepotPhotos } from '../../partage/depot-photos';
+import { DepotVideo } from '../../partage/depot-video';
 import { Pointeur } from '../../partage/animations';
 import { BadgeStatut } from '../../partage/badges';
 import { Icone, iconeCategorie } from '../../partage/icone';
@@ -34,6 +35,13 @@ interface Brouillon {
   adresse: string;
   position: Position | null;
   anonyme: boolean;
+  /** Lot 4 bis : « Je sais ce qui a causé ce dégât » */
+  causeConnue: boolean;
+  causeVehicule: CodeVehicule | '';
+  causePlaque: string;
+  /** Date et heure des faits (champ datetime-local : AAAA-MM-JJTHH:MM) */
+  causeDate: string;
+  causeRecit: string;
 }
 
 // La gravité et l'urgence ne sont plus choisies par le citoyen :
@@ -41,7 +49,10 @@ interface Brouillon {
 const VIDE: Brouillon = {
   categorie: null, sousCategorie: null, titre: '', description: '', commune: null, quartier: null,
   adresse: '', position: null, anonyme: false,
+  causeConnue: false, causeVehicule: '', causePlaque: '', causeDate: '', causeRecit: '',
 };
+
+const RECIT_MAX = 500;
 
 const DESCRIPTION_MIN = 15;
 
@@ -49,11 +60,12 @@ const DESCRIPTION_MIN = 15;
 const ETAPE_DU_CHAMP: Record<string, number> = {
   sous_categorie: 0, titre: 0, description: 0, quartier: 1, latitude: 1, longitude: 1, adresse_manuelle: 1, __all__: 1,
   photos: 2, est_anonyme: 2,
+  video: 2, cause_connue: 2, cause_vehicule: 2, cause_plaque: 2, cause_date: 2, cause_recit: 2,
 };
 
 @Component({
   selector: 'ua-page-signaler',
-  imports: [NomServicePipe, RouterLink, FormsModule, Carte, DepotPhotos, Icone, Pointeur, BadgeStatut, DateLonguePipe],
+  imports: [NomServicePipe, RouterLink, FormsModule, Carte, DepotPhotos, DepotVideo, Icone, Pointeur, BadgeStatut, DateLonguePipe],
   templateUrl: './signaler.html',
   styleUrl: './signaler.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -82,7 +94,10 @@ export class PageSignaler {
   }));
   protected readonly f = signal<Brouillon>(this.lireBrouillon());
   protected readonly photos = signal<File[]>([]);
+  /** Vidéo du dégât ou du véhicule (pas gardée dans le brouillon) */
+  protected readonly video = signal<File | null>(null);
   protected readonly siteWeb = signal('');
+  protected readonly recitMax = RECIT_MAX;
 
   protected readonly erreurs = signal<Record<string, string>>({});
   protected readonly erreurGenerale = signal('');
@@ -105,6 +120,13 @@ export class PageSignaler {
   protected readonly nomSousCategorie = computed(() => this.sousCategorie()?.nom ?? '');
   protected readonly nomCommune = computed(() => this.referentiel.communes().find((c) => c.id === this.f().commune)?.nom ?? '');
   protected readonly nomQuartier = computed(() => this.quartiers().find((q) => q.id === this.f().quartier)?.nom ?? '');
+  /** Conduite dangereuse : le véhicule est le sujet du signalement, la cause est obligatoire */
+  protected readonly conduite = computed(() => !!this.sousCategorie()?.sans_reparation);
+  protected readonly causeOuverte = computed(() => this.f().causeConnue || this.conduite());
+  protected readonly vehicules = computed(() => this.referentiel.donnees()?.vehicules ?? []);
+  protected readonly nomVehicule = computed(() => this.vehicules().find((v) => v.code === this.f().causeVehicule)?.nom ?? '');
+  /** Pas de date des faits dans le futur (minute près) */
+  protected readonly maintenant = signal(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16));
   constructor() {
     // Dès que le repère est posé : déjà signalé tout près ?
     effect(() => {
@@ -133,7 +155,14 @@ export class PageSignaler {
 
   protected maj<K extends keyof Brouillon>(cle: K, valeur: Brouillon[K]) {
     this.f.update((f) => ({ ...f, [cle]: valeur }));
-    if (this.erreurs()[cle as string]) this.erreurs.update((e) => ({ ...e, [cle]: '' }));
+    // causeVehicule → erreur « cause_vehicule » (nom du champ côté serveur)
+    const champ = (cle as string).replace(/^cause([A-Z])/, (_, l: string) => 'cause_' + l.toLowerCase());
+    if (this.erreurs()[cle as string] || this.erreurs()[champ]) this.erreurs.update((e) => ({ ...e, [cle]: '', [champ]: '' }));
+  }
+
+  protected choisirVideo(fichier: File | null) {
+    this.video.set(fichier);
+    if (fichier) this.erreurs.update((e) => ({ ...e, video: '' }));
   }
 
   protected choisirCategorie(id: number) {
@@ -226,6 +255,14 @@ export class PageSignaler {
       if (!f.commune) e['commune'] = 'Choisissez la commune.';
       if (!f.quartier) e['quartier'] = 'Choisissez le quartier.';
     }
+    if (etape === 2 && this.causeOuverte()) {
+      if (!f.causeVehicule) e['cause_vehicule'] = 'Indiquez le type de véhicule.';
+      if (f.causeDate && f.causeDate > this.maintenant()) e['cause_date'] = 'La date des faits ne peut pas être dans le futur.';
+      if (f.causeRecit.length > RECIT_MAX) e['cause_recit'] = `${RECIT_MAX} caractères au plus.`;
+      if (this.conduite() && !this.video() && !this.photos().length) {
+        e['video'] = 'Ajoutez une vidéo ou une photo du véhicule : sans elle, le service ne peut rien vérifier.';
+      }
+    }
     this.erreurs.set(e);
     if (Object.keys(e).length) {
       queueMicrotask(() => document.querySelector<HTMLElement>('[aria-invalid="true"], .erreur-champ')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
@@ -258,6 +295,7 @@ export class PageSignaler {
 
   protected envoyer() {
     if (this.envoi()) return;
+    this.maintenant.set(new Date(Date.now() - new Date().getTimezoneOffset() * 60000 + 60000).toISOString().slice(0, 16));
     for (let i = 0; i < 3; i++) {
       if (!this.verifier(i)) {
         this.etape.set(i);
@@ -278,6 +316,15 @@ export class PageSignaler {
     }
     donnees.append('site_web', this.siteWeb());
     for (const photo of this.photos()) donnees.append('photos', photo, photo.name);
+    const video = this.video();
+    if (video) donnees.append('video', video, video.name);
+    if (this.causeOuverte()) {
+      donnees.append('cause_connue', 'true');
+      donnees.append('cause_vehicule', f.causeVehicule);
+      donnees.append('cause_plaque', f.causePlaque.trim());
+      if (f.causeDate) donnees.append('cause_date', f.causeDate);
+      donnees.append('cause_recit', f.causeRecit.trim());
+    }
 
     this.envoi.set(true);
     this.progression.set(0);
@@ -315,6 +362,7 @@ export class PageSignaler {
   protected recommencer() {
     this.f.set({ ...VIDE });
     this.photos.set([]);
+    this.video.set(null);
     this.cree.set(null);
     this.proches.set([]);
     this.etape.set(0);

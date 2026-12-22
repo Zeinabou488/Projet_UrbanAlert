@@ -5,9 +5,11 @@
 # statuts, signalements, photos et historique
 # ==========================================
 
+import os
 from datetime import timedelta
 from decimal import Decimal
 
+from django.core.files.storage import FileSystemStorage
 from django.core.validators import MaxLengthValidator, MaxValueValidator, MinValueValidator
 from django.db import models
 from django.conf import settings
@@ -183,6 +185,11 @@ class SousCategorie(models.Model):
     # Signalement sensible (cas de maladie, racket...) : jamais publié
     # sur le site, seuls son auteur, son service et l'administration le voient
     sensible = models.BooleanField(default=False)
+
+    # Lot 4 bis : rien à réparer (conduite dangereuse). Le véhicule doit
+    # être décrit ; « résolu » demande une note au lieu d'une photo de fin
+    # de travaux, et il n'y a pas de vérification par les habitants.
+    sans_reparation = models.BooleanField(default=False)
 
     # Ordre d'affichage dans la catégorie (« Autre » en dernier)
     ordre = models.PositiveSmallIntegerField(default=0)
@@ -642,3 +649,149 @@ class HistoriqueStatut(models.Model):
             f"Signalement #{self.signalement_id} : "
             f"{self.ancien_statut} -> {self.nouveau_statut}"
         )
+
+
+# ==========================================
+# LOT 4 BIS : DÉGÂTS CAUSÉS PAR UN TIERS
+# Cause d'un dégât (véhicule), vidéo, réponse du service
+# ==========================================
+
+class StockagePrive(FileSystemStorage):
+    """
+    Fichiers privés (dossier prive/, hors de /media/) : les vidéos ne sont
+    servies que par une vue qui vérifie les droits. Le dossier est relu dans
+    les réglages à chaque fois (les tests le remplacent par un dossier temporaire).
+    """
+
+    @property
+    def base_location(self):
+        return str(settings.PRIVATE_MEDIA_ROOT)
+
+    @property
+    def location(self):
+        return os.path.abspath(self.base_location)
+
+
+def stockage_prive():
+    return StockagePrive()
+
+
+class CauseDegat(models.Model):
+    """
+    « Je sais ce qui a causé ce dégât » : le véhicule en cause, et le suivi
+    « casseur-payeur » tenu par le service. La plaque et le récit ne sont
+    jamais publiés : seuls l'auteur, le service et l'administration les voient.
+    Le site ne donne aucune amende : il garde seulement la trace.
+    """
+
+    CAMION = 'camion'
+    VOITURE = 'voiture'
+    MINIBUS = 'minibus'
+    MOTO = 'moto'
+    ENGIN = 'engin'
+    AUTRE = 'autre'
+    VEHICULES = [
+        (CAMION, 'Camion (benne, toupie, remorque)'),
+        (VOITURE, 'Voiture ou taxi'),
+        (MINIBUS, 'Minibus ou magbana'),
+        (MOTO, 'Moto ou taxi-moto'),
+        (ENGIN, 'Engin de chantier'),
+        (AUTRE, 'Autre véhicule'),
+    ]
+
+    signalement = models.OneToOneField(Signalement, on_delete=models.CASCADE, related_name='cause')
+    vehicule = models.CharField(max_length=10, choices=VEHICULES)
+    # Plaque d'immatriculation, si le citoyen l'a vue (indication, pas accusation)
+    plaque = models.CharField(max_length=20, blank=True)
+    # Date et heure des faits (peut précéder l'envoi du signalement)
+    date_faits = models.DateTimeField(null=True, blank=True)
+    # Ce que le citoyen a vu
+    recit = models.TextField(blank=True, validators=[MaxLengthValidator(500)])
+
+    # --- Suivi « casseur-payeur » (service) ---
+    responsable_identifie = models.BooleanField(default=False)
+    date_identification = models.DateTimeField(null=True, blank=True)
+    identifie_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+'
+    )
+    vehicule_immobilise = models.BooleanField(default=False)
+    # Référence du procès-verbal (police, AGEROUTE)
+    proces_verbal = models.CharField(max_length=100, blank=True)
+    # Montant du préjudice estimé par le service, en francs guinéens
+    montant_prejudice = models.PositiveBigIntegerField(null=True, blank=True)
+    reparation_payee = models.BooleanField(default=False)
+    note_suivi = models.TextField(blank=True, validators=[MaxLengthValidator(1000)])
+    suivi_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+'
+    )
+    date_suivi = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "cause d'un dégât"
+        verbose_name_plural = "causes des dégâts"
+        constraints = [
+            # On ne peut pas dire « réparé aux frais du responsable » sans responsable
+            models.CheckConstraint(
+                condition=models.Q(reparation_payee=False) | models.Q(responsable_identifie=True),
+                name='reparation_payee_par_un_responsable_identifie',
+            ),
+        ]
+
+    def __str__(self):
+        return f"Signalement #{self.signalement_id} : {self.get_vehicule_display()}"
+
+
+class VideoSignalement(models.Model):
+    """
+    Vidéo envoyée avec un signalement (60 secondes et 45 Mo au plus).
+    Privée au départ (auteur, service, administration) ; elle ne devient
+    publique qu'une fois validée par un agent du service.
+    """
+
+    signalement = models.OneToOneField(Signalement, on_delete=models.CASCADE, related_name='video')
+    fichier = models.FileField(storage=stockage_prive, upload_to='videos/%Y/%m/')
+    type_mime = models.CharField(max_length=30)
+    taille = models.PositiveBigIntegerField()
+    duree = models.FloatField(help_text="Durée en secondes")
+    date_upload = models.DateTimeField(auto_now_add=True)
+    publique = models.BooleanField(default=False)
+    validee_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+'
+    )
+    date_validation = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "vidéo de signalement"
+        verbose_name_plural = "vidéos de signalement"
+
+    def __str__(self):
+        return f"Vidéo du signalement #{self.signalement_id}"
+
+
+class ReponseService(models.Model):
+    """
+    Réponse officielle du service, visible de tous sur la fiche : l'équivalent
+    d'un communiqué, mais à côté du problème. L'administrateur général peut
+    la masquer (motif obligatoire, journalisé).
+    """
+
+    signalement = models.ForeignKey(Signalement, on_delete=models.CASCADE, related_name='reponses_service')
+    auteur = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='+'
+    )
+    texte = models.TextField(validators=[MaxLengthValidator(1500)])
+    date = models.DateTimeField(auto_now_add=True)
+    masquee = models.BooleanField(default=False)
+    masquee_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+'
+    )
+    motif_masquage = models.TextField(blank=True)
+    date_masquage = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['date', 'id']
+        verbose_name = "réponse du service"
+        verbose_name_plural = "réponses des services"
+
+    def __str__(self):
+        return f"Réponse au signalement #{self.signalement_id}"

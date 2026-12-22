@@ -15,6 +15,7 @@ historique qui sert de base à la rémunération (lot 4) : chaque ligne y est
 | **Deuxième étape** (lot 2 de la [feuille de route](feuille-de-route.md)) : plus aucune pénalité, fiabilité, confirmations, exemplaire, quartier peu couvert, séries, niveaux par résolus, bonus de niveau, badges, classements par période et par zone | 19 et 20 décembre 2026 | `points-acte-2` | Fusionnée dans `main` (pull request #9) |
 | **Réparation confirmée** (lot 3) : +3 pour une réparation vérifiée avec photo, +10 pour un faux « résolu » démasqué, badge Vérificateur, avantage Sentinelle. Détail : [reparation-confirmee.md](reparation-confirmee.md) | 20 décembre 2026 | `reparation-confirmee` | Fusionnée dans `main` (pull request #10) |
 | **Rémunération simulée** (lot 4) : points en attente ou disponibles, portefeuille, demandes de paiement (crédit, Orange Money, MTN MoMo, cagnotte de quartier), validation par l'administrateur général, relevé PDF. Détail : [remuneration-simulee.md](remuneration-simulee.md) | 21 décembre 2026 | `remuneration-simulee` | Fusionnée dans `main` (pull request #11) |
+| **Signalement décisif** (lot 4 bis) : +10 quand le signalement a permis d'identifier le responsable d'un dégât, avec un remerciement du service. Détail : [degats-et-conduites.md](degats-et-conduites.md) | 22 décembre 2026 | `degats-et-conduites` | En revue (pull request #12) |
 
 Toutes les règles de la deuxième étape ont été **décidées par Ibrahima** le
 19 décembre 2026 (il a pris mes propositions pour les questions Q1, Q2, Q5,
@@ -67,6 +68,7 @@ l'auteur : il ne peut pas gonfler ses points.
 | **Nouveau niveau** | +5, +10, +25, +50 | En l'atteignant (§ 3) |
 | **Réparation vérifiée** : réponse « oui, c'est réparé » avec une photo prise sur place (lot 3) | +3 | Quand la réparation est confirmée (7 jours sans contestation, ou tous les invités ont dit oui) |
 | **Faux « résolu » démasqué** : réponse « non », photo à l'appui, et le service confirme la contestation (lot 3) | +10 | Quand le service confirme |
+| **Signalement décisif** : l'auteur a indiqué ce qui a causé le dégât (véhicule, plaque…) et le service confirme que le responsable est identifié (lot 4 bis) | +10, une seule fois, avec un message de remerciement | Quand l'agent coche « Responsable identifié » ; disponible tout de suite (le service a déjà vérifié). Rien n'est versé pour une simple dénonciation |
 
 Autres règles :
 
@@ -223,3 +225,5 @@ vérifié » ; recalcul sans double compte ni notification.
   restent à construire. (Le badge Vérificateur et l'avantage Sentinelle
   sont faits avec le lot 3.)
 - « Chercher avant de signaler » (près de moi, par quartier) : lot 7.
+- Une **conduite dangereuse** (lot 4 bis) n'a pas de réparation à vérifier :
+  ses points de résolution sont disponibles dès que le service la traite.

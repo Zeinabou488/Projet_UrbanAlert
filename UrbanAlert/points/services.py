@@ -53,6 +53,7 @@ POINTS_SERIE = 20
 SEMAINES_SERIE = 4
 POINTS_VERIFICATION = 3
 POINTS_FAUX_RESOLU = 10
+POINTS_DECISIF = 10  # lot 4 bis : le signalement a permis d'identifier le responsable
 # Quartier peu couvert : × 1,5 (arrondi au point supérieur à partir de ,5)
 QUARTIER_PEU_COUVERT_JOURS = 30
 
@@ -266,6 +267,7 @@ def regles():
             'confirmation': POINTS_CONFIRMATION, 'confirmations': CONFIRMATIONS_RECOMPENSEES,
             'serie': POINTS_SERIE, 'semaines_serie': SEMAINES_SERIE, 'quartier_peu_couvert': 1.5,
             'verification': POINTS_VERIFICATION, 'faux_resolu': POINTS_FAUX_RESOLU,
+            'decisif': POINTS_DECISIF,
         },
         'niveaux': [
             {
@@ -328,11 +330,12 @@ def disponible_des_maintenant(signalement, nature):
     Lot 4 : des points sont payables tout de suite s'ils ne dépendent
     d'aucune réparation (bonus de niveau, de série), si la réparation est
     déjà confirmée par les habitants, ou pour un faux « résolu » démasqué
-    (le service a tranché). Sinon, ils restent « en attente ».
+    (le service a tranché), ou pour un signalement décisif (le service a
+    confirmé l'identification du responsable). Sinon, ils restent « en attente ».
     """
     return (
         signalement is None
-        or nature == MouvementPoints.FAUX_RESOLU
+        or nature in (MouvementPoints.FAUX_RESOLU, MouvementPoints.DECISIF)
         or signalement.date_confirmation is not None
     )
 
@@ -569,6 +572,16 @@ def confirmations(signalement):
     return mouvements
 
 
+def signalement_decisif(signalement):
+    """Le service a confirmé que ce signalement a permis d'identifier le responsable."""
+    from signalements.models import STATUT_REJETE, CauseDegat
+
+    return (
+        signalement.statut.code != STATUT_REJETE
+        and CauseDegat.objects.filter(signalement=signalement, responsable_identifie=True).exists()
+    )
+
+
 def ajuster(signalement, notifier_auteur=True):
     """
     Met les points liés à ce signalement en accord avec son état : auteur
@@ -591,6 +604,12 @@ def ajuster(signalement, notifier_auteur=True):
                 auteur.pk, signalement, MouvementPoints.EXEMPLAIRE, MouvementPoints.EXEMPLAIRE,
                 POINTS_EXEMPLAIRE, resolu and signalement.est_exemplaire,
                 f"Signalement jugé exemplaire par le service : « {signalement.titre[:80]} »",
+            )
+            # Lot 4 bis : le signalement a permis d'identifier le responsable du dégât
+            mouvements += gain_unique(
+                auteur.pk, signalement, MouvementPoints.DECISIF, MouvementPoints.DECISIF,
+                POINTS_DECISIF, signalement_decisif(signalement),
+                f"Signalement décisif, le responsable a été identifié : « {signalement.titre[:80]} »",
             )
         mouvements += confirmations(signalement)
         mouvements += verifications(signalement)

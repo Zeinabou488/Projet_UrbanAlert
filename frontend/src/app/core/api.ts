@@ -38,6 +38,7 @@ import {
   SignalementProche,
   SousCategorie,
   Statistiques,
+  SuiviDegat,
   TableauDeBord,
   Transparence,
   UtilisateurGestion,
@@ -203,6 +204,23 @@ export class Api {
   marquerExemplaire(id: number, exemplaire: boolean) {
     return this.post<DetailGestion>(`gestion/signalements/${id}/exemplaire/`, { exemplaire });
   }
+
+  // --- Lot 4 bis : dégâts causés par un tiers ---
+  /** Suivi « casseur-payeur » ; l'identification rapporte +10 à l'auteur */
+  enregistrerSuivi(id: number, suivi: SuiviDegat) {
+    return this.post<DetailGestion>(`gestion/signalements/${id}/suivi/`, suivi);
+  }
+  /** La vidéo devient visible de tous (ou redevient privée) */
+  publierVideo(id: number, publique: boolean) {
+    return this.post<DetailGestion>(`gestion/signalements/${id}/video/`, { publique });
+  }
+  repondreService(id: number, texte: string) {
+    return this.post<DetailGestion>(`gestion/signalements/${id}/reponses/`, { texte });
+  }
+  masquerReponse(reponse: number, masquee: boolean, motif: string) {
+    return this.post<DetailGestion>(`gestion/reponses/${reponse}/masquage/`, { masquee, motif });
+  }
+  urlDossier(id: number) { return `/api/gestion/signalements/${id}/dossier/`; }
   transferer(id: number, sous_categorie: number, motif: string) {
     return this.post<DetailGestion | { transfere: true }>(`gestion/signalements/${id}/transfert/`, { sous_categorie, motif });
   }

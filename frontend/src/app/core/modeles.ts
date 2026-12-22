@@ -36,6 +36,8 @@ export interface SousCategorie {
   priorite_defaut: CodePriorite;
   /** Jamais publiée (cas de maladie, racket...) */
   sensible: boolean;
+  /** Conduite dangereuse (lot 4 bis) : véhicule obligatoire, rien à réparer */
+  sans_reparation: boolean;
 }
 
 export interface Lieu {
@@ -95,6 +97,8 @@ export interface Bareme {
   verification: number;
   /** Faux « résolu » démasqué (contestation confirmée) */
   faux_resolu: number;
+  /** Signalement décisif : le responsable du dégât a été identifié (lot 4 bis) */
+  decisif: number;
 }
 
 export interface RegleNiveau {
@@ -117,14 +121,14 @@ export interface Regles {
 
 export type MotifPoints =
   | 'resolution' | 'confirmation' | 'exemplaire' | 'serie' | 'niveau' | 'retrait' | 'restauration' | 'correction'
-  | 'verification' | 'faux_resolu';
+  | 'verification' | 'faux_resolu' | 'decisif';
 
 export interface MouvementPoints {
   id: number;
   date: string;
   points: number;
   motif: MotifPoints;
-  nature: 'resolution' | 'confirmation' | 'exemplaire' | 'serie' | 'niveau' | 'verification' | 'faux_resolu';
+  nature: 'resolution' | 'confirmation' | 'exemplaire' | 'serie' | 'niveau' | 'verification' | 'faux_resolu' | 'decisif';
   libelle: string;
   /** Numéro du signalement (null s'il a été retiré du site, ou pour un bonus) */
   signalement: number | null;
@@ -232,6 +236,68 @@ export interface Referentiel {
   zone: { sud_ouest: [number, number]; nord_est: [number, number] };
   photos_max: number;
   description_max: number;
+  /** « Je sais ce qui a causé ce dégât » (lot 4 bis) */
+  vehicules: CodeNom<CodeVehicule>[];
+  video: { duree_max: number; taille_max_mo: number };
+}
+
+export interface CodeNom<T extends string = string> {
+  code: T;
+  nom: string;
+}
+
+// --- Dégâts causés par un tiers (lot 4 bis) ---
+
+export type CodeVehicule = 'camion' | 'voiture' | 'minibus' | 'moto' | 'engin' | 'autre';
+
+export interface CauseDegat {
+  vehicule: CodeVehicule;
+  vehicule_libelle: string;
+  responsable_identifie: boolean;
+  vehicule_immobilise: boolean;
+  reparation_payee: boolean;
+  /** Plaque, date, récit : pour l'auteur et le service seulement */
+  prive: { plaque: string; date_faits: string | null; recit: string } | null;
+  /** Suivi « casseur-payeur » : pour le service seulement */
+  suivi: {
+    proces_verbal: string;
+    montant_prejudice: number | null;
+    note: string;
+    date_identification: string | null;
+    identifie_par: string | null;
+    date_suivi: string | null;
+    suivi_par: string | null;
+  } | null;
+}
+
+export interface VideoSignalement {
+  url: string;
+  type: string;
+  duree: number;
+  taille: number;
+  /** Validée par un agent : visible de tous */
+  publique: boolean;
+  date_validation: string | null;
+}
+
+export interface ReponseService {
+  id: number;
+  texte: string;
+  date: string;
+  service: string;
+  /** Agent qui a répondu : pour le service seulement */
+  auteur: string | null;
+  masquee: boolean;
+  motif_masquage: string;
+}
+
+export interface SuiviDegat {
+  responsable_identifie: boolean;
+  vehicule_immobilise: boolean;
+  reparation_payee: boolean;
+  proces_verbal: string;
+  montant_prejudice: number | null;
+  note: string;
 }
 
 // --- Signalements ---
@@ -244,7 +310,7 @@ export interface ResumeSignalement {
   priorite: Priorite;
   urgence: boolean;
   categorie: Categorie;
-  sous_categorie: Lieu & { sensible: boolean };
+  sous_categorie: Lieu & { sensible: boolean; sans_reparation: boolean };
   commune: Lieu;
   quartier: Lieu;
   adresse: string;
@@ -345,6 +411,10 @@ export interface DetailSignalement extends ResumeSignalement {
   verification: VerificationPublique | null;
   historique: EtapeHistorique[];
   commentaires: Commentaire[];
+  /** Lot 4 bis : cause déclarée, vidéo, réponses officielles du service */
+  cause: CauseDegat | null;
+  video: VideoSignalement | null;
+  reponses_service: ReponseService[];
 }
 
 export interface DetailPublic extends DetailSignalement {
@@ -360,6 +430,8 @@ export interface ActionsPossibles {
   rejet_possible: boolean;
   /** Pas encore de photo « après » : à joindre pour passer à « résolu » */
   photo_apres_requise: boolean;
+  /** Conduite dangereuse (lot 4 bis) : « résolu » exige une note, pas de photo */
+  sans_reparation: boolean;
   modifiable: boolean;
 }
 
@@ -387,6 +459,8 @@ export interface DetailGestion extends DetailSignalement {
   contact: { username: string; email: string; telephone: string } | null;
   actions: ActionsPossibles | null;
   journal: EntreeJournal[];
+  /** L'administrateur général masque une réponse du service */
+  peut_masquer_reponses: boolean;
 }
 
 export interface PointCarte {
@@ -539,6 +613,18 @@ export interface Transparence {
   services: (Categorie & Indicateurs & AvisHabitants)[];
   /** Paiements (simulés) versés aux citoyens, toutes périodes */
   remuneration: BilanRemuneration;
+  /** Dégâts causés par un véhicule et suivi « casseur-payeur » (lot 4 bis) */
+  degats: BilanDegats;
+}
+
+export interface BilanDegats {
+  declares: number;
+  identifies: number;
+  /** Réparés aux frais du responsable */
+  repares: number;
+  immobilises: number;
+  conduites_dangereuses: number;
+  vehicules: (CodeNom<CodeVehicule> & { total: number })[];
 }
 
 export interface CompteursGestion extends CompteursStatuts {
@@ -588,7 +674,7 @@ export interface NotificationSite {
   id: number;
   type:
     | 'nouveau' | 'statut' | 'rejet' | 'suppression' | 'transfert' | 'doublon' | 'commentaire' | 'retard' | 'points'
-    | 'verification' | 'contestation' | 'paiement';
+    | 'verification' | 'contestation' | 'paiement' | 'reponse' | 'remerciement';
   titre: string;
   message: string;
   lien: string;

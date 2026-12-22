@@ -211,3 +211,81 @@ MOTIFS_REFUS_PAIEMENT = [
     "Le numéro indiqué ne répond pas au nom du compte. Mettez-le à jour puis refaites la demande.",
     "Activité inhabituelle sur ce compte : demande suspendue le temps d'une vérification.",
 ]
+
+
+# ------------------------------------------
+# Lot 4 bis : dégâts causés par un tiers et conduites dangereuses
+# ------------------------------------------
+
+# Sous-catégories où l'habitant peut avoir vu le véhicule responsable,
+# avec les véhicules plausibles et le récit
+DEGATS_TIERS = {
+    'Trottoir dégradé ou absent': (['camion', 'camion', 'engin', 'minibus'], [
+        "Le camion est monté sur le trottoir pour éviter le bouchon et a cassé les bordures.",
+        "Une toupie de béton a reculé sur le trottoir : les dalles sont fendues sur plusieurs mètres.",
+        "Le minibus a roulé sur le trottoir pour doubler la file, les bordures sont arrachées.",
+    ]),
+    'Poteau penché, cassé ou pourri': (['camion', 'voiture', 'minibus'], [
+        "Un camion a accroché le poteau en manœuvrant, il penche au-dessus de la route.",
+        "Une voiture a perdu le contrôle la nuit et a percuté le poteau.",
+    ]),
+    'Lampadaire endommagé ou volé': (['camion', 'voiture'], [
+        "Un camion benne a heurté le lampadaire en reculant, il est couché sur le trottoir.",
+    ]),
+    'Panneau de signalisation absent ou abîmé': (['camion', 'voiture', 'moto'], [
+        "Un camion a plié le panneau en prenant le virage trop large.",
+        "Une voiture a renversé le panneau stop en sortant de la route.",
+    ]),
+    'Pont ou passerelle endommagé': (['camion'], [
+        "Un camion trop chargé a arraché le garde-corps de la passerelle.",
+    ]),
+    'Caniveau cassé ou effondré': (['camion', 'engin'], [
+        "Un engin de chantier a écrasé les dalles du caniveau en se garant.",
+    ]),
+}
+PART_CAUSE_CONNUE = 0.7
+
+PLAQUES_LETTRES = ['RC', 'RC', 'RC', 'AG', 'AB', 'KD']
+
+# Conduites dangereuses : titre, description (avec le lieu) et véhicules
+CONDUITES = [
+    ("Camion sur le trottoir pour éviter le bouchon", ['camion'],
+     "Un camion est monté sur le trottoir {lieu} pour contourner le bouchon, au milieu des piétons. Les commerçants ont dû se pousser."),
+    ("Taxi-moto à contresens", ['moto'],
+     "Plusieurs taxis-motos remontent la voie à contresens {lieu} aux heures de pointe. Un piéton a failli être renversé."),
+    ("Minibus qui roule sur le trottoir", ['minibus'],
+     "Un minibus roule sur le trottoir {lieu} pour doubler la file. Les élèves qui sortent de l'école sont en danger."),
+    ("Voiture à très grande vitesse devant l'école", ['voiture'],
+     "Une voiture passe chaque matin à très grande vitesse {lieu}, juste devant l'école, sans ralentir au passage piéton."),
+    ("Camion benne qui dépose ses gravats sur la chaussée", ['camion'],
+     "Un camion benne roule benne ouverte {lieu} et perd des gravats sur la chaussée : les motos glissent."),
+]
+NOTES_CONDUITE = [
+    "Conducteur identifié par la police routière et verbalisé.",
+    "Véhicule retrouvé grâce à la vidéo : le propriétaire a été convoqué et averti.",
+    "Contrôles renforcés à cet endroit aux heures de pointe : plusieurs conducteurs verbalisés.",
+    "Le transporteur a été convoqué ; le chauffeur est suspendu par son employeur.",
+]
+
+# Suivi « casseur-payeur »
+NOTES_SUIVI = [
+    "Le transporteur s'est engagé à payer la réfection.",
+    "Le propriétaire du véhicule a été convoqué au service.",
+    "Dossier transmis à la police routière pour le procès-verbal.",
+    "Le responsable a réglé le montant du préjudice au service.",
+]
+
+# Réponses officielles du service (publiques)
+REPONSES_DEGAT = [
+    "Merci pour votre signalement et pour la vidéo. Le véhicule a été identifié et son propriétaire convoqué : "
+    "la réparation sera à ses frais.",
+    "Merci aux habitants qui ont relayé cette information. Le responsable a été retrouvé ; "
+    "les travaux de remise en état sont programmés à ses frais.",
+    "Nous avons bien reçu votre signalement. Une équipe a constaté les dégâts et la recherche du véhicule est en cours "
+    "avec la police routière.",
+]
+REPONSES_GENERALES = [
+    "Merci pour ce signalement. Une équipe passe sur place cette semaine pour évaluer les travaux.",
+    "Bonjour, l'intervention est programmée. Nous vous tiendrons informés de son avancement ici.",
+    "Merci de votre patience : le matériel est commandé, les travaux commencent dès sa livraison.",
+]

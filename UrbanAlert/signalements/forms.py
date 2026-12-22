@@ -4,12 +4,17 @@
 # (l'affichage est entièrement géré par le front-end Angular).
 # ==========================================
 
+from datetime import timedelta
+
 from django import forms
 from django.db.models import Q
+from django.utils import timezone
 
 from localisation.models import Commune
 from UrbanAlert.images import valider_et_optimiser_image
+from UrbanAlert.videos import valider_video
 from .models import (
+    CauseDegat,
     CategorieProbleme,
     Signalement,
     SousCategorie,
@@ -23,6 +28,12 @@ from .models import (
 PHOTOS_MAX = 4
 TAILLE_MAX_PHOTO_MO = 5
 DIMENSION_MAX_PHOTO = 1600
+
+# Lot 4 bis : « Je sais ce qui a causé ce dégât »
+PLAQUE_MAX = 20
+RECIT_MAX = 500
+FAITS_JOURS_MAX = 90       # au-delà, le dégât se signale sans la cause
+FAITS_AVANCE_MAX = timedelta(minutes=10)  # horloge du téléphone un peu en avance
 
 
 class EnvoiMultiple(forms.ClearableFileInput):
@@ -56,6 +67,14 @@ class SignalementForm(forms.ModelForm):
     # Piège à robots (« honeypot ») : champ invisible pour un humain.
     # Un robot qui remplit tous les champs le remplit aussi → refusé.
     site_web = forms.CharField(required=False)
+
+    # Lot 4 bis : vidéo (60 s, 45 Mo) et cause du dégât (véhicule)
+    video = forms.FileField(required=False)
+    cause_connue = forms.BooleanField(required=False)
+    cause_vehicule = forms.ChoiceField(choices=[('', '')] + CauseDegat.VEHICULES, required=False)
+    cause_plaque = forms.CharField(required=False, max_length=40)
+    cause_date = forms.DateTimeField(required=False)
+    cause_recit = forms.CharField(required=False, max_length=RECIT_MAX + 50)
 
     class Meta:
         model = Signalement
@@ -108,7 +127,57 @@ class SignalementForm(forms.ModelForm):
                 "sur le lieu exact du problème, ou laissez la carte vide et "
                 "indiquez une adresse."
             )
+        self.verifier_cause(donnees)
         return donnees
+
+    def verifier_cause(self, donnees):
+        """
+        « Je sais ce qui a causé ce dégât » (obligatoire pour une conduite
+        dangereuse) : type de véhicule exigé, date des faits plausible. Une
+        conduite dangereuse demande aussi une vidéo ou une photo.
+        """
+        sous_categorie = donnees.get('sous_categorie')
+        sans_reparation = bool(sous_categorie and sous_categorie.sans_reparation)
+        donnees['cause_connue'] = connue = donnees.get('cause_connue') or sans_reparation
+        if not connue:
+            return
+        if not donnees.get('cause_vehicule'):
+            self.add_error('cause_vehicule', "Indiquez le type de véhicule.")
+        date = donnees.get('cause_date')
+        if date:
+            maintenant = timezone.now()
+            if date > maintenant + FAITS_AVANCE_MAX:
+                self.add_error('cause_date', "La date des faits ne peut pas être dans le futur.")
+            elif date < maintenant - timedelta(days=FAITS_JOURS_MAX):
+                self.add_error(
+                    'cause_date',
+                    f"Les faits datent de plus de {FAITS_JOURS_MAX} jours : signalez le dégât "
+                    "sans indiquer sa cause.",
+                )
+        if sans_reparation and not donnees.get('video') and not donnees.get('photos'):
+            self.add_error(
+                'video', "Ajoutez une vidéo ou une photo du véhicule : sans elle, le service ne peut rien vérifier.",
+            )
+
+    def clean_cause_plaque(self):
+        # Majuscules, espaces simples ; lettres, chiffres, espaces et tirets seulement
+        plaque = ' '.join((self.cleaned_data.get('cause_plaque') or '').upper().split())
+        if len(plaque) > PLAQUE_MAX or any(not (c.isalnum() or c in ' -') for c in plaque):
+            raise forms.ValidationError("Plaque invalide : lettres, chiffres et tirets seulement.")
+        return plaque
+
+    def clean_cause_recit(self):
+        recit = (self.cleaned_data.get('cause_recit') or '').strip()
+        if len(recit) > RECIT_MAX:
+            raise forms.ValidationError(f"{RECIT_MAX} caractères au plus.")
+        return recit
+
+    def clean_video(self):
+        video = self.cleaned_data.get('video')
+        if not video:
+            return None
+        fichier, type_mime, taille, duree = valider_video(video)
+        return {'fichier': fichier, 'type_mime': type_mime, 'taille': taille, 'duree': duree}
 
     def validate_constraints(self):
         # La position GPS a déjà été refusée par clean() avec un message
