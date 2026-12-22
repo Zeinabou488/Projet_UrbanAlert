@@ -1,6 +1,7 @@
 # Missions et signaleurs certifiés (lot 5)
 
-Branche `missions-et-certifies`, partie de `main` le 22 décembre 2026.
+Branche `missions-et-certifies`, fusionnée dans `main` le 22 décembre 2026
+(pull request #13).
 Règles décidées par Ibrahima le 22 décembre 2026 (feuille de route, lot 5,
 questions Q16 et Q17, puis trois choix faits au début du lot) :
 

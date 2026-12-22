@@ -28,7 +28,7 @@ Lots 1 à 5 (faits), puis lots 6 à 9.
 | 3 | Réparation confirmée par les habitants, contestation d'un faux « résolu » | ✅ Fusionné dans `main` (pull request #10) |
 | 4 | Rémunération simulée | ✅ Fusionné dans `main` (pull request #11) |
 | 4 bis | Dégâts causés par un tiers et conduites dangereuses : « Je sais ce qui a causé ce dégât », vidéo, suivi « casseur-payeur », réponse du service, signalement décisif, dossier PDF | ✅ Fusionné dans `main` (pull request #12), le 22 décembre 2026. Détail : [degats-et-conduites.md](degats-et-conduites.md) |
-| 5 | Missions et signaleurs certifiés : missions sur une zone en cercle, code de mission, validation par l'agent, bonus disponible tout de suite, tableau de suivi ; signaleur certifié, × 1,5, attestation PDF | ✅ Fait le 22 décembre 2026 (branche `missions-et-certifies`, pull request ouverte, en attente de l'accord d'Ibrahima). Détail : [missions-et-certifies.md](missions-et-certifies.md) |
+| 5 | Missions et signaleurs certifiés : missions sur une zone en cercle, code de mission, validation par l'agent, bonus disponible tout de suite, tableau de suivi ; signaleur certifié, × 1,5, attestation PDF | ✅ Fusionné dans `main` (pull request #13), le 22 décembre 2026. Détail : [missions-et-certifies.md](missions-et-certifies.md) |
 | 6 | Rôles (administrateur de service, agent) et file de travail des agents | À faire |
 | 7 | Citoyens : profil public, alerte de quartier, suivi, recherche, partage, recherche près de soi, position automatique | À faire |
 | 8 | Administration : services, annonces de travaux, carte de chaleur, journal, réglages des points | À faire |
@@ -181,7 +181,7 @@ faciles à changer) :
 
 ## Lot 5 : missions et signaleurs certifiés ✅
 
-**Fait le 22 décembre 2026** (branche `missions-et-certifies`) : le
+**Fait le 22 décembre 2026** (branche `missions-et-certifies`, fusionnée dans `main`, pull request #13) : le
 fonctionnement détaillé est dans [missions-et-certifies.md](missions-et-certifies.md).
 
 - **Missions** publiées par un service ou l'administrateur : zone sur la
