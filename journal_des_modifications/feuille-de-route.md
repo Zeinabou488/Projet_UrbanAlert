@@ -19,7 +19,7 @@ dossier de présentation, pour personne, tant que l'outil n'est pas sûr.
 
 ## Ordre de travail validé
 
-Lots 1 à 4 (faits), lot 4 bis (fait, en revue), puis lots 5 à 9.
+Lots 1 à 4 bis (faits), puis lots 5 à 9.
 
 | Lot | Contenu | État |
 |---|---|---|
@@ -27,7 +27,7 @@ Lots 1 à 4 (faits), lot 4 bis (fait, en revue), puis lots 5 à 9.
 | 2 | Points, deuxième étape : fiabilité, nouveaux gains, niveaux, badges, classements | ✅ Fusionné dans `main` (pull request #9) |
 | 3 | Réparation confirmée par les habitants, contestation d'un faux « résolu » | ✅ Fusionné dans `main` (pull request #10) |
 | 4 | Rémunération simulée | ✅ Fusionné dans `main` (pull request #11) |
-| 4 bis | Dégâts causés par un tiers et conduites dangereuses : « Je sais ce qui a causé ce dégât », vidéo, suivi « casseur-payeur », réponse du service, signalement décisif, dossier PDF | ✅ Fait le 22 décembre 2026, en revue (pull request #12). Détail : [degats-et-conduites.md](degats-et-conduites.md) |
+| 4 bis | Dégâts causés par un tiers et conduites dangereuses : « Je sais ce qui a causé ce dégât », vidéo, suivi « casseur-payeur », réponse du service, signalement décisif, dossier PDF | ✅ Fusionné dans `main` (pull request #12), le 22 décembre 2026. Détail : [degats-et-conduites.md](degats-et-conduites.md) |
 | 5 | Missions et signaleurs certifiés | À faire |
 | 6 | Rôles (administrateur de service, agent) et file de travail des agents | À faire |
 | 7 | Citoyens : profil public, alerte de quartier, suivi, recherche, partage, recherche près de soi, position automatique | À faire |
@@ -148,7 +148,7 @@ Précisions apportées en le construisant :
 ## Lot 4 bis : dégâts causés par un tiers et conduites dangereuses
 
 Décidé par Ibrahima le 22 décembre 2026 (questions Q20 à Q28) et **fait le
-même jour** (branche `degats-et-conduites`, pull request #12) : le
+même jour** (branche `degats-et-conduites`, fusionnée dans `main`, pull request #12) : le
 fonctionnement détaillé est dans [degats-et-conduites.md](degats-et-conduites.md).
 Point de départ : une vidéo partagée sur Facebook montrait un camion qui roulait
 sur un trottoir pour éviter un bouchon et l'abîmait ; les autorités ont

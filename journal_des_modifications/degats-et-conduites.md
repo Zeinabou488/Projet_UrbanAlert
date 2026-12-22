@@ -1,6 +1,7 @@
 # Dégâts causés par un tiers et conduites dangereuses (lot 4 bis)
 
-Branche `degats-et-conduites`, en revue (pull request #12). Règles décidées
+Branche `degats-et-conduites`, fusionnée dans `main` le 22 décembre 2026
+(pull request #12). Règles décidées
 par Ibrahima le 22 décembre 2026 (feuille de route, lot 4 bis, questions Q20
 à Q28), après l'affaire du camion qui a abîmé un trottoir à Conakry : la
 vidéo avait circulé sur Facebook et les autorités avaient remercié les
