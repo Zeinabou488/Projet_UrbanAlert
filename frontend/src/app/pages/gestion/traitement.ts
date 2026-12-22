@@ -4,6 +4,8 @@
 // travaux terminés obligatoire pour « résolu »), rejeter ou supprimer
 // (motif obligatoire, inscrit au journal ; l'auteur est prévenu).
 // Compact : menu déroulant (liste) ; sinon : boutons (fiche).
+// Lot 6 : « Je m'en occupe » dans le menu de la liste ; rejeter et
+// supprimer sont réservés à l'administrateur du service (Q18).
 // ==========================================
 
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
@@ -35,6 +37,10 @@ const ICONES_STATUT: Record<string, string> = {
       </button>
       <ng-template #menu>
         <div class="menu" cdkMenu>
+          @if (peutPrendre()) {
+            <button cdkMenuItem type="button" class="prendre" (cdkMenuItemTriggered)="prendre()"><ua-icone nom="prendre" [taille]="17" />Je m'en occupe</button>
+            @if (a.statuts_proposes.length || a.rejet_possible || a.administrer) { <hr /> }
+          }
           @for (s of a.statuts_proposes; track s.code) {
             <button cdkMenuItem type="button" (cdkMenuItemTriggered)="ouvrir({ type: 'statut', statut: s })">
               <ua-icone [nom]="icone(s.code)" [taille]="17" />{{ libelleAction(s) }}
@@ -43,8 +49,13 @@ const ICONES_STATUT: Record<string, string> = {
           @if (a.rejet_possible) {
             <button cdkMenuItem type="button" (cdkMenuItemTriggered)="ouvrir({ type: 'rejet' })"><ua-icone nom="interdit" [taille]="17" />Rejeter</button>
           }
-          <hr />
-          <button cdkMenuItem type="button" class="danger" (cdkMenuItemTriggered)="ouvrir({ type: 'suppression' })"><ua-icone nom="poubelle" [taille]="17" />Supprimer</button>
+          @if (a.administrer) {
+            <hr />
+            <button cdkMenuItem type="button" class="danger" (cdkMenuItemTriggered)="ouvrir({ type: 'suppression' })"><ua-icone nom="poubelle" [taille]="17" />Supprimer</button>
+          }
+          @if (!peutPrendre() && !a.statuts_proposes.length && !a.rejet_possible && !a.administrer) {
+            <p class="vide">Aucune action pour vous sur ce signalement.</p>
+          }
         </div>
       </ng-template>
     } @else {
@@ -58,12 +69,14 @@ const ICONES_STATUT: Record<string, string> = {
         @if (!a.statuts_proposes.length) {
           <p class="aide">Aucun changement de statut possible depuis l'état actuel.</p>
         }
-        <div class="secondaires">
-          @if (a.rejet_possible) {
-            <button type="button" class="btn btn-fantome btn-sm" (click)="ouvrir({ type: 'rejet' })"><ua-icone nom="interdit" [taille]="16" />Rejeter</button>
-          }
-          <button type="button" class="btn btn-fantome btn-sm danger" (click)="ouvrir({ type: 'suppression' })"><ua-icone nom="poubelle" [taille]="16" />Supprimer</button>
-        </div>
+        @if (a.administrer) {
+          <div class="secondaires">
+            @if (a.rejet_possible) {
+              <button type="button" class="btn btn-fantome btn-sm" (click)="ouvrir({ type: 'rejet' })"><ua-icone nom="interdit" [taille]="16" />Rejeter</button>
+            }
+            <button type="button" class="btn btn-fantome btn-sm danger" (click)="ouvrir({ type: 'suppression' })"><ua-icone nom="poubelle" [taille]="16" />Supprimer</button>
+          </div>
+        }
       </div>
     }
 
@@ -124,6 +137,8 @@ const ICONES_STATUT: Record<string, string> = {
       border-radius: var(--r-s); background: none; font-weight: 600; text-align: left; color: var(--texte); }
     .menu [cdkMenuItem]:hover, .menu [cdkMenuItem]:focus { outline: none; background: var(--surface-2); }
     .menu .danger { color: var(--laterite-texte); }
+    .menu .prendre { color: var(--mangrove-texte); }
+    .menu .vide { max-width: 230px; padding: 0.5rem 0.7rem; color: var(--texte-2); font-size: var(--t-sm); }
     .formulaire-dialogue { display: flex; flex-direction: column; gap: 1rem; }
     .formulaire-dialogue strong { color: var(--texte); }
     .actions-dialogue { display: flex; justify-content: flex-end; gap: 0.5rem; flex-wrap: wrap; }
@@ -135,6 +150,8 @@ export class Traitement {
   readonly titre = input.required<string>();
   readonly actions = input.required<ActionsPossibles>();
   readonly compact = input(false);
+  /** Lot 6 : « Je m'en occupe » proposé dans le menu (liste) */
+  readonly peutPrendre = input(false);
 
   readonly modifie = output<DetailGestion>();
   readonly supprime = output<void>();
@@ -193,6 +210,17 @@ export class Traitement {
 
   protected libelleAction(s: Statut): string {
     return { en_attente: 'Remettre en attente', en_cours: 'Passer en cours', resolu: 'Marquer comme résolu', rejete: 'Rejeter' }[s.code] ?? s.libelle;
+  }
+
+  /** « Je m'en occupe » : le dossier est à moi. */
+  protected async prendre() {
+    try {
+      const r = await firstValueFrom(this.api.priseEnCharge(this.id(), 'moi'));
+      this.notifications.succes(`Vous vous occupez du N° ${this.id()}.`);
+      this.modifie.emit(r);
+    } catch (e) {
+      this.notifications.erreur((e as ErreurApi).erreur);
+    }
   }
 
   /** Ouvre la confirmation (appelable par le parent). */

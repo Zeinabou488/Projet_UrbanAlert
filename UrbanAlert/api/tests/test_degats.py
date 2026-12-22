@@ -55,9 +55,9 @@ class DegatsTests(ApiTestCase):
         super().setUp()
         self.auteur = self.citoyen('auteur')
         self.voisin = self.citoyen('voisin')
-        self.agent_voirie = self.agent()
+        self.agent_voirie = self.admin_service()
         self.securite = self.categorie('Sécurité et tranquillité publique')
-        self.agent_securite = self.agent('agent_securite', self.securite)
+        self.agent_securite = self.admin_service('agent_securite', self.securite)
 
     # --- outils ---
     def envoyer(self, utilisateur=None, **champs):
@@ -210,7 +210,7 @@ class DegatsTests(ApiTestCase):
         self.client.force_login(self.auteur)
         reponse = self.envoyer(self.auteur, sous_categorie=sensible.pk, video=video_mp4())
         s = Signalement.objects.get(pk=reponse.json()['id'])
-        agent = self.agent('agent_sensible', sensible.categorie)
+        agent = self.admin_service('agent_sensible', sensible.categorie)
         self.client.force_login(agent)
         refus = self.post_json(f'/api/gestion/signalements/{s.pk}/video/', {'publique': True})
         self.assertEqual(refus.status_code, 400)

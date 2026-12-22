@@ -5,7 +5,7 @@
 
 export type CodeStatut = 'en_attente' | 'en_cours' | 'resolu' | 'rejete';
 export type CodePriorite = 'faible' | 'moyen' | 'eleve';
-export type NomRole = 'Citoyen' | 'Agent de service' | 'Administrateur';
+export type NomRole = 'Citoyen' | 'Agent de service' | 'Administrateur de service' | 'Administrateur';
 
 export interface Statut {
   code: CodeStatut;
@@ -211,8 +211,18 @@ export interface Utilisateur {
 
 /** Le compte connecté, tel qu'il se voit lui-même. */
 export interface UtilisateurSession extends Utilisateur {
-  /** Agent d'un service ou administrateur : accès à l'espace de gestion */
+  /** Membre d'un service ou administrateur : accès à l'espace de gestion */
   est_gestionnaire: boolean;
+  /** Lot 6 : administrateur d'un service */
+  est_admin_service: boolean;
+  /** Lot 6 : agent ou administrateur d'un service */
+  est_membre_service: boolean;
+  /** Lot 6 : administrateur d'un service ou administrateur général */
+  est_responsable: boolean;
+  prenom: string;
+  nom: string;
+  /** Lot 6 : mot de passe donné par un administrateur, à changer avant tout */
+  mot_de_passe_provisoire: boolean;
   /** Nouvelle adresse en attente de confirmation par lien */
   nouvel_email: string;
   recevoir_emails: boolean;
@@ -227,6 +237,11 @@ export interface UtilisateurSession extends Utilisateur {
 
 export interface UtilisateurGestion extends Utilisateur {
   role_id: number | null;
+  est_admin_service: boolean;
+  prenom: string;
+  nom: string;
+  quartier: Lieu | null;
+  mot_de_passe_provisoire: boolean;
   est_actif: boolean;
   email_verifie: boolean;
   derniere_connexion: string | null;
@@ -341,6 +356,8 @@ export interface ResumeSignalement {
   conteste: boolean;
   /** Résolution confirmée par les habitants (7 jours sans contestation) */
   confirme: boolean;
+  /** Lot 6 : dernière venue d'une équipe sur place (sans le nom de l'agent) */
+  sur_place_le: string | null;
 }
 
 // --- Vérification de la réparation par les habitants (lot 3) ---
@@ -444,6 +461,53 @@ export interface ActionsPossibles {
   /** Conduite dangereuse (lot 4 bis) : « résolu » exige une note, pas de photo */
   sans_reparation: boolean;
   modifiable: boolean;
+  /** Lot 6 : rejeter, transférer, doublon, priorité… (administrateur du service) */
+  administrer: boolean;
+}
+
+/** Lot 6 : un membre d'un service, tel que ses collègues le voient */
+export interface MembreService {
+  id: number;
+  nom: string;
+  username: string;
+  initiales: string;
+  photo: string | null;
+  est_admin_service: boolean;
+}
+
+export interface PriseEnCharge extends MembreService {
+  depuis: string | null;
+}
+
+/** Lot 6 : fiche d'un membre dans « Mon équipe » */
+export interface MembreEquipe extends MembreService {
+  prenom: string;
+  nom_famille: string;
+  role: NomRole;
+  est_agent: boolean;
+  telephone: string;
+  email: string;
+  quartier: (Lieu & { commune: string }) | null;
+  est_actif: boolean;
+  mot_de_passe_provisoire: boolean;
+  derniere_connexion: string | null;
+  date_creation: string;
+  dossiers_ouverts?: number;
+  en_retard?: number;
+  resolus_30_jours?: number;
+}
+
+export interface Equipe {
+  service: Categorie;
+  membres: MembreEquipe[];
+  peut_choisir_service: boolean;
+}
+
+/** Création d'un agent ou nouveau mot de passe : montré une seule fois */
+export interface AccesProvisoire {
+  membre: MembreEquipe;
+  identifiant: string;
+  mot_de_passe: string;
 }
 
 export interface EntreeJournal {
@@ -472,6 +536,19 @@ export interface DetailGestion extends DetailSignalement {
   journal: EntreeJournal[];
   /** L'administrateur général masque une réponse du service */
   peut_masquer_reponses: boolean;
+  /** Lot 6 : rejeter, transférer, priorité, réponse, suivi… (administrateur du service) */
+  peut_administrer: boolean;
+  prise_en_charge: PriseEnCharge | null;
+  auteur_verifie: boolean;
+  /** « Je m'en occupe » */
+  peut_prendre: boolean;
+  peut_liberer: boolean;
+  /** « Je suis sur place » */
+  peut_sur_place: boolean;
+  /** Membres du service, pour confier le dossier (administrateur du service) */
+  membres: MembreService[];
+  /** Message à afficher après une action (« Présence enregistrée… ») */
+  message?: string;
 }
 
 export interface PointCarte {
@@ -554,6 +631,8 @@ export interface Filtres {
   retard?: boolean | null;
   sous_categorie?: string | number | null;
   perimetre?: 'service' | 'tous' | null;
+  /** Lot 6 : « miens », « libres » ou le numéro d'un membre du service */
+  dossier?: string | null;
   date_debut?: string | null;
   date_fin?: string | null;
   recherche?: string | null;
@@ -640,6 +719,9 @@ export interface BilanDegats {
 
 export interface CompteursGestion extends CompteursStatuts {
   en_retard: number;
+  /** Lot 6 : mes dossiers ouverts, dossiers ouverts que personne n'a pris */
+  miens?: number;
+  libres?: number;
 }
 
 export interface TableauDeBord {
@@ -664,11 +746,19 @@ export interface TableauDeBord {
   journal: EntreeJournal[];
   /** Administrateur général : les 9 services */
   services?: (Categorie & Indicateurs & { agents: number })[];
+  /** Lot 6 : membre d'un service, ses dossiers */
+  mes_dossiers?: { ouverts: number; en_retard: number; libres: number; liste: SignalementGestion[] };
+  /** Lot 6 : administrateur de service, son équipe */
+  equipe?: MembreEquipe[];
 }
 
 export interface SignalementGestion extends ResumeSignalement {
   peut_agir: boolean;
   actions?: ActionsPossibles | null;
+  /** Lot 6 */
+  prise_en_charge: PriseEnCharge | null;
+  auteur_verifie: boolean;
+  peut_prendre?: boolean;
 }
 
 export interface SousCategorieDelai extends SousCategorie {
@@ -685,7 +775,8 @@ export interface NotificationSite {
   id: number;
   type:
     | 'nouveau' | 'statut' | 'rejet' | 'suppression' | 'transfert' | 'doublon' | 'commentaire' | 'retard' | 'points'
-    | 'verification' | 'contestation' | 'paiement' | 'reponse' | 'remerciement' | 'mission' | 'certification';
+    | 'verification' | 'contestation' | 'paiement' | 'reponse' | 'remerciement' | 'mission' | 'certification'
+    | 'attribution' | 'sur_place';
   titre: string;
   message: string;
   lien: string;
@@ -699,6 +790,8 @@ export interface PageNotifications extends Page<NotificationSite> {
 
 export interface PageGestion extends Page<SignalementGestion> {
   compteurs: CompteursGestion;
+  /** Lot 6 : membres du service, pour filtrer par agent (administrateur du service) */
+  membres: MembreService[];
 }
 
 export interface Statistiques {
@@ -731,7 +824,7 @@ export interface Rapport {
 }
 
 export interface PageUtilisateurs extends Page<UtilisateurGestion> {
-  compteurs: { total: number; actifs: number; agents: number; non_confirmes: number };
+  compteurs: { total: number; actifs: number; agents: number; admins_service: number; non_confirmes: number };
 }
 
 // --- Erreurs ---

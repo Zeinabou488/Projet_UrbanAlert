@@ -130,8 +130,9 @@ avec des signalements placés dans leurs zones :
 | Trottoirs abîmés par les camions à Dixinn | Voirie | 1er décembre – 20 janvier | Ouverte |
 | Fils électriques dangereux à Ratoma | Électricité | 5 décembre – 31 janvier | Ouverte, **réservée aux certifiés** (vide) |
 
-Dernière génération (22 décembre 2026) : 37 places prises, 70 signalements
-de mission (59 validés, 10 refusés, 1 à valider), 59 bonus versés. Les
+Dernière génération (22 décembre 2026, avec le lot 6) : 37 places prises,
+69 signalements de mission (53 validés, 13 refusés, 3 à valider), 53 bonus
+versés. Les
 **codes changent** à chaque génération : les lire sur la page Missions.
 Aucun citoyen de la démonstration ne remplit les conditions de la
 certification (niveau Gardien du quartier et fiabilité de 95 %), d'où la

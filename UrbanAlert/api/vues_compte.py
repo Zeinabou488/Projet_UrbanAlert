@@ -168,12 +168,20 @@ def notification_ouverte(request, pk):
     return JsonResponse({'non_lues': request.user.notifications.filter(lue=False).count()})
 
 
-@api('POST', acces='connecte')
+@api('POST', acces='connecte', provisoire=True)
 def changer_mot_de_passe(request):
     form = PasswordChangeForm(request.user, donnees(request))
     if not form.is_valid():
         return erreurs_formulaire(form)
-    utilisateur = form.save()
+    if form.cleaned_data['new_password1'] == form.cleaned_data['old_password']:
+        return erreur(
+            "Choisissez un mot de passe différent de l'ancien.", 400, 'formulaire',
+            {'new_password1': ["Le nouveau mot de passe doit être différent de l'ancien."]},
+        )
+    utilisateur = form.save(commit=False)
+    # Lot 6 : le mot de passe donné par l'administrateur est remplacé
+    utilisateur.mot_de_passe_provisoire = False
+    utilisateur.save()
     # La session reste ouverte après le changement
     update_session_auth_hash(request, utilisateur)
     return reponse_session(utilisateur)

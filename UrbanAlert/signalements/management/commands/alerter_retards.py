@@ -12,7 +12,9 @@ from django.db.models import Count
 from django.utils import timezone
 
 from notifications.models import Notification
-from notifications.services import administrateurs, agents_du_service, lien_signalement, notifier
+from notifications.services import (
+    administrateurs, agents_du_service, lien_signalement, notifier, responsables_du_service,
+)
 from signalements.models import CategorieProbleme, Signalement
 
 
@@ -29,7 +31,7 @@ class Command(BaseCommand):
         maintenant = timezone.now()
         nouveaux = (
             Signalement.objects.en_retard(maintenant).filter(retard_signale=False)
-            .select_related('sous_categorie__categorie', 'quartier')
+            .select_related('sous_categorie__categorie', 'quartier', 'pris_en_charge_par')
         )
 
         nb_nouveaux = 0
@@ -40,8 +42,17 @@ class Command(BaseCommand):
             if simulation:
                 self.stdout.write(f"[simulation] {signalement.sous_categorie.categorie.nom} — {titre}")
                 continue
+            # Lot 6 : l'agent qui a le dossier et l'administrateur du service ;
+            # personne ne l'a pris : tout le service
+            categorie_id = signalement.sous_categorie.categorie_id
+            if signalement.pris_en_charge_par_id:
+                destinataires = responsables_du_service(categorie_id)
+                if signalement.pris_en_charge_par.is_active:
+                    destinataires.append(signalement.pris_en_charge_par)
+            else:
+                destinataires = agents_du_service(categorie_id)
             notifier(
-                agents_du_service(signalement.sous_categorie.categorie_id), Notification.RETARD,
+                destinataires, Notification.RETARD,
                 titre,
                 message=(
                     f"Délai cible dépassé depuis {jours} jour{'s' if jours > 1 else ''} "

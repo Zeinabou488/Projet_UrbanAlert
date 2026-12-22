@@ -3,7 +3,8 @@
 # Règles métier utilisées par l'API. Aucune dépendance à HTTP :
 # - ActionRefusee : règle non respectée (message affiché tel quel)
 # - ActionInterdite : le compte n'a pas le droit d'agir sur ce
-#   signalement (un agent hors de la catégorie de son service)
+#   signalement (hors de la catégorie de son service, action réservée à
+#   l'administrateur du service, dossier pris en charge par un autre agent)
 # Chaque action importante est journalisée et prévient les personnes
 # concernées (notifications).
 # ==========================================
@@ -46,14 +47,54 @@ class ActionInterdite(Exception):
     """Ce compte ne peut pas agir sur ce signalement."""
 
 
-def verifier_droits(signalement, utilisateur):
-    """Seul le service de la catégorie (ou l'administrateur général) agit."""
-    if not utilisateur.peut_gerer(signalement):
+def nom_affiche(utilisateur):
+    """Prénom et nom s'ils sont connus (agents), sinon l'identifiant."""
+    if utilisateur is None:
+        return "un compte supprimé"
+    return utilisateur.get_full_name().strip() or utilisateur.username
+
+
+def verifier_droits(signalement, utilisateur, responsable=True):
+    """
+    Seul le service de la catégorie (ou l'administrateur général) agit.
+    - responsable=True : action réservée à l'administrateur du service
+      (rejet, retrait, transfert, doublon, priorité, exemplaire, réponse
+      officielle, suivi d'un dégât, commentaires) : question Q18 ;
+    - responsable=False : faire avancer le dossier ; aussi permis à un
+      agent du service, sauf si un autre agent l'a pris en charge.
+    """
+    if not utilisateur.du_service(signalement):
         service = signalement.sous_categorie.categorie.service or "le service concerné"
         raise ActionInterdite(
             f"Ce signalement relève de « {service} ». "
             "Vous pouvez le consulter, mais pas le traiter."
         )
+    if responsable and not utilisateur.responsable_de(signalement):
+        raise ActionInterdite("Cette action est réservée à l'administrateur du service.")
+    if not responsable and not utilisateur.peut_traiter(signalement):
+        raise ActionInterdite(
+            f"Ce dossier est pris en charge par {nom_affiche(signalement.pris_en_charge_par)}. "
+            "Demandez à l'administrateur du service de vous l'attribuer."
+        )
+
+
+def prendre_si_libre(signalement, agent):
+    """
+    Un agent qui agit sur un dossier libre le prend en charge (signalement
+    verrouillé, dans la transaction). L'administrateur du service, lui,
+    supervise : il agit sans prendre le dossier.
+    """
+    if agent.responsable_de(signalement):
+        return
+    if signalement.pris_en_charge_par_id not in (None, agent.pk):
+        raise ActionInterdite(
+            f"Ce dossier vient d'être pris en charge par {nom_affiche(signalement.pris_en_charge_par)}."
+        )
+    if signalement.pris_en_charge_par_id is None:
+        signalement.pris_en_charge_par = agent
+        signalement.pris_en_charge_le = timezone.now()
+        signalement.save(update_fields=['pris_en_charge_par', 'pris_en_charge_le', 'date_modification'])
+        journaliser(signalement, agent, 'prise_en_charge', f"Pris en charge par {nom_affiche(agent)}")
 
 
 def verrouiller(signalement):
@@ -93,6 +134,9 @@ def nom_service(signalement):
 # Statut
 # ------------------------------------------
 
+# Statuts qu'un agent de terrain peut donner (lot 6, Q18)
+STATUTS_AGENT = (STATUT_EN_COURS, STATUT_RESOLU)
+
 MESSAGES_STATUT = {
     STATUT_EN_COURS: "est pris en charge par {service}",
     STATUT_RESOLU: "est résolu",
@@ -109,7 +153,7 @@ def changer_statut(signalement, code, note, admin, photos_apres=None):
       envoyée avec la demande ou déjà ajoutée.
     Retourne le nouveau statut.
     """
-    verifier_droits(signalement, admin)
+    verifier_droits(signalement, admin, responsable=False)
     note = (note or '').strip()
     photos_apres = list(photos_apres or [])
 
@@ -128,6 +172,18 @@ def changer_statut(signalement, code, note, admin, photos_apres=None):
                 f"Un signalement « {signalement.statut.nom_statut} » ne peut pas "
                 f"passer à ce statut."
             )
+        if not admin.responsable_de(signalement):
+            # Agent de terrain (lot 6, Q18) : en cours et résolu seulement ;
+            # il ne rouvre que ce qu'il a lui-même marqué « résolu »
+            if code not in STATUTS_AGENT:
+                raise ActionInterdite(
+                    "Seul l'administrateur du service peut remettre un signalement en attente."
+                )
+            if signalement.statut.code == STATUT_RESOLU and resolu_par(signalement) != admin.pk:
+                raise ActionInterdite(
+                    "Seul l'administrateur du service, ou l'agent qui l'a résolu, peut rouvrir ce signalement."
+                )
+            prendre_si_libre(signalement, admin)
         if signalement.note_obligatoire and not note:
             raise ActionRefusee(
                 "Expliquez pourquoi ce signalement est rouvert : "
@@ -245,12 +301,13 @@ def resolu_par(signalement):
 
 def peut_trancher(utilisateur, signalement):
     """
-    Personne ne juge son propre travail : celui qui a marqué « résolu »
-    laisse trancher un autre membre du service ou l'administrateur général.
+    L'administrateur du service tranche (question Q4) ; s'il avait lui-même
+    marqué « résolu », c'est l'administrateur général : personne ne juge
+    son propre travail.
     """
     if utilisateur.est_administrateur:
         return True
-    return utilisateur.peut_gerer(signalement) and resolu_par(signalement) != utilisateur.pk
+    return utilisateur.responsable_de(signalement) and resolu_par(signalement) != utilisateur.pk
 
 
 def trancher_contestation(signalement, decision, motif, admin):
@@ -270,7 +327,7 @@ def trancher_contestation(signalement, decision, motif, admin):
     if not peut_trancher(admin, signalement):
         raise ActionInterdite(
             "Vous avez marqué ce signalement « résolu » : la contestation est tranchée "
-            "par un autre membre du service ou par l'administrateur général."
+            "par l'administrateur général."
         )
     if decision == 'confirmer':
         if not signalement.conteste:
@@ -375,6 +432,9 @@ def transferer(signalement, sous_categorie_id, motif, admin):
         if change_de_service:
             signalement.priorite = nouvelle.priorite_defaut
             signalement.est_urgence = False
+            # Le nouveau service choisit lui-même qui s'en occupe (lot 6)
+            signalement.pris_en_charge_par = None
+            signalement.pris_en_charge_le = None
         signalement.save()
         journaliser(
             signalement, admin, 'transfert',

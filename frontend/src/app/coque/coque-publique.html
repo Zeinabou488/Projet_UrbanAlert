@@ -39,7 +39,7 @@
               <a cdkMenuItem routerLink="/portefeuille"><ua-icone nom="portefeuille" [taille]="18" />Mon portefeuille</a>
               <a cdkMenuItem routerLink="/certification"><ua-icone nom="bouclier-ok" [taille]="18" />Signaleur certifié</a>
             }
-            @if (!u.est_agent) {
+            @if (!u.est_membre_service) {
               <a cdkMenuItem routerLink="/mes-signalements"><ua-icone nom="liste" [taille]="18" />Mes signalements</a>
             }
             <a cdkMenuItem routerLink="/profil"><ua-icone nom="utilisateur" [taille]="18" />Mon profil</a>
@@ -73,7 +73,7 @@
       <a routerLink="/transparence" routerLinkActive="actif"><ua-icone nom="balance" />Transparence</a>
       <a routerLink="/classement" routerLinkActive="actif"><ua-icone nom="trophee" />Classement</a>
       @if (session.utilisateur(); as u) {
-        @if (!u.est_agent) {
+        @if (!u.est_membre_service) {
           <a routerLink="/mes-signalements" routerLinkActive="actif"><ua-icone nom="boite" />Mes signalements</a>
         }
         <a routerLink="/notifications" routerLinkActive="actif"><ua-icone nom="cloche" />Notifications

@@ -27,7 +27,7 @@ class VerificationTests(ApiTestCase):
         super().setUp()
         self.auteur = self.citoyen('auteur')
         self.voisin = self.citoyen('voisin')
-        self.agent_voirie = self.agent()
+        self.agent_voirie = self.admin_service()
         self.signalement = self.creer_signalement(utilisateur=self.auteur, statut='en_cours')
         Vote.objects.create(utilisateur=self.voisin, signalement=self.signalement)
 
@@ -193,7 +193,7 @@ class VerificationTests(ApiTestCase):
         self.assertEqual(self.repondre(self.voisin, 'oui').status_code, 200)
 
     def test_contestation_refusee_par_un_autre_agent_du_service(self):
-        collegue = self.agent('collegue', self.signalement.sous_categorie.categorie)
+        collegue = self.admin_service('collegue', self.signalement.sous_categorie.categorie)
         self.resoudre()
         self.repondre(self.auteur, 'oui')
         self.repondre(self.voisin, 'non')

@@ -74,7 +74,7 @@ const LISTE_MAX = 80;
           }
         </p>
       </div>
-      @if (session.agent()) {
+      @if (session.membreService()) {
         <div class="perimetre" role="group" aria-label="Signalements affichés">
           <button type="button" class="puce" [attr.aria-pressed]="perimetre() === 'service'" (click)="changerPerimetre('service')">Mon service</button>
           <button type="button" class="puce" [attr.aria-pressed]="perimetre() === 'tous'" (click)="changerPerimetre('tous')">Tous les services</button>
@@ -206,7 +206,7 @@ export class PageCarteGestion {
   protected readonly categorie = signal('');
   protected readonly priorite = signal('');
   /** Agent : couleur des statuts (tout son service a la même couleur) ; administrateur : celle des services. */
-  protected readonly couleur = signal<ModeCouleur>(this.session.agent() ? 'statut' : 'service');
+  protected readonly couleur = signal<ModeCouleur>(this.session.membreService() ? 'statut' : 'service');
 
   protected readonly zone = signal<ZoneCarte | undefined>(undefined);
   protected readonly points = signal<PointCarte[]>([]);
@@ -221,7 +221,7 @@ export class PageCarteGestion {
   private requete?: Subscription;
 
   /** Agent sur son service : filtre par type de problème ; sinon par service. */
-  protected readonly parType = computed(() => this.session.agent() && this.perimetre() === 'service');
+  protected readonly parType = computed(() => this.session.membreService() && this.perimetre() === 'service');
   protected readonly types = computed(() => this.referentiel.categorie(this.session.service()?.id)?.sous_categories ?? []);
 
   protected readonly modes = computed(() => {

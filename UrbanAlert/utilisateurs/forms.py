@@ -8,7 +8,7 @@ from django.contrib.auth.forms import UserCreationForm
 
 from signalements.models import CategorieProbleme
 from UrbanAlert.images import valider_et_optimiser_image
-from .models import ROLE_AGENT, Role, Utilisateur, valider_telephone
+from .models import ROLES_SERVICE, Role, Utilisateur, valider_telephone
 
 
 TAILLE_MAX_PHOTO_PROFIL_MO = 2
@@ -102,14 +102,17 @@ class ProfilForm(ValidationCompteMixin, forms.ModelForm):
 
 
 class ServiceAgentMixin:
-    """Un agent de service doit être rattaché à une catégorie ; les autres non."""
+    """
+    Un agent ou un administrateur de service doit être rattaché à une
+    catégorie ; les autres non.
+    """
 
     def clean(self):
         donnees = super().clean()
         role = donnees.get('role')
-        if role is not None and role.nom == ROLE_AGENT:
+        if role is not None and role.nom in ROLES_SERVICE:
             if not donnees.get('service'):
-                self.add_error('service', "Choisissez le service de cet agent.")
+                self.add_error('service', "Choisissez le service de ce compte.")
         else:
             donnees['service'] = None
         return donnees
@@ -134,6 +137,9 @@ class CreationCompteForm(ServiceAgentMixin, ValidationCompteMixin, UserCreationF
         utilisateur = super().save(commit=False)
         utilisateur.service = self.cleaned_data.get('service')
         utilisateur.email_verifie = True
+        # Lot 6 : mot de passe choisi par l'administrateur, à changer à la
+        # première connexion
+        utilisateur.mot_de_passe_provisoire = True
         if commit:
             utilisateur.save()
         return utilisateur
@@ -149,6 +155,41 @@ class ModifierUtilisateurForm(ServiceAgentMixin, ValidationCompteMixin, forms.Mo
     def save(self, commit=True):
         utilisateur = super().save(commit=False)
         utilisateur.service = self.cleaned_data.get('service')
+        if commit:
+            utilisateur.save()
+        return utilisateur
+
+
+class AgentForm(ValidationCompteMixin, forms.ModelForm):
+    """
+    Lot 6 : l'administrateur de service crée ou modifie un agent de son
+    service : prénom, nom, téléphone, et s'il le souhaite email, quartier
+    et photo. Pas d'affiliation. L'identifiant et le mot de passe
+    provisoire sont fabriqués par le serveur (utilisateurs/services.py).
+    """
+
+    first_name = forms.CharField(max_length=150, required=True)
+    last_name = forms.CharField(max_length=150, required=True)
+    telephone = forms.CharField(required=True)
+    email = forms.EmailField(required=False)
+    photo_profil = forms.ImageField(required=False)
+    # Coché pour retirer la photo actuelle
+    retirer_photo = forms.BooleanField(required=False)
+
+    class Meta:
+        model = Utilisateur
+        fields = ['first_name', 'last_name', 'telephone', 'email', 'quartier', 'photo_profil']
+
+    def clean_first_name(self):
+        return ' '.join(self.cleaned_data['first_name'].split())
+
+    def clean_last_name(self):
+        return ' '.join(self.cleaned_data['last_name'].split())
+
+    def save(self, commit=True):
+        utilisateur = super().save(commit=False)
+        if self.cleaned_data.get('retirer_photo') and not self.files.get('photo_profil'):
+            utilisateur.photo_profil = None
         if commit:
             utilisateur.save()
         return utilisateur

@@ -81,21 +81,26 @@ ACCES = {
     None: None,
     'connecte': lambda u: True,
     'gestionnaire': lambda u: u.est_gestionnaire,
+    'responsable': lambda u: u.est_responsable,
     'administrateur': lambda u: u.est_administrateur,
 }
 
 MESSAGES_INTERDIT = {
     'gestionnaire': "Accès réservé aux agents des services et à l'administration.",
+    'responsable': "Accès réservé aux administrateurs des services et à l'administration.",
     'administrateur': "Accès réservé à l'administrateur général.",
 }
 
 
-def api(*methodes, acces=None):
+def api(*methodes, acces=None, provisoire=False):
     """
     Décorateur des vues de l'API :
     - méthodes HTTP autorisées
-    - accès : None (public), 'connecte', 'gestionnaire' (agent ou
-      administrateur) ou 'administrateur'
+    - accès : None (public), 'connecte', 'gestionnaire' (membre d'un
+      service ou administrateur), 'responsable' (administrateur d'un
+      service ou administrateur général) ou 'administrateur'
+    - mot de passe provisoire (lot 6) : un compte connecté qui ne l'a pas
+      encore changé n'accède qu'aux vues marquées provisoire=True
     - erreurs 404, corps illisibles, règles métier (400) et actions hors
       du service de l'agent (403) renvoyées en JSON
     - jamais mis en cache (données personnelles)
@@ -110,6 +115,10 @@ def api(*methodes, acces=None):
             if test is not None:
                 if not request.user.is_authenticated:
                     return erreur("Connectez-vous pour continuer.", 401, 'non_connecte')
+                if getattr(request.user, 'mot_de_passe_provisoire', False) and not provisoire:
+                    return erreur(
+                        "Choisissez votre mot de passe pour continuer.", 403, 'mot_de_passe_provisoire'
+                    )
                 if not test(request.user):
                     return erreur(MESSAGES_INTERDIT[acces], 403, 'interdit')
             try:

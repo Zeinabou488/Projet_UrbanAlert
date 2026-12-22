@@ -8,13 +8,13 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, combineLatest, map, of, switchMap, tap } from 'rxjs';
 
 import { Api } from '../../core/api';
-import { CompteursGestion, ErreurApi, Filtres, Pagination, SignalementGestion } from '../../core/modeles';
+import { CompteursGestion, ErreurApi, Filtres, MembreService, Pagination, SignalementGestion } from '../../core/modeles';
 import { Session } from '../../core/session';
 import { BadgeStatut, BadgeUrgence, JaugePriorite, PuceCategorie } from '../../partage/badges';
 import { EtatVide, MessageErreur, PaginationComposant } from '../../partage/elements';
 import { BarreFiltres, lireFiltres, TriSignalements, versParametres } from '../../partage/filtres';
 import { Icone } from '../../partage/icone';
-import { DateLonguePipe, PlurielPipe, TempsRelatifPipe, NomServicePipe } from '../../partage/outils';
+import { Avatar, DateLonguePipe, PlurielPipe, TempsRelatifPipe, NomServicePipe } from '../../partage/outils';
 import { Traitement } from './traitement';
 
 @Component({
@@ -22,7 +22,7 @@ import { Traitement } from './traitement';
   imports: [
     NomServicePipe,
     RouterLink, BadgeStatut, BadgeUrgence, JaugePriorite, PuceCategorie, EtatVide, MessageErreur, PaginationComposant,
-    BarreFiltres, TriSignalements, Icone, DateLonguePipe, PlurielPipe, TempsRelatifPipe, Traitement,
+    BarreFiltres, TriSignalements, Icone, DateLonguePipe, PlurielPipe, TempsRelatifPipe, Traitement, Avatar,
   ],
   templateUrl: './signalements.html',
   styleUrls: ['./gestion.scss', './signalements.scss'],
@@ -38,6 +38,8 @@ export class PageGestionSignalements {
   protected readonly resultats = signal<SignalementGestion[]>([]);
   protected readonly pagination = signal<Pagination | null>(null);
   protected readonly compteurs = signal<CompteursGestion | null>(null);
+  /** Lot 6 : membres du service (filtre par agent, administrateur du service) */
+  protected readonly membres = signal<MembreService[]>([]);
   protected readonly chargement = signal(true);
   protected readonly erreur = signal('');
   private readonly essai = signal(0);
@@ -74,7 +76,19 @@ export class PageGestionSignalements {
         this.resultats.set(r.resultats);
         this.pagination.set(r.pagination);
         this.compteurs.set(r.compteurs);
+        this.membres.set(r.membres ?? []);
       });
+  }
+
+  /** Numéro du membre choisi dans le filtre « Dossiers d'un agent » ('' sinon). */
+  protected agentChoisi(): string {
+    const d = this.filtres().dossier;
+    return d && /^\d+$/.test(d) ? d : '';
+  }
+
+  protected choisirAgent(evenement: Event) {
+    const valeur = (evenement.target as HTMLSelectElement).value;
+    this.changer({ dossier: valeur || null, page: 1 });
   }
 
   protected changer(modif: Partial<Filtres>) {

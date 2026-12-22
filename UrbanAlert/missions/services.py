@@ -166,10 +166,13 @@ def missions_ouvertes(maintenant=None):
 
 
 def peut_gerer_mission(utilisateur, mission):
-    """Le service de la mission, ou l'administrateur général."""
+    """
+    L'administrateur du service de la mission, ou l'administrateur général
+    (lot 6, question Q18 : les missions ne sont pas confiées aux agents).
+    """
     return utilisateur.is_authenticated and (
         utilisateur.est_administrateur
-        or (utilisateur.est_agent and utilisateur.service_id == mission.categorie_id)
+        or (utilisateur.est_admin_service and utilisateur.service_id == mission.categorie_id)
     )
 
 
@@ -384,8 +387,8 @@ def creer_mission(valeurs, auteur):
     sous_categories (liste d'identifiants), latitude, longitude, rayon_m,
     bonus, places, objectif, date_limite (date AAAA-MM-JJ), reservee_certifies.
     """
-    if not auteur.est_gestionnaire:
-        raise ActionInterdite("Seuls les services et l'administration publient des missions.")
+    if not auteur.est_responsable:
+        raise ActionInterdite("Seuls les administrateurs des services et l'administration publient des missions.")
     if auteur.est_administrateur:
         try:
             categorie = CategorieProbleme.objects.get(pk=int(valeurs.get('categorie') or 0))

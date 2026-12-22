@@ -10,8 +10,10 @@
 #   python manage.py generer_demo --supprimer      # les retire
 #
 # Comptes créés :
-# - un agent par service : « ibra » + 4 premières lettres du service
-#   (ibravoir, ibraeaup, ibraelec...), mot de passe 123456789 ;
+# - un administrateur par service : « ibra » + 4 premières lettres du
+#   service (ibravoir, ibraeaup, ibraelec...), mot de passe 123456789 ;
+# - lot 6 : 2 ou 3 agents de terrain par service, même identifiant suivi
+#   d'un chiffre (ibravoir1, ibravoir2...), même mot de passe ;
 # - 52 citoyens : ibraa à ibraz puis ibraaa à ibraaz, mot de passe 1234.
 #
 # Les données suivent les règles du site : historique des statuts,
@@ -85,7 +87,8 @@ from signalements.models import (
     StatutSignalement,
     VideoSignalement,
 )
-from utilisateurs.models import ROLE_ADMINISTRATEUR, ROLE_AGENT, Role, Utilisateur
+from moderation.services import nom_affiche
+from utilisateurs.models import ROLE_ADMIN_SERVICE, ROLE_ADMINISTRATEUR, ROLE_AGENT, Role, Utilisateur
 
 from . import _textes_demo as textes
 
@@ -663,6 +666,12 @@ class Plan:
     video: bool = False
     video_publique: datetime = None       # validée par l'agent : visible de tous
     reponses: list = field(default_factory=list)       # (date, texte) : réponses du service
+    # Lot 6 : qui traite (un agent ou l'administrateur du service), prise en charge, sur place
+    executant: Utilisateur = None
+    pris_par: Utilisateur = None
+    pris_le: datetime = None
+    confie: bool = False                  # confié par l'administrateur (sinon « Je m'en occupe »)
+    sur_place: datetime = None
     objet: Signalement = None
 
     @property
@@ -706,8 +715,9 @@ class Generateur:
         self.noms_agents = {c.pk: identifiant_service(c) for c in self.categories}
         if len(set(self.noms_agents.values())) != len(self.noms_agents):
             raise CommandError("Deux services donnent le même identifiant d'agent.")
+        terrain = [f'{nom}{i}' for nom in self.noms_agents.values() for i in range(1, 4)]
         pris = Utilisateur.objects.filter(
-            username__in=[*self.noms_agents.values(), *CITOYENS]
+            username__in=[*self.noms_agents.values(), *terrain, *CITOYENS]
         ).exclude(email__endswith='@' + DOMAINE_EMAIL)
         if pris.exists():
             noms = ', '.join(pris.values_list('username', flat=True)[:10])
@@ -729,24 +739,47 @@ class Generateur:
     # ------------------------------------------
 
     def creer_comptes(self):
+        role_admin_service = Role.objects.filter(nom=ROLE_ADMIN_SERVICE).first()
         role_agent = Role.objects.filter(nom=ROLE_AGENT).first()
-        if role_agent is None:
-            raise CommandError(f"Rôle « {ROLE_AGENT} » absent : lancez python manage.py migrate.")
+        if role_admin_service is None or role_agent is None:
+            raise CommandError(
+                f"Rôles « {ROLE_ADMIN_SERVICE} » ou « {ROLE_AGENT} » absents : lancez python manage.py migrate."
+            )
         # Un seul calcul de hachage par mot de passe (le calcul est lent)
         mdp_agents = make_password(MOT_DE_PASSE_AGENTS)
         mdp_citoyens = make_password(MOT_DE_PASSE_CITOYENS)
 
         arrivee_agents = self.debut - timedelta(days=5)
+        # Administrateur de chaque service (lot 6) : gardent les noms ibravoir, ibraeaup...
         self.agents = {
             categorie.pk: Utilisateur(
                 username=self.noms_agents[categorie.pk],
                 email=f'{self.noms_agents[categorie.pk]}@{DOMAINE_EMAIL}',
-                role=role_agent, service=categorie, password=mdp_agents,
+                role=role_admin_service, service=categorie, password=mdp_agents,
                 email_verifie=True, recevoir_emails=False,
                 date_joined=arrivee_agents, date_creation=arrivee_agents,
             )
             for categorie in self.categories
         }
+        # Agents de terrain (lot 6) : ibravoir1, ibravoir2...
+        quartiers = [q for liste in self.quartiers.values() for q in liste]
+        noms = [(p, n) for p in textes.PRENOMS_AGENTS for n in textes.NOMS_AGENTS]
+        self.hasard.shuffle(noms)
+        self.equipes = {}
+        for categorie in self.categories:
+            equipe = []
+            for i in range(1, self.hasard.choice((2, 3, 3)) + 1):
+                identifiant = f'{self.noms_agents[categorie.pk]}{i}'
+                prenom, nom = noms.pop()
+                equipe.append(Utilisateur(
+                    username=identifiant, email=f'{identifiant}@{DOMAINE_EMAIL}',
+                    first_name=prenom, last_name=nom,
+                    role=role_agent, service=categorie, password=mdp_agents,
+                    telephone=f'629{len(noms) % 1_000_000:06d}', quartier=self.hasard.choice(quartiers),
+                    email_verifie=True, recevoir_emails=False,
+                    date_joined=arrivee_agents, date_creation=arrivee_agents,
+                ))
+            self.equipes[categorie.pk] = equipe
 
         # Inscriptions étalées : une douzaine avant le 1er août, puis au fil des mois
         duree = (self.fin - self.debut).days
@@ -761,7 +794,8 @@ class Generateur:
                 email_verifie=True, recevoir_emails=False,
                 date_joined=arrivee, date_creation=arrivee,
             ))
-        Utilisateur.objects.bulk_create([*self.agents.values(), *citoyens])
+        terrain = [a for equipe in self.equipes.values() for a in equipe]
+        Utilisateur.objects.bulk_create([*self.agents.values(), *terrain, *citoyens])
 
         self.citoyens = sorted(citoyens, key=lambda u: u.date_joined)
         # Quelques citoyens très actifs, beaucoup d'occasionnels
@@ -861,6 +895,7 @@ class Generateur:
                     du_service.append(doublon)
             for plan in du_service:
                 self.planifier_verifications(plan)
+                self.planifier_equipe(plan)
             plans.extend(du_service)
         return sorted(plans, key=lambda p: p.creation)
 
@@ -1066,6 +1101,38 @@ class Generateur:
         if plan.prise_en_charge:
             plan.note_prise_en_charge = hasard.choice(textes.NOTES_PRISE_EN_CHARGE)
         self.planifier_priorite(plan)
+
+    def planifier_equipe(self, plan):
+        """
+        Lot 6 : le plus souvent, un agent prend le dossier (« Je m'en occupe »,
+        ou confié par l'administrateur), le fait avancer et dit « Je suis sur
+        place » ; l'administrateur du service traite lui-même les autres et
+        décide seul des rejets et des doublons.
+        """
+        hasard = self.hasard
+        plan.executant = self.agents[plan.categorie.pk]
+        equipe = self.equipes[plan.categorie.pk]
+        if plan.rejet or not equipe:
+            return
+        premiere = plan.prise_en_charge or plan.faux_resolu or plan.resolution
+        if premiere is None:
+            # Encore en attente : un agent l'a peut-être déjà pris
+            if plan.statut == STATUT_EN_ATTENTE and hasard.random() < textes.PART_EN_ATTENTE_PRIS:
+                moment = heure_ouvree(plan.depart + timedelta(hours=hasard.uniform(1, 30)))
+                if moment < self.fin:
+                    plan.pris_par, plan.pris_le = hasard.choice(equipe), moment
+                    plan.confie = hasard.random() < textes.PART_CONFIES_PAR_L_ADMINISTRATEUR
+            return
+        if hasard.random() < textes.PART_TRAITES_PAR_L_ADMINISTRATEUR:
+            return
+        plan.executant = plan.pris_par = hasard.choice(equipe)
+        plan.pris_le = max(plan.depart + timedelta(minutes=5), premiere - timedelta(minutes=hasard.uniform(10, 240)))
+        plan.confie = hasard.random() < textes.PART_CONFIES_PAR_L_ADMINISTRATEUR
+        if plan.prise_en_charge and hasard.random() < textes.PART_SUR_PLACE:
+            # Sur place pendant que le dossier est en cours
+            borne = plan.faux_resolu or plan.resolution or self.fin
+            if borne - plan.prise_en_charge > timedelta(hours=2):
+                plan.sur_place = plan.prise_en_charge + (borne - plan.prise_en_charge) * hasard.uniform(0.15, 0.85)
 
     def planifier_priorite(self, plan):
         """Le service ajuste la priorité, ou déclare l'urgence, avant la clôture."""
@@ -1276,7 +1343,7 @@ class Generateur:
         for plan in plans:
             evenements = [
                 plan.creation, plan.transfert, plan.prise_en_charge, plan.resolution,
-                plan.rejet, plan.changement_priorite,
+                plan.rejet, plan.changement_priorite, plan.pris_le, plan.sur_place,
             ]
             plan.objet = Signalement(
                 titre=plan.titre, description=plan.description,
@@ -1289,6 +1356,8 @@ class Generateur:
                 date_modification=max(e for e in evenements if e),
                 date_echeance=plan.echeance, retard_signale=plan.alerte_retard is not None,
                 date_confirmation=plan.confirmation, conteste=plan.conteste,
+                pris_en_charge_par=plan.pris_par, pris_en_charge_le=plan.pris_le,
+                sur_place_le=plan.sur_place,
             )
         # Créés dans l'ordre chronologique : les numéros suivent les dates
         Signalement.objects.bulk_create([p.objet for p in plans], batch_size=500)
@@ -1342,7 +1411,7 @@ class Generateur:
                 lignes.append(Verification(signalement=signalement, photo=photo, **v))
                 if v['reponse'] == Verification.NON:
                     self.notifier(
-                        [self.agents[plan.categorie.pk]], Notification.CONTESTATION,
+                        [self.agents[plan.categorie.pk], plan.executant], Notification.CONTESTATION,
                         f"Résolution contestée : « {titre} »",
                         f"Un habitant ({v['utilisateur'].username}) répond que le problème est toujours là, "
                         "photo à l'appui. Confirmez la contestation (le signalement est rouvert) ou refusez-la.",
@@ -1354,7 +1423,10 @@ class Generateur:
     def suites(self, plan, historiques, photos, actions, votes, commentaires):
         """Historique, photos, journal, notifications, votes et commentaires d'un signalement."""
         signalement = plan.objet
+        # agent : l'administrateur du service (rejets, transferts, contestations...) ;
+        # executant : celui qui fait avancer le dossier (lot 6)
         agent = self.agents[plan.categorie.pk]
+        executant = plan.executant or agent
         titre = plan.titre[:80]
         statut = self.statuts
 
@@ -1382,7 +1454,7 @@ class Generateur:
         categorie_arrivee = plan.categorie_initiale if plan.transfert else plan.categorie
         echeance_arrivee = plan.creation + timedelta(days=arrivee.delai_jours)
         self.notifier(
-            [self.agents[categorie_arrivee.pk]], Notification.NOUVEAU,
+            [self.agents[categorie_arrivee.pk], *self.equipes[categorie_arrivee.pk]], Notification.NOUVEAU,
             f"Nouveau signalement : « {titre} »",
             f"{arrivee.nom} — {plan.quartier.nom}. "
             f"À traiter avant le {timezone.localtime(echeance_arrivee):%d/%m/%Y}.",
@@ -1398,7 +1470,7 @@ class Generateur:
                 plan.transfert,
             )
             self.notifier(
-                [agent], Notification.TRANSFERT,
+                [agent, *self.equipes[plan.categorie.pk]], Notification.TRANSFERT,
                 f"Signalement transféré à votre service : « {titre} »",
                 f"Transféré par {ancien_service}. {plan.motif_transfert}",
                 signalement, plan.transfert, gestion=True,
@@ -1413,9 +1485,21 @@ class Generateur:
         if plan.changement_priorite:
             journal(agent, 'priorite', plan.journal_priorite, plan.changement_priorite)
 
+        if plan.pris_par:
+            nom = nom_affiche(plan.pris_par)
+            if plan.confie:
+                journal(agent, 'prise_en_charge', f"Confié à {nom} par {nom_affiche(agent)}", plan.pris_le)
+                self.notifier(
+                    [plan.pris_par], Notification.ATTRIBUTION, f"Dossier confié : « {titre} »",
+                    f"{nom_affiche(agent)} vous confie le signalement n° {signalement.pk}.",
+                    signalement, plan.pris_le, gestion=True,
+                )
+            else:
+                journal(plan.pris_par, 'prise_en_charge', f"Pris en charge par {nom}", plan.pris_le)
+
         precedent = statut[STATUT_EN_ATTENTE]
         if plan.prise_en_charge:
-            historique(precedent, STATUT_EN_COURS, agent, plan.note_prise_en_charge, plan.prise_en_charge)
+            historique(precedent, STATUT_EN_COURS, executant, plan.note_prise_en_charge, plan.prise_en_charge)
             self.notifier(
                 suiveurs(plan.prise_en_charge), Notification.STATUT,
                 f"Le signalement « {titre} » est pris en charge par "
@@ -1423,6 +1507,21 @@ class Generateur:
                 plan.note_prise_en_charge or '', signalement, plan.prise_en_charge,
             )
             precedent = statut[STATUT_EN_COURS]
+
+        if plan.sur_place:
+            nom = nom_affiche(executant)
+            distance = self.hasard.randint(8, 160)
+            journal(executant, 'sur_place', f"{nom} est sur place (position à {distance} m du signalement)", plan.sur_place)
+            self.notifier(
+                [agent], Notification.SUR_PLACE, f"{nom} est sur place : « {titre} »",
+                f"N° {signalement.pk}, {plan.quartier.nom}. Position vérifiée à {distance} m du signalement.",
+                signalement, plan.sur_place, gestion=True,
+            )
+            self.notifier(
+                [plan.auteur], Notification.SUR_PLACE, f"Une équipe est sur place : « {titre} »",
+                f"{plan.categorie.service or 'Le service concerné'} est sur place pour traiter votre signalement.",
+                signalement, plan.sur_place,
+            )
 
         def annoncer_resolution(moment, note):
             """Invités : « Est-ce vraiment réparé ? » ; autres suiveurs : « est résolu »."""
@@ -1452,10 +1551,10 @@ class Generateur:
         if plan.faux_resolu:
             # Marqué résolu trop tôt : un habitant conteste, le service rouvre
             self.photo(
-                photos, signalement, 'apres', self.image_apres, agent,
+                photos, signalement, 'apres', self.image_apres, executant,
                 plan.faux_resolu - timedelta(minutes=2), suffixe='-1',
             )
-            historique(precedent, STATUT_RESOLU, agent, plan.note_resolution, plan.faux_resolu)
+            historique(precedent, STATUT_RESOLU, executant, plan.note_resolution, plan.faux_resolu)
             annoncer_resolution(plan.faux_resolu, plan.note_resolution)
             historique(statut[STATUT_RESOLU], STATUT_EN_COURS, agent, plan.motif_reouverture, plan.reouverture)
             journal(agent, 'contestation', f"Contestation confirmée : {plan.motif_reouverture}", plan.reouverture)
@@ -1470,10 +1569,10 @@ class Generateur:
         if plan.resolution:
             if not plan.conduite:
                 self.photo(
-                    photos, signalement, 'apres', self.image_apres, agent,
+                    photos, signalement, 'apres', self.image_apres, executant,
                     plan.resolution - timedelta(minutes=2),
                 )
-            historique(precedent, STATUT_RESOLU, agent, plan.note_resolution, plan.resolution)
+            historique(precedent, STATUT_RESOLU, executant, plan.note_resolution, plan.resolution)
             annoncer_resolution(plan.resolution, plan.note_resolution)
 
         self.suites_degat(plan, agent, journal, suiveurs)
@@ -1501,7 +1600,8 @@ class Generateur:
         if plan.alerte_retard:
             jours = (plan.alerte_retard - plan.echeance).days
             self.notifier(
-                [agent], Notification.RETARD, f"En retard : « {titre} »",
+                [agent, plan.pris_par] if plan.pris_par else [agent, *self.equipes[plan.categorie.pk]],
+                Notification.RETARD, f"En retard : « {titre} »",
                 f"Délai cible dépassé depuis {jours} jour{'s' if jours > 1 else ''} "
                 f"({plan.sous_categorie.nom}, {plan.quartier.nom}).",
                 signalement, plan.alerte_retard, gestion=True,
@@ -1720,6 +1820,7 @@ class Command(BaseCommand):
         )
         self.stdout.write(self.style.SUCCESS(
             f"{len(plans)} signalements du {generateur.debut:%d/%m/%Y} au {generateur.fin:%d/%m/%Y}. "
-            f"Comptes : {len(generateur.agents)} agents (mot de passe {MOT_DE_PASSE_AGENTS}), "
+            f"Comptes : {len(generateur.agents)} administrateurs de service et "
+            f"{sum(len(e) for e in generateur.equipes.values())} agents (mot de passe {MOT_DE_PASSE_AGENTS}), "
             f"{len(CITOYENS)} citoyens ibraa à ibraaz (mot de passe {MOT_DE_PASSE_CITOYENS})."
         ))

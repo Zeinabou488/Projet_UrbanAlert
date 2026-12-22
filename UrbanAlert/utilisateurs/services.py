@@ -4,6 +4,9 @@
 # brute-force, liens de réinitialisation du mot de passe.
 # ==========================================
 
+import secrets
+import unicodedata
+
 from django.contrib.auth import authenticate
 from django.core import signing
 from django.contrib.auth.tokens import PasswordResetTokenGenerator, default_token_generator
@@ -332,3 +335,45 @@ def verifier_code_telephone(utilisateur, code):
     if refus:
         raise VerificationRefusee(refus)
     return utilisateur
+
+
+# ==========================================
+# AGENTS DES SERVICES (lot 6)
+# L'administrateur de service crée ses agents : le serveur fabrique un
+# identifiant lisible (prénom.nom) et un mot de passe provisoire, montré
+# une seule fois à l'administrateur, que l'agent change à sa première
+# connexion (Utilisateur.mot_de_passe_provisoire).
+# ==========================================
+
+# Ni 0/O, ni 1/l/i : le mot de passe se dicte et se recopie sans erreur
+ALPHABET_PROVISOIRE = 'abcdefghjkmnpqrstuvwxyz23456789'
+
+
+def mot_de_passe_provisoire():
+    """Trois groupes de quatre caractères, par exemple « k7mp-2qxs-r9tw »."""
+    return '-'.join(
+        ''.join(secrets.choice(ALPHABET_PROVISOIRE) for _ in range(4)) for _ in range(3)
+    )
+
+
+def identifiant_libre(prenom, nom):
+    """prénom.nom sans accents ni espaces ; suivi d'un chiffre s'il est pris."""
+    def simplifier(texte):
+        texte = unicodedata.normalize('NFKD', texte).encode('ascii', 'ignore').decode()
+        return ''.join(c for c in texte.lower() if c.isalnum())
+
+    base = '.'.join(p for p in (simplifier(prenom), simplifier(nom)) if p)[:140] or 'agent'
+    candidat, numero = base, 1
+    while Utilisateur.objects.filter(username__iexact=candidat).exists():
+        numero += 1
+        candidat = f"{base}{numero}"
+    return candidat
+
+
+def donner_mot_de_passe_provisoire(utilisateur):
+    """Nouveau mot de passe provisoire ; retourne le mot de passe en clair (affiché une fois)."""
+    mot_de_passe = mot_de_passe_provisoire()
+    utilisateur.set_password(mot_de_passe)
+    utilisateur.mot_de_passe_provisoire = True
+    utilisateur.save(update_fields=['password', 'mot_de_passe_provisoire'])
+    return mot_de_passe

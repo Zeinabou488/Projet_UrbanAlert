@@ -55,6 +55,7 @@
 
   &[data-role='Agent de service'] { background: var(--lagune-pale); color: var(--lagune-texte); }
   &[data-role='Administrateur'] { background: var(--signal-pale); color: var(--encre); }
+  &[data-role='Administrateur de service'] { background: var(--mangrove-pale); color: var(--mangrove-texte); }
 }
 
 tr.inactif td { color: var(--texte-3); }

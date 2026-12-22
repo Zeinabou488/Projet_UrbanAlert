@@ -13,15 +13,23 @@ from django.core.validators import RegexValidator
 # =========================
 # NOMS DES RÔLES
 # =========================
-# Créés par les migrations 0002 et 0003 de cette application.
+# Créés par les migrations 0002, 0003 et 0008 de cette application.
 # - Citoyen : signale, vote, commente
-# - Agent de service : traite les signalements de la catégorie de son
-#   service (Utilisateur.service) ; lecture seule sur les autres
-# - Administrateur : administrateur général, tous les droits
+# - Agent de service (lot 6) : agent de terrain d'un service. Il prend
+#   les signalements de sa catégorie (« Je m'en occupe »), les fait passer
+#   en cours ou résolus, dit « Je suis sur place ». Lecture seule ailleurs.
+# - Administrateur de service (lot 6) : responsable d'un service. Tout ce
+#   que fait l'agent, plus : ses agents, rejets, retraits, transferts,
+#   doublons, priorités, délais, statistiques, rapports, missions,
+#   contestations, réponses officielles (question Q18).
+# - Administrateur : administrateur général (principal), tous les droits,
+#   plus les comptes, les paiements et les certifications.
 # Le superutilisateur Django a toujours tous les droits.
 ROLE_CITOYEN = 'Citoyen'
 ROLE_AGENT = 'Agent de service'
+ROLE_ADMIN_SERVICE = 'Administrateur de service'
 ROLE_ADMINISTRATEUR = 'Administrateur'
+ROLES_SERVICE = (ROLE_AGENT, ROLE_ADMIN_SERVICE)
 
 
 # Numéro guinéen : 9 chiffres (ex. 620 00 00 00), avec ou sans +224 / 00224
@@ -219,6 +227,20 @@ class Utilisateur(AbstractUser):
         related_name='agents'
     )
 
+    # Lot 6 : quartier d'un agent (renseigné par l'administrateur de service)
+    quartier = models.ForeignKey(
+        'localisation.Quartier',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='agents',
+    )
+
+    # Lot 6 : mot de passe donné par un administrateur (création du compte
+    # ou oubli). Tant qu'il est vrai, le compte ne peut rien faire d'autre
+    # que choisir son propre mot de passe.
+    mot_de_passe_provisoire = models.BooleanField(default=False)
+
 
 
     # =========================
@@ -247,32 +269,69 @@ class Utilisateur(AbstractUser):
             self.is_superuser or self._a_le_role(ROLE_ADMINISTRATEUR)
         )
 
-    @property
-    def est_agent(self):
-        """Agent d'un service : traite les signalements de sa catégorie."""
+    def _du_service_avec_le_role(self, nom_role):
         return (
             self.is_active
             and not self.est_administrateur
             and self.service_id is not None
-            and self._a_le_role(ROLE_AGENT)
+            and self._a_le_role(nom_role)
         )
 
     @property
-    def est_gestionnaire(self):
-        """Accès à l'espace de gestion (administrateur général ou agent)."""
-        return self.est_administrateur or self.est_agent
+    def est_agent(self):
+        """Agent de terrain d'un service (lot 6)."""
+        return self._du_service_avec_le_role(ROLE_AGENT)
 
-    def peut_gerer(self, signalement):
+    @property
+    def est_admin_service(self):
+        """Administrateur d'un service : responsable de sa catégorie (lot 6)."""
+        return self._du_service_avec_le_role(ROLE_ADMIN_SERVICE)
+
+    @property
+    def est_membre_service(self):
+        """Agent ou administrateur d'un service."""
+        return self.est_agent or self.est_admin_service
+
+    @property
+    def est_gestionnaire(self):
+        """Accès à l'espace de gestion (administrateur général, ou membre d'un service)."""
+        return self.est_administrateur or self.est_membre_service
+
+    @property
+    def est_responsable(self):
+        """Administrateur général ou administrateur d'un service."""
+        return self.est_administrateur or self.est_admin_service
+
+    def du_service(self, signalement):
         """
-        Peut changer le statut, la priorité, ajouter la photo « après »,
-        transférer, rejeter... L'administrateur général : partout.
-        L'agent : seulement dans la catégorie de son service.
+        Voit ce signalement comme un membre du service qui le traite :
+        l'administrateur général partout, un membre dans sa catégorie.
         """
         if self.est_administrateur:
+            return True
+        return self.est_membre_service and signalement.sous_categorie.categorie_id == self.service_id
+
+    def responsable_de(self, signalement):
+        """
+        Rejeter, retirer, transférer, doublon, priorité, exemplaire, réponse
+        officielle, suivi d'un dégât, attribuer à un agent... (question Q18).
+        """
+        if self.est_administrateur:
+            return True
+        return self.est_admin_service and signalement.sous_categorie.categorie_id == self.service_id
+
+    def peut_traiter(self, signalement):
+        """
+        Faire avancer le signalement (en cours, résolu, photo « après »,
+        « Je suis sur place »). Un agent ne touche pas au dossier qu'un
+        autre agent a pris en charge.
+        """
+        if self.responsable_de(signalement):
             return True
         return (
             self.est_agent
             and signalement.sous_categorie.categorie_id == self.service_id
+            and signalement.pris_en_charge_par_id in (None, self.pk)
         )
 
 

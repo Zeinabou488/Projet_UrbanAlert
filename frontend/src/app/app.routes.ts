@@ -5,13 +5,15 @@
 
 import { Routes } from '@angular/router';
 
-import { administrateur, connecte, gestionnaire, invite, pasAgent } from './core/gardes';
+import { administrateur, connecte, gestionnaire, invite, motDePasseChoisi, pasAgent, responsable } from './core/gardes';
 import { prechargerSignalement } from './core/resolveurs';
 
 export const routes: Routes = [
   {
     path: '',
     loadComponent: () => import('./coque/coque-publique').then((m) => m.CoquePublique),
+    // Lot 6 : mot de passe provisoire à remplacer avant tout
+    canActivateChild: [motDePasseChoisi],
     children: [
       { path: '', title: '', loadComponent: () => import('./pages/accueil/accueil').then((m) => m.PageAccueil) },
       {
@@ -83,6 +85,12 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/compte/profil').then((m) => m.PageProfil),
       },
       {
+        path: 'compte/premier-mot-de-passe',
+        title: 'Choisir votre mot de passe',
+        canActivate: [connecte],
+        loadComponent: () => import('./pages/compte/premier-mot-de-passe').then((m) => m.PagePremierMotDePasse),
+      },
+      {
         path: 'connexion',
         title: 'Connexion',
         canActivate: [invite],
@@ -149,26 +157,31 @@ export const routes: Routes = [
       {
         path: 'missions',
         title: 'Missions',
+        canActivate: [responsable],
         loadComponent: () => import('./pages/gestion/missions').then((m) => m.PageMissionsGestion),
       },
       {
         path: 'missions/nouvelle',
         title: 'Publier une mission',
+        canActivate: [responsable],
         loadComponent: () => import('./pages/gestion/missions').then((m) => m.PageNouvelleMission),
       },
       {
         path: 'missions/:id',
         title: 'Suivi de la mission',
+        canActivate: [responsable],
         loadComponent: () => import('./pages/gestion/mission').then((m) => m.PageMissionGestion),
       },
       {
         path: 'statistiques',
         title: 'Statistiques',
+        canActivate: [responsable],
         loadComponent: () => import('./pages/gestion/statistiques').then((m) => m.PageStatistiques),
       },
       {
         path: 'delais',
         title: 'Délais de traitement',
+        canActivate: [responsable],
         loadComponent: () => import('./pages/gestion/delais').then((m) => m.PageDelais),
       },
       {
@@ -179,7 +192,14 @@ export const routes: Routes = [
       {
         path: 'rapports',
         title: 'Rapports PDF',
+        canActivate: [responsable],
         loadComponent: () => import('./pages/gestion/rapports').then((m) => m.PageRapports),
+      },
+      {
+        path: 'equipe',
+        title: 'Mon équipe',
+        canActivate: [responsable],
+        loadComponent: () => import('./pages/gestion/equipe').then((m) => m.PageEquipe),
       },
       {
         path: 'utilisateurs',

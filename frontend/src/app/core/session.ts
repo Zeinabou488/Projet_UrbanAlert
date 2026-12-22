@@ -22,13 +22,22 @@ export class Session {
   /** true une fois la session connue (connecté ou non). */
   readonly prete = this._prete.asReadonly();
   readonly connecte = computed(() => this._utilisateur() !== null);
-  /** Agent d'un service ou administrateur : accès à l'espace de gestion. */
+  /** Membre d'un service ou administrateur : accès à l'espace de gestion. */
   readonly gestionnaire = computed(() => this._utilisateur()?.est_gestionnaire ?? false);
+  /** Lot 6 : agent de terrain d'un service. */
   readonly agent = computed(() => this._utilisateur()?.est_agent ?? false);
+  /** Lot 6 : administrateur d'un service. */
+  readonly adminService = computed(() => this._utilisateur()?.est_admin_service ?? false);
+  /** Agent ou administrateur d'un service. */
+  readonly membreService = computed(() => this._utilisateur()?.est_membre_service ?? false);
+  /** Administrateur d'un service ou administrateur général : statistiques, délais, rapports, missions. */
+  readonly responsable = computed(() => this._utilisateur()?.est_responsable ?? false);
   readonly administrateur = computed(() => this._utilisateur()?.est_administrateur ?? false);
-  /** Les agents suivent et traitent les signalements : ils n'en créent pas. */
-  readonly peutSignaler = computed(() => !this.agent());
-  /** Service de l'agent connecté (null : citoyen ou administrateur général). */
+  /** Mot de passe donné par un administrateur : à remplacer avant tout (lot 6). */
+  readonly motDePasseProvisoire = computed(() => this._utilisateur()?.mot_de_passe_provisoire ?? false);
+  /** Les services suivent et traitent les signalements : ils n'en créent pas. */
+  readonly peutSignaler = computed(() => !this.membreService());
+  /** Service du membre connecté (null : citoyen ou administrateur général). */
   readonly service = computed(() => this._utilisateur()?.service ?? null);
   readonly nonLues = computed(() => this._utilisateur()?.notifications_non_lues ?? 0);
 

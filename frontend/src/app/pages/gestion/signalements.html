@@ -5,19 +5,42 @@
     <h1>Signalements</h1>
     <p class="texte-2">
       @if (session.service(); as service) {
-        File de traitement du {{ service | service }}. Les autres services sont en lecture seule.
+        File de traitement du {{ service | service }}. Les urgences d'abord, puis les signaleurs vérifiés.
+        @if (session.agent()) { Prenez un dossier avec « Je m'en occupe ». }
       } @else {
         Tous les signalements des 9 services.
       }
     </p>
   </div>
-  @if (session.agent()) {
+  @if (session.membreService()) {
     <div class="perimetre" role="group" aria-label="Signalements affichés">
       <button type="button" class="puce" [attr.aria-pressed]="f.perimetre !== 'tous'" (click)="changer({ perimetre: null, page: 1 })">Mon service</button>
       <button type="button" class="puce" [attr.aria-pressed]="f.perimetre === 'tous'" (click)="changer({ perimetre: 'tous', page: 1 })">Tous les services</button>
     </div>
   }
 </header>
+
+@if (session.membreService() && f.perimetre !== 'tous') {
+  <!-- Lot 6 : mes dossiers, ceux que personne n'a pris, ceux d'un agent -->
+  <div class="dossiers" role="group" aria-label="Dossiers affichés">
+    <button type="button" class="puce" [attr.aria-pressed]="!f.dossier" (click)="changer({ dossier: null, page: 1 })">Tous les dossiers</button>
+    <button type="button" class="puce" [attr.aria-pressed]="f.dossier === 'miens'" (click)="changer({ dossier: 'miens', page: 1 })">
+      <ua-icone nom="prendre" [taille]="15" />Mes dossiers<span class="chiffres">{{ compteurs()?.miens ?? 0 }}</span>
+    </button>
+    <button type="button" class="puce" [attr.aria-pressed]="f.dossier === 'libres'" (click)="changer({ dossier: 'libres', page: 1 })">
+      Non pris en charge<span class="chiffres">{{ compteurs()?.libres ?? 0 }}</span>
+    </button>
+    @if (membres().length) {
+      <label class="lecteur-seul" for="filtre-agent">Dossiers d'un membre du service</label>
+      <select id="filtre-agent" class="controle controle-sm" [value]="agentChoisi()" (change)="choisirAgent($event)">
+        <option value="">Dossiers d'un agent…</option>
+        @for (m of membres(); track m.id) {
+          <option [value]="m.id">{{ m.nom }}{{ m.est_admin_service ? ' (administrateur)' : '' }}</option>
+        }
+      </select>
+    }
+  </div>
+}
 
 <div class="onglets-statut" role="tablist" aria-label="Statut">
   @for (o of onglets; track o.cle) {
@@ -76,9 +99,23 @@
                   <span>{{ s.sous_categorie.nom }}</span>
                   <span class="texte-3">· {{ s.quartier.nom }}, {{ s.commune.nom }}</span>
                   @if (s.urgence) { <ua-urgence /> }
+                  @if (s.auteur_verifie) {
+                    <span class="verifie" title="Signaleur vérifié (Gardien du quartier ou plus) : en tête de file"><ua-icone nom="verifie" [taille]="14" />Vérifié</span>
+                  }
                 </div>
               </td>
-              <td class="col-statut"><ua-statut [statut]="s.statut" /></td>
+              <td class="col-statut">
+                <ua-statut [statut]="s.statut" />
+                <!-- Lot 6 : qui s'occupe du dossier -->
+                @if (s.prise_en_charge; as p) {
+                  <span class="prise" [class.moi]="p.id === session.utilisateur()?.id" [title]="'Pris en charge par ' + p.nom">
+                    <ua-avatar [photo]="p.photo" [initiales]="p.initiales" [taille]="20" />
+                    <span>{{ p.id === session.utilisateur()?.id ? 'Vous' : p.nom }}</span>
+                  </span>
+                } @else if (s.statut.code === 'en_attente' || s.statut.code === 'en_cours') {
+                  <span class="libre">Personne</span>
+                }
+              </td>
               <td class="col-masquable"><ua-priorite [priorite]="s.priorite" /></td>
               <td class="col-num chiffres col-masquable">{{ s.nb_votes }}</td>
               <td class="col-masquable date" [class.retard]="s.en_retard">
@@ -95,7 +132,8 @@
               </td>
               <td class="col-actions">
                 @if (s.actions; as actions) {
-                  <ua-traitement [id]="s.id" [titre]="s.titre" [actions]="actions" [compact]="true" (modifie)="actualiser()" (supprime)="actualiser()" />
+                  <ua-traitement [id]="s.id" [titre]="s.titre" [actions]="actions" [compact]="true" [peutPrendre]="!!s.peut_prendre"
+                    (modifie)="actualiser()" (supprime)="actualiser()" />
                 } @else {
                   <a [routerLink]="['/gestion/signalements', s.id]" class="lecture-seule" [title]="'Lecture seule, traité par le ' + (s.categorie | service)"
                     [attr.aria-label]="'Consulter le N° ' + s.id + ' en lecture seule'">

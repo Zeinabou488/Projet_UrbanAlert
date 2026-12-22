@@ -1,0 +1,257 @@
+<header class="tete-gestion">
+  <div>
+    <h1>{{ session.administrateur() ? 'Équipes des services' : 'Mon équipe' }}</h1>
+    <p class="texte-2">
+      @if (equipe(); as e) {
+        {{ e.service.service || e.service.nom }} :
+        {{ actifs() | pluriel: 'agent actif' : 'agents actifs' }}, {{ ouverts() | pluriel: 'dossier ouvert' : 'dossiers ouverts' }} entre leurs mains.
+      } @else {
+        Les agents de terrain du service et leurs dossiers.
+      }
+    </p>
+  </div>
+  <div class="actions-tete">
+    @if (equipe()?.peut_choisir_service) {
+      <label class="lecteur-seul" for="choix-service">Service</label>
+      <select id="choix-service" class="controle" (change)="choisirService($any($event.target).value)">
+        @for (c of referentiel.categories(); track c.id) {
+          <option [value]="c.id" [selected]="c.id === service()">{{ c.service || c.nom }}</option>
+        }
+      </select>
+    }
+    <button type="button" class="btn btn-signal" (click)="ouvrirCreation()" [disabled]="!equipe()">
+      <ua-icone nom="inscription" [taille]="18" />Ajouter un agent
+    </button>
+  </div>
+</header>
+
+@if (erreur()) {
+  <ua-erreur [message]="erreur()" (reessayer)="charger()" />
+} @else if (equipe(); as e) {
+  @if (responsables().length) {
+    <p class="responsables texte-2">
+      <ua-icone nom="bouclier-ok" [taille]="17" />
+      <span>
+        Administration du service :
+        @for (r of responsables(); track r.id; let dernier = $last) {
+          <strong>{{ r.nom }}</strong>@if (r.id === session.utilisateur()?.id) { (vous) }@if (!dernier) {, }
+        }
+      </span>
+    </p>
+  }
+
+  @if (!agents().length) {
+    <ua-etat-vide icone="utilisateurs" titre="Aucun agent pour l'instant"
+      texte="Ajoutez les agents de terrain du service : ils prendront les dossiers avec « Je m'en occupe » et indiqueront quand ils sont sur place.">
+      <button type="button" class="btn btn-encre" (click)="ouvrirCreation()"><ua-icone nom="inscription" [taille]="17" />Ajouter un agent</button>
+    </ua-etat-vide>
+  } @else {
+    <ul class="grille-equipe" [class.estompe]="chargement()">
+      @for (m of agents(); track m.id) {
+        <li class="fiche-agent entree-liste" [style.--i]="$index" [class.inactif]="!m.est_actif">
+          <div class="identite-agent">
+            <ua-avatar [photo]="m.photo" [initiales]="m.initiales" [taille]="48" />
+            <div>
+              <h2>{{ m.nom }}</h2>
+              <p class="texte-3 petit">{{ m.username }}</p>
+            </div>
+            @if (!m.est_actif) {
+              <span class="badge statut-rejete">Désactivé</span>
+            } @else if (m.mot_de_passe_provisoire) {
+              <span class="badge statut-en_attente" title="Mot de passe pas encore choisi">Première connexion à faire</span>
+            }
+          </div>
+
+          <dl class="charge-agent">
+            <div>
+              <dt>Dossiers ouverts</dt>
+              <dd class="chiffres">{{ m.dossiers_ouverts ?? 0 }}</dd>
+            </div>
+            <div [class.alerte-retard]="(m.en_retard ?? 0) > 0">
+              <dt>En retard</dt>
+              <dd class="chiffres">{{ m.en_retard ?? 0 }}</dd>
+            </div>
+            <div>
+              <dt>Résolus en 30 jours</dt>
+              <dd class="chiffres">{{ m.resolus_30_jours ?? 0 }}</dd>
+            </div>
+          </dl>
+
+          <ul class="coordonnees">
+            <li><ua-icone nom="telephone" [taille]="15" /><a [href]="'tel:' + m.telephone">{{ m.telephone }}</a></li>
+            @if (m.quartier; as q) { <li><ua-icone nom="repere" [taille]="15" />{{ q.nom }}, {{ q.commune }}</li> }
+            @if (m.email) { <li><ua-icone nom="mail" [taille]="15" /><a [href]="'mailto:' + m.email">{{ m.email }}</a></li> }
+            <li class="texte-3"><ua-icone nom="horloge" [taille]="15" />
+              {{ m.derniere_connexion ? 'Connecté ' + (m.derniere_connexion | relatif) : 'Jamais connecté' }}</li>
+          </ul>
+
+          <div class="actions-agent">
+            <a routerLink="/gestion/signalements" [queryParams]="{ dossier: m.id }" class="btn btn-contour btn-sm">
+              <ua-icone nom="liste" [taille]="16" />Ses dossiers
+            </a>
+            @if (gerable(m)) {
+              <button type="button" class="btn btn-fantome btn-sm btn-icone" (click)="ouvrirModification(m)" [attr.aria-label]="'Modifier ' + m.nom" title="Modifier">
+                <ua-icone nom="crayon" [taille]="16" />
+              </button>
+              @if (m.est_actif) {
+                <button type="button" class="btn btn-fantome btn-sm btn-icone" (click)="aReinitialiser.set(m)"
+                  [attr.aria-label]="'Nouveau mot de passe provisoire pour ' + m.nom" title="Nouveau mot de passe provisoire">
+                  <ua-icone nom="cle" [taille]="16" />
+                </button>
+              }
+              <button type="button" class="btn btn-fantome btn-sm btn-icone" (click)="aBasculer.set(m)"
+                [attr.aria-label]="(m.est_actif ? 'Désactiver ' : 'Réactiver ') + m.nom" [title]="m.est_actif ? 'Désactiver' : 'Réactiver'">
+                <ua-icone [nom]="m.est_actif ? 'interdit' : 'rouvrir'" [taille]="16" />
+              </button>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+  }
+}
+
+<ua-dialogue [titre]="titreFormulaire()" [ouvert]="!!formulaire()" (ouvertChange)="!$event && fermerFormulaire()">
+  <form class="pile edition" (ngSubmit)="enregistrer()" novalidate autocomplete="off">
+    @if (erreurs.generale()) {
+      <p class="erreur-champ" role="alert">{{ erreurs.generale() }}</p>
+    }
+    <div class="photo-choix">
+      <ua-avatar [photo]="photoAffichee()" [initiales]="((prenom()[0] ?? '') + (nom()[0] ?? '')).toUpperCase() || '?'" [taille]="56" />
+      <div class="rangee">
+        <label class="btn btn-contour btn-sm">
+          <ua-icone nom="photo" [taille]="16" />{{ photoAffichee() ? 'Changer la photo' : 'Ajouter une photo' }}
+          <input type="file" accept="image/jpeg,image/png,image/webp" class="lecteur-seul" (change)="choisirPhoto($event)" />
+        </label>
+        @if (photoAffichee()) {
+          <button type="button" class="btn btn-fantome btn-sm" (click)="enleverPhoto()"><ua-icone nom="poubelle" [taille]="16" />Retirer</button>
+        }
+      </div>
+    </div>
+    @if (erreurs.champ('photo_profil')) { <p class="erreur-champ">{{ erreurs.champ('photo_profil') }}</p> }
+    <div class="deux-colonnes">
+      <div class="champ">
+        <label class="etiquette" for="a-prenom">Prénom *</label>
+        <input id="a-prenom" class="controle" name="prenom" autocomplete="off" [(ngModel)]="prenom" [attr.aria-invalid]="!!erreurs.champ('first_name')" />
+        @if (erreurs.champ('first_name')) { <p class="erreur-champ">{{ erreurs.champ('first_name') }}</p> }
+      </div>
+      <div class="champ">
+        <label class="etiquette" for="a-nom">Nom *</label>
+        <input id="a-nom" class="controle" name="nom" autocomplete="off" [(ngModel)]="nom" [attr.aria-invalid]="!!erreurs.champ('last_name')" />
+        @if (erreurs.champ('last_name')) { <p class="erreur-champ">{{ erreurs.champ('last_name') }}</p> }
+      </div>
+    </div>
+    <div class="deux-colonnes">
+      <div class="champ">
+        <label class="etiquette" for="a-telephone">Téléphone *</label>
+        <input id="a-telephone" type="tel" class="controle" name="telephone" autocomplete="off" [(ngModel)]="telephone"
+          placeholder="Ex. : 622 12 34 56" [attr.aria-invalid]="!!erreurs.champ('telephone')" />
+        @if (erreurs.champ('telephone')) { <p class="erreur-champ">{{ erreurs.champ('telephone') }}</p> }
+      </div>
+      <div class="champ">
+        <label class="etiquette" for="a-email">Email <span class="facultatif">(facultatif)</span></label>
+        <input id="a-email" type="email" class="controle" name="email" autocomplete="off" [(ngModel)]="email" [attr.aria-invalid]="!!erreurs.champ('email')" />
+        @if (erreurs.champ('email')) { <p class="erreur-champ">{{ erreurs.champ('email') }}</p> }
+      </div>
+    </div>
+    <div class="deux-colonnes">
+      <div class="champ">
+        <label class="etiquette" for="a-commune">Secteur : commune <span class="facultatif">(facultatif)</span></label>
+        <select id="a-commune" class="controle" (change)="changerCommune($any($event.target).value)">
+          <option value="">Toute la ville</option>
+          @for (c of referentiel.communes(); track c.id) { <option [value]="c.id" [selected]="c.id === commune()">{{ c.nom }}</option> }
+        </select>
+      </div>
+      <div class="champ">
+        <label class="etiquette" for="a-quartier">Quartier</label>
+        <select id="a-quartier" class="controle" [disabled]="!commune()" (change)="quartier.set(+$any($event.target).value || null)"
+          [attr.aria-invalid]="!!erreurs.champ('quartier')">
+          <option value="">{{ commune() ? 'Toute la commune' : 'Choisissez la commune' }}</option>
+          @for (q of quartiers(); track q.id) { <option [value]="q.id" [selected]="q.id === quartier()">{{ q.nom }}</option> }
+        </select>
+        @if (erreurs.champ('quartier')) { <p class="erreur-champ">{{ erreurs.champ('quartier') }}</p> }
+      </div>
+    </div>
+    @if (formulaire() === 'creation') {
+      <p class="aide">
+        L'identifiant (prénom.nom) et un mot de passe provisoire sont créés pour vous. Vous les transmettez à l'agent ;
+        son propre mot de passe est choisi à la première connexion.
+      </p>
+    }
+    <div class="actions-dialogue">
+      <button type="button" class="btn btn-fantome" (click)="fermerFormulaire()">Annuler</button>
+      <button type="submit" class="btn btn-encre" [disabled]="envoi()">
+        @if (envoi()) { <span class="rouage"></span> } {{ formulaire() === 'creation' ? 'Créer le compte' : 'Enregistrer' }}
+      </button>
+    </div>
+  </form>
+</ua-dialogue>
+
+<ua-dialogue [titre]="acces()?.nouveau ? 'Compte créé' : 'Nouveau mot de passe provisoire'" [ouvert]="!!acces()" (ouvertChange)="!$event && acces.set(null)">
+  @if (acces(); as a) {
+    <div class="pile acces">
+      <p class="texte-2">
+        @if (a.nouveau) { <strong>{{ a.membre.nom }}</strong> peut se connecter avec ces informations. }
+        @else { L'ancien mot de passe de <strong>{{ a.membre.nom }}</strong> ne fonctionne plus. }
+        Notez-les ou copiez-les maintenant : le mot de passe ne sera plus affiché.
+      </p>
+      <dl class="identifiants">
+        <div>
+          <dt>Identifiant</dt>
+          <dd><code>{{ a.identifiant }}</code>
+            <button type="button" class="btn btn-fantome btn-sm" (click)="copier('identifiant')">
+              <ua-icone [nom]="copie() === 'identifiant' ? 'coche' : 'copier'" [taille]="15" />{{ copie() === 'identifiant' ? 'Copié' : 'Copier' }}
+            </button>
+          </dd>
+        </div>
+        <div>
+          <dt>Mot de passe provisoire</dt>
+          <dd><code>{{ a.mot_de_passe }}</code>
+            <button type="button" class="btn btn-fantome btn-sm" (click)="copier('mot_de_passe')">
+              <ua-icone [nom]="copie() === 'mot_de_passe' ? 'coche' : 'copier'" [taille]="15" />{{ copie() === 'mot_de_passe' ? 'Copié' : 'Copier' }}
+            </button>
+          </dd>
+        </div>
+      </dl>
+      <p class="aide">Transmettez-les en main propre ou par téléphone, jamais sur un groupe. À la première connexion, l'agent choisit son propre mot de passe.</p>
+      <div class="actions-dialogue">
+        <button type="button" class="btn btn-encre" (click)="acces.set(null)">C'est noté</button>
+      </div>
+    </div>
+  }
+</ua-dialogue>
+
+<ua-dialogue titre="Nouveau mot de passe provisoire ?" [ouvert]="!!aReinitialiser()" (ouvertChange)="!$event && aReinitialiser.set(null)">
+  @if (aReinitialiser(); as m) {
+    <p class="texte-2">
+      En cas d'oubli : le mot de passe actuel de <strong>{{ m.nom }}</strong> cessera de fonctionner,
+      et un nouveau sera choisi à la prochaine connexion.
+    </p>
+    <div class="actions-dialogue">
+      <button type="button" class="btn btn-fantome" (click)="aReinitialiser.set(null)">Annuler</button>
+      <button type="button" class="btn btn-encre" (click)="nouveauMotDePasse()" [disabled]="envoi()">
+        @if (envoi()) { <span class="rouage"></span> } Créer le mot de passe
+      </button>
+    </div>
+  }
+</ua-dialogue>
+
+<ua-dialogue [titre]="aBasculer()?.est_actif ? 'Désactiver cet agent ?' : 'Réactiver cet agent ?'" [ouvert]="!!aBasculer()" (ouvertChange)="!$event && aBasculer.set(null)">
+  @if (aBasculer(); as m) {
+    <p class="texte-2">
+      @if (m.est_actif) {
+        <strong>{{ m.nom }}</strong> ne pourra plus se connecter.
+        @if (m.dossiers_ouverts) { Ses {{ m.dossiers_ouverts | pluriel: 'dossier ouvert' : 'dossiers ouverts' }} retournent dans la file du service. }
+        Vous pourrez réactiver ce compte à tout moment.
+      } @else {
+        <strong>{{ m.nom }}</strong> pourra de nouveau se connecter et prendre des dossiers.
+      }
+    </p>
+    <div class="actions-dialogue">
+      <button type="button" class="btn btn-fantome" (click)="aBasculer.set(null)">Annuler</button>
+      <button type="button" class="btn" [class.btn-danger]="m.est_actif" [class.btn-encre]="!m.est_actif" (click)="basculer()" [disabled]="envoi()">
+        {{ m.est_actif ? 'Désactiver' : 'Réactiver' }}
+      </button>
+    </div>
+  }
+</ua-dialogue>

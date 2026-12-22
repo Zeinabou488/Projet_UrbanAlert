@@ -1,8 +1,10 @@
 // ==========================================
 // COMPTES (administrateur général uniquement)
-// Créer les comptes des agents de chaque service (mot de passe initial
-// à leur transmettre), modifier rôle, service ou coordonnées,
-// désactiver / réactiver. Jamais de suppression définitive.
+// Créer les comptes des administrateurs de service (mot de passe
+// provisoire à leur transmettre, à changer à la première connexion),
+// modifier rôle, service ou coordonnées, désactiver / réactiver.
+// Jamais de suppression définitive. Lot 6 : l'administrateur de service
+// crée lui-même ses agents depuis « Mon équipe ».
 // ==========================================
 
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
@@ -18,6 +20,8 @@ import { Session } from '../../core/session';
 import { Dialogue, EtatVide, MessageErreur, PaginationComposant } from '../../partage/elements';
 import { Icone } from '../../partage/icone';
 import { Avatar, PlurielPipe, TempsRelatifPipe } from '../../partage/outils';
+
+const ROLES_SERVICE = ['Agent de service', 'Administrateur de service'];
 import { ErreursFormulaire } from '../compte/cadre';
 
 @Component({
@@ -71,15 +75,20 @@ export class PageUtilisateurs {
   /** Compte tout juste créé : rappel des informations à transmettre */
   protected readonly cree = signal<{ username: string; service: string } | null>(null);
 
-  /** Identifiant du rôle « Agent de service » */
-  protected readonly idAgent = computed(() => String(this.referentiel.roles().find((r) => r.nom === 'Agent de service')?.id ?? ''));
+  /** Identifiants des rôles rattachés à un service (agent, administrateur de service) */
+  protected readonly idsRolesService = computed(() =>
+    this.referentiel.roles().filter((r) => ROLES_SERVICE.includes(r.nom)).map((r) => String(r.id)),
+  );
+  protected readonly idAdminService = computed(
+    () => String(this.referentiel.roles().find((r) => r.nom === 'Administrateur de service')?.id ?? ''),
+  );
 
   // --- Activation ---
   protected readonly aBasculer = signal<UtilisateurGestion | null>(null);
 
   /** Rôles dans l'ordre hiérarchique (l'API les renvoie par ordre alphabétique). */
   protected readonly roles = computed(() => {
-    const ordre = ['Citoyen', 'Agent de service', 'Administrateur'];
+    const ordre = ['Citoyen', 'Agent de service', 'Administrateur de service', 'Administrateur'];
     const rang = (nom: string) => (ordre.includes(nom) ? ordre.indexOf(nom) : ordre.length);
     return [...this.referentiel.roles()].sort((a, b) => rang(a.nom) - rang(b.nom));
   });
@@ -144,6 +153,11 @@ export class PageUtilisateurs {
     this.charger();
   }
 
+  /** Ce rôle se rattache à un service : le choix du service est obligatoire. */
+  protected avecService(idRole: string): boolean {
+    return this.idsRolesService().includes(idRole);
+  }
+
   protected modifiable(u: UtilisateurGestion): boolean {
     return !u.est_superutilisateur || !!this.session.utilisateur()?.est_superutilisateur;
   }
@@ -171,7 +185,7 @@ export class PageUtilisateurs {
     donnees.append('email', this.eEmail().trim());
     donnees.append('telephone', this.eTelephone().trim());
     donnees.append('role', this.eRole());
-    donnees.append('service', this.eRole() === this.idAgent() ? this.eService() : '');
+    donnees.append('service', this.avecService(this.eRole()) ? this.eService() : '');
     this.envoi.set(true);
     try {
       const r = await firstValueFrom(this.api.modifierUtilisateur(u.id, donnees));
@@ -192,7 +206,7 @@ export class PageUtilisateurs {
     this.cUsername.set('');
     this.cEmail.set('');
     this.cTelephone.set('');
-    this.cRole.set(this.idAgent());
+    this.cRole.set(this.idAdminService());
     this.cService.set(service);
     this.cMdp1.set('');
     this.cMdp2.set('');
@@ -213,9 +227,9 @@ export class PageUtilisateurs {
 
   protected async creer() {
     this.erreursCreation.effacer();
-    const estAgent = this.cRole() === this.idAgent();
+    const estAgent = this.avecService(this.cRole());
     if (estAgent && !this.cService()) {
-      this.erreursCreation.champs.set({ service: 'Choisissez le service de cet agent.' });
+      this.erreursCreation.champs.set({ service: 'Choisissez le service de ce compte.' });
       return;
     }
     this.envoi.set(true);

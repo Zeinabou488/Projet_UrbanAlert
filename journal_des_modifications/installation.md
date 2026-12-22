@@ -33,7 +33,9 @@ python manage.py migrate
 
 **Après le `git pull` de la refonte des services**, `migrate` applique 8
 migrations : nouvelles catégories et sous-catégories (reprise automatique
-des anciens signalements), quartiers de Conakry, rôle « Agent de service »,
+des anciens signalements), quartiers de Conakry, rôle « Agent de service »
+(devenu « Administrateur de service » au lot 6, voir
+[roles-et-file.md](roles-et-file.md)),
 notifications. Faire d'abord une sauvegarde :
 
 ```bash

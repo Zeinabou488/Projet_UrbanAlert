@@ -17,13 +17,14 @@ import { BadgeStatut, PuceCategorie } from '../../partage/badges';
 import { EtatVide, MessageErreur } from '../../partage/elements';
 import { Graphique } from '../../partage/graphique';
 import { Icone } from '../../partage/icone';
-import { PlurielPipe, TempsRelatifPipe, NomServicePipe } from '../../partage/outils';
+import { Avatar, PlurielPipe, TempsRelatifPipe, NomServicePipe } from '../../partage/outils';
 
 /** Icône de chaque action du journal. */
 export const ICONES_JOURNAL: Record<string, string> = {
   rejet: 'interdit', suppression: 'poubelle', priorite: 'alerte', transfert: 'transfert',
   doublon: 'doublon', masquage: 'oeil-barre', affichage: 'oeil', exemplaire: 'etoile', contestation: 'balance',
   suivi: 'camion', video: 'video', reponse: 'reponse', reponse_masquee: 'oeil-barre', mission: 'cible',
+  prise_en_charge: 'prendre', sur_place: 'sur-place',
 };
 
 @Component({
@@ -31,7 +32,7 @@ export const ICONES_JOURNAL: Record<string, string> = {
   imports: [
     NomServicePipe,
     RouterLink, BadgeStatut, PuceCategorie, EtatVide, MessageErreur, Graphique, Icone, TempsRelatifPipe, PlurielPipe,
-    DecimalPipe, Apparition, Compteur, Pointeur,
+    DecimalPipe, Apparition, Compteur, Pointeur, Avatar,
   ],
   templateUrl: './tableau-de-bord.html',
   styleUrl: './gestion.scss',
@@ -42,6 +43,12 @@ export const ICONES_JOURNAL: Record<string, string> = {
     .puce-contestee { flex-shrink: 0; padding: 0.15rem 0.55rem; border-radius: var(--r-rond); background: var(--laterite-pale);
       color: var(--laterite-texte); font-size: var(--t-xs); font-weight: 700; }
     .services { margin-bottom: 1.25rem; }
+    .panneau-titre h2:has(ua-icone) { display: flex; align-items: center; gap: 0.45rem; }
+    .chiffres-dossiers { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; padding: 0 1.1rem 0.9rem; color: var(--texte-2); }
+    .chiffres-dossiers strong { color: var(--texte); font-size: var(--t-lg); margin-right: 0.2rem; }
+    .chiffres-dossiers a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+    .chiffres-dossiers .alerte-retard strong, .charge.alerte-retard { color: var(--laterite-texte); }
+    .charge { flex-shrink: 0; font-size: var(--t-sm); font-weight: 700; color: var(--texte-2); white-space: nowrap; }
     .defilement { overflow-x: auto; }
     .tableau-services { width: 100%; border-collapse: collapse; font-size: var(--t-sm); }
     .tableau-services th, .tableau-services td { padding: 0.55rem 1rem; text-align: left; border-top: 1px solid var(--trait); }

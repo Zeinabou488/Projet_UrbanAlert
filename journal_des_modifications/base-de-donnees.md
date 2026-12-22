@@ -44,6 +44,17 @@ python manage.py nettoyer_donnees        # simulation : affiche ce qui serait co
   mission**, **une mission au plus par signalement**, **une certification
   par citoyen**, numéro d'attestation unique. Rien à recalculer. Détail dans
   [missions-et-certifies.md](missions-et-certifies.md).
+- Les **rôles des services et la file de traitement** (lot 6) ajoutent
+  5 migrations : `utilisateurs/0008` (secteur de l'agent, mot de passe
+  provisoire), `utilisateurs/0009` (rôle « Administrateur de service » ;
+  **les comptes « Agent de service » existants le reçoivent**),
+  `signalements/0014` (`pris_en_charge_par`, `pris_en_charge_le`,
+  `sur_place_le`), `moderation/0009` (actions prise en charge et sur
+  place), `notifications/0007` (dossier attribué, équipe sur place). Les
+  deux migrations `utilisateurs` sont séparées : dans une seule, PostgreSQL
+  refusait de créer l'index après la mise à jour des comptes (« pending
+  trigger events »). La base `alert` d'Ibrahima a été migrée le 22 décembre
+  2026. Détail dans [roles-et-file.md](roles-et-file.md).
 
 ---
 

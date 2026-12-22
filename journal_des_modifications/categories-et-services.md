@@ -244,34 +244,41 @@ urgent » par la migration ; c'est désormais au service de décider.
 | Rôle | Qui | Comment le compte est créé |
 |---|---|---|
 | Citoyen | Tout habitant | Inscription sur le site, email à confirmer |
-| Agent de service | Un ou plusieurs agents par service, rattachés à une catégorie | Par l'administrateur général, depuis **Gestion › Comptes › Créer un compte** |
+| Agent de service (terrain) | Les agents d'un service : prennent les dossiers, les traitent, vont sur place | Par l'**administrateur du service**, depuis **Gestion › Mon équipe** (identifiant `prenom.nom` et mot de passe provisoire fabriqués par le site) |
+| Administrateur de service | Dirige un service et son équipe | Par l'administrateur général, depuis **Gestion › Comptes › Créer un compte** |
 | Administrateur général | Au-dessus des 9 services | Seul un superutilisateur peut nommer un administrateur |
 
-Pour créer le compte d'un service : **Gestion › Tableau de bord**, tableau
-« Les services », lien **Créer son compte** sur la ligne du service (le
-service est déjà choisi). Le bouton **Générer** propose un mot de passe
-initial solide, à transmettre à l'agent en main propre ; il le change ensuite
-depuis son profil. On peut créer plusieurs agents pour un même service, et
-changer le service d'un agent depuis le crayon de sa ligne.
+Pour créer le compte de l'administrateur d'un service : **Gestion › Tableau
+de bord**, tableau « Les services », lien **Créer son compte** sur la ligne
+du service (le service est déjà choisi). Le bouton **Générer** propose un
+mot de passe initial solide, à transmettre en main propre : il est
+**provisoire**, la personne choisit le sien à la première connexion.
+L'administrateur du service crée ensuite ses agents depuis **Mon équipe**.
+Détail du lot 6 : [roles-et-file.md](roles-et-file.md).
 
 ## 6. Qui peut faire quoi
 
-| Action | Citoyen | Agent d'un service | Administrateur général |
-|---|---|---|---|
-| Signaler | Oui | **Non** (voir plus bas) | Oui |
-| Commenter | Oui | Oui | Oui |
-| Soutenir (« Moi aussi ») | Oui, pas le sien | Oui, pas le sien | Oui, pas le sien |
-| Voir tous les signalements publics | Oui | Oui | Oui |
-| Voir les signalements sensibles | Les siens | Ceux de son service | Tous |
-| Notifications « nouveau signalement » et « en retard » | — | Sa catégorie | Récapitulatif des retards |
-| Statut, priorité, urgence, photo « après », rejet, suppression | — | Sa catégorie seulement | Toutes |
-| Transférer à un autre service | — | Oui, avec un motif | Oui |
-| Marquer comme doublon | — | Sa catégorie | Toutes |
-| Masquer un commentaire (motif obligatoire) | — | Sur sa catégorie | Partout |
-| Coordonnées de l'auteur | — | Oui, sauf s'il a publié anonymement | Oui |
-| Régler délais et priorités de départ | — | Ceux de sa catégorie | Tous |
-| Marquer une sous-catégorie « sensible » | — | — | Oui |
-| Créer et gérer les comptes | — | — | Oui |
+| Action | Citoyen | Agent d'un service | Administrateur de service | Administrateur général |
+|---|---|---|---|---|
+| Signaler | Oui | **Non** (voir plus bas) | **Non** | Oui |
+| Commenter | Oui | Oui | Oui | Oui |
+| Soutenir (« Moi aussi ») | Oui, pas le sien | Oui, pas le sien | Oui, pas le sien | Oui, pas le sien |
+| Voir tous les signalements publics | Oui | Oui | Oui | Oui |
+| Voir les signalements sensibles | Les siens | Ceux de son service | Ceux de son service | Tous |
+| Notifications « nouveau signalement » et « en retard » | — | Sa catégorie ; les retards de ses dossiers | Sa catégorie | Récapitulatif des retards |
+| « Je m'en occupe », « Je suis sur place » | — | Dossiers libres ou les siens | Oui | Oui |
+| Confier un dossier à un agent | — | — | Son service | Tous |
+| En cours, résolu (photo « après ») | — | Dossiers libres ou les siens | Sa catégorie | Toutes |
+| Remettre en attente, rejet, suppression, priorité, urgence | — | — | Sa catégorie | Toutes |
+| Transférer à un autre service | — | — | Oui, avec un motif | Oui |
+| Marquer comme doublon | — | — | Sa catégorie | Toutes |
+| Masquer un commentaire (motif obligatoire) | — | — | Sur sa catégorie | Partout |
+| Trancher une contestation de « résolu » | — | — | Sauf s'il l'a résolu lui-même | Oui |
+| Coordonnées de l'auteur | — | Des dossiers qu'il a, sauf anonyme | Oui, sauf anonyme | Oui |
+| Délais, statistiques, rapports, missions | — | — | Ceux de sa catégorie | Tous |
+| Marquer une sous-catégorie « sensible » | — | — | — | Oui |
+| Créer et gérer les agents | — | — | Ceux de son service | Tous |
+| Créer et gérer les comptes | — | — | — | Oui |
 
 Un compte de service **suit et traite** les signalements, il n'en crée pas :
 le bouton « Signaler » et « Mes signalements » n'apparaissent pas pour lui,

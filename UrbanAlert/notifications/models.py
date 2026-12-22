@@ -31,6 +31,8 @@ class Notification(models.Model):
     REMERCIEMENT = 'remerciement'  # le signalement a permis d'identifier le responsable (lot 4 bis)
     MISSION = 'mission'            # mission terminée, signalement de mission refusé (lot 5)
     CERTIFICATION = 'certification'  # demande de certification (administration) ou sa décision (citoyen)
+    ATTRIBUTION = 'attribution'    # un dossier confié à un agent par l'administrateur du service (lot 6)
+    SUR_PLACE = 'sur_place'        # une équipe est sur place (auteur, administrateur du service ; lot 6)
     TYPES = [
         (NOUVEAU, 'Nouveau signalement'),
         (STATUT, 'Changement de statut'),
@@ -48,6 +50,8 @@ class Notification(models.Model):
         (REMERCIEMENT, 'Remerciement du service'),
         (MISSION, 'Mission'),
         (CERTIFICATION, 'Signaleur certifié'),
+        (ATTRIBUTION, 'Dossier attribué'),
+        (SUR_PLACE, 'Équipe sur place'),
     ]
 
     destinataire = models.ForeignKey(

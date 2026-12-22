@@ -35,6 +35,8 @@ class ActionModeration(models.Model):
         ('reponse',      'Réponse du service'),
         ('reponse_masquee', 'Réponse du service masquée'),
         ('mission',      'Signalement de mission validé ou refusé'),
+        ('prise_en_charge', 'Prise en charge ou attribution'),
+        ('sur_place',    'Équipe sur place'),
     ]
 
     # Signalement concerné par l'action.

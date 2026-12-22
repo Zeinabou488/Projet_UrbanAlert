@@ -256,6 +256,13 @@
               }
             </p>
           }
+          @if (s.sur_place_le && !s.est_clos) {
+            <!-- Lot 6 : l'agent a indiqué « Je suis sur place » -->
+            <p class="sur-place">
+              <ua-icone nom="sur-place" [taille]="18" />
+              Une équipe du service est venue sur place le {{ s.sur_place_le | dateLongue: true }}
+            </p>
+          }
           <ol class="chronologie" uaApparition="groupe">
             @for (e of etapes(); track e.id; let premier = $first; let i = $index) {
               <li [class.actuel]="premier" [attr.data-statut]="e.nouveau.code" [style.--i]="i">

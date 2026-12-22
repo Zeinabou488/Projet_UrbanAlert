@@ -27,8 +27,8 @@ class ServicesTests(ApiTestCase):
         super().setUp()
         self.routes = self.categorie('Routes et voirie')
         self.eau = self.categorie('Eau potable')
-        self.agent_routes = self.agent('voirie', self.routes)
-        self.agent_eau = self.agent('eau', self.eau)
+        self.agent_routes = self.admin_service('voirie', self.routes)
+        self.agent_eau = self.admin_service('eau', self.eau)
         self.nid = self.creer_signalement(sous_categorie=self.sous_categorie("Nid-de-poule ou chaussée dégradée"))
         self.fuite = self.creer_signalement(
             titre='Fuite rue KA-020', sous_categorie=self.sous_categorie("Fuite sur une conduite")
@@ -146,7 +146,7 @@ class ResolutionTests(ApiTestCase):
         self.soutien = self.citoyen('soutien')
         self.signalement = self.creer_signalement(utilisateur=self.auteur, statut='en_cours')
         Vote.objects.create(utilisateur=self.soutien, signalement=self.signalement)
-        self.client.force_login(self.agent())
+        self.client.force_login(self.admin_service())
         self.url = f'/api/gestion/signalements/{self.signalement.pk}/statut/'
 
     def test_photo_apres_obligatoire(self):
@@ -178,7 +178,7 @@ class ResolutionTests(ApiTestCase):
 class SoumissionTests(ApiTestCase):
 
     def test_le_citoyen_ne_choisit_ni_priorite_ni_urgence(self):
-        agent = self.agent()
+        agent = self.admin_service()
         reponse = self.client.post('/api/signalements/', self.donnees_soumission(
             priorite='eleve', est_urgence='on',
             sous_categorie=self.sous_categorie("Trottoir dégradé ou absent").pk,
@@ -210,7 +210,7 @@ class SoumissionTests(ApiTestCase):
         self.assertEqual(self.client.get(f'/api/signalements/{pk}/').status_code, 404)
         self.assertEqual(self.client.get('/api/signalements/').json()['pagination']['total'], 0)
 
-        self.client.force_login(self.agent('sante', cas.categorie))
+        self.client.force_login(self.admin_service('sante', cas.categorie))
         self.assertEqual(self.client.get(f'/api/signalements/{pk}/').status_code, 200)
 
     def test_signalements_proches_proposes(self):
@@ -235,7 +235,7 @@ class DoublonTests(ApiTestCase):
         original = self.creer_signalement(sous_categorie=nid, utilisateur=self.citoyen('premier'))
         second = self.citoyen('second')
         copie = self.creer_signalement(sous_categorie=nid, utilisateur=second)
-        self.client.force_login(self.agent())
+        self.client.force_login(self.admin_service())
         reponse = self.post_json(f'/api/gestion/signalements/{copie.pk}/doublon/', {'original': original.pk})
         self.assertEqual(reponse.json()['statut']['code'], 'rejete')
         self.assertEqual(reponse.json()['doublon_de']['id'], original.pk)
@@ -244,7 +244,7 @@ class DoublonTests(ApiTestCase):
 
     def test_doublon_de_lui_meme_refuse(self):
         signalement = self.creer_signalement()
-        self.client.force_login(self.agent())
+        self.client.force_login(self.admin_service())
         reponse = self.post_json(f'/api/gestion/signalements/{signalement.pk}/doublon/', {'original': signalement.pk})
         self.assertEqual(reponse.status_code, 400)
 
@@ -255,7 +255,7 @@ class AnonymatTests(ApiTestCase):
         auteur = self.citoyen('auteur_discret')
         signalement = self.creer_signalement(utilisateur=auteur, est_anonyme=True)
         Commentaire.objects.create(utilisateur=auteur, signalement=signalement, contenu='Toujours là')
-        for compte in (None, self.agent()):
+        for compte in (None, self.admin_service()):
             if compte:
                 self.client.force_login(compte)
             detail = self.client.get(f'/api/signalements/{signalement.pk}/').json()
@@ -335,7 +335,7 @@ class CompteTests(ApiTestCase):
 class DelaisTests(ApiTestCase):
 
     def test_le_service_regle_ses_delais(self):
-        agent = self.agent()
+        agent = self.admin_service()
         self.client.force_login(agent)
         categories = self.client.get('/api/gestion/delais/').json()['categories']
         self.assertEqual([c['nom'] for c in categories], ['Routes et voirie'])
@@ -351,7 +351,7 @@ class DelaisTests(ApiTestCase):
         self.assertEqual(len(self.client.get('/api/gestion/delais/').json()['categories']), 9)
 
     def test_alerte_des_retards_une_seule_fois(self):
-        agent = self.agent()
+        agent = self.admin_service()
         signalement = self.creer_signalement()
         Signalement.objects.filter(pk=signalement.pk).update(date_echeance=timezone.now() - timedelta(days=2))
         call_command('alerter_retards', stdout=StringIO())
@@ -397,7 +397,7 @@ class PublicTests(ApiTestCase):
         self.assertFalse(autrui.lue)
 
     def test_un_agent_ne_peut_pas_signaler(self):
-        self.client.force_login(self.agent())
+        self.client.force_login(self.admin_service())
         reponse = self.client.post('/api/signalements/', {'titre': 'Essai'})
         self.assertEqual(reponse.status_code, 403)
         self.assertEqual(Signalement.objects.count(), 0)
@@ -405,7 +405,7 @@ class PublicTests(ApiTestCase):
     def test_mes_signalements_montre_les_retires_avec_le_motif(self):
         auteur = self.citoyen('auteur')
         signalement = self.creer_signalement(utilisateur=auteur)
-        self.client.force_login(self.agent())
+        self.client.force_login(self.admin_service())
         self.post_json(f'/api/gestion/signalements/{signalement.pk}/moderation/', {'action': 'suppression', 'motif': 'Photo sans rapport'})
         self.client.force_login(auteur)
         mes = self.client.get('/api/mes-signalements/').json()

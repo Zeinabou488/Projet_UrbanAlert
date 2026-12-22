@@ -19,7 +19,8 @@ dossier de présentation, pour personne, tant que l'outil n'est pas sûr.
 
 ## Ordre de travail validé
 
-Lots 1 à 5 (faits), puis lots 6 à 9.
+Lots 1 à 5 (faits), lot 6 première partie (pull request en cours), puis
+lot 6 bis et lots 7 à 9.
 
 | Lot | Contenu | État |
 |---|---|---|
@@ -29,7 +30,8 @@ Lots 1 à 5 (faits), puis lots 6 à 9.
 | 4 | Rémunération simulée | ✅ Fusionné dans `main` (pull request #11) |
 | 4 bis | Dégâts causés par un tiers et conduites dangereuses : « Je sais ce qui a causé ce dégât », vidéo, suivi « casseur-payeur », réponse du service, signalement décisif, dossier PDF | ✅ Fusionné dans `main` (pull request #12), le 22 décembre 2026. Détail : [degats-et-conduites.md](degats-et-conduites.md) |
 | 5 | Missions et signaleurs certifiés : missions sur une zone en cercle, code de mission, validation par l'agent, bonus disponible tout de suite, tableau de suivi ; signaleur certifié, × 1,5, attestation PDF | ✅ Fusionné dans `main` (pull request #13), le 22 décembre 2026. Détail : [missions-et-certifies.md](missions-et-certifies.md) |
-| 6 | Rôles (administrateur de service, agent) et file de travail des agents | À faire |
+| 6 | Rôles (administrateur de service, agent) et file de travail : « Je m'en occupe », un seul agent par dossier, « Confier à… », « Je suis sur place » à moins de 200 m, contestations tranchées par l'administrateur du service, signaleurs vérifiés en tête de file, Mon équipe et mot de passe provisoire | 🔄 Fait sur la branche `roles-et-file`, pull request en cours (22 décembre 2026). Détail : [roles-et-file.md](roles-et-file.md) |
+| 6 bis | Confort de la file : aperçu à droite de la liste, sélection multiple, feuille de tournée, notes internes, réponses types, export CSV, photo prise avec l'appareil | À faire |
 | 7 | Citoyens : profil public, alerte de quartier, suivi, recherche, partage, recherche près de soi, position automatique | À faire |
 | 8 | Administration : services, annonces de travaux, carte de chaleur, journal, réglages des points | À faire |
 | 9 | Design | À faire |
@@ -67,7 +69,7 @@ Fusionné dans `main` (pull request #9) : détail complet dans
 | 11 | **Rejet** : ne coûte **rien** | ✅ (et retrait : 0, Q5) |
 | 12 | ~~Vigilant : 5 photos au lieu de 3~~ : **retiré** | — |
 | 13 | **Sentinelle** : sa vérification d'une réparation compte ; il peut signaler un doublon | ✅ vérifie n'importe quelle réparation (lot 3) ; « signaler un doublon » à faire |
-| 14 | **Gardien du quartier**, fiable à 90 % : badge « signaleur vérifié », ses signalements passent en tête de la file | ✅ coche « signaleur vérifié » ; ⏳ tête de file au lot 6 |
+| 14 | **Gardien du quartier**, fiable à 90 % : badge « signaleur vérifié », ses signalements passent en tête de la file | ✅ coche « signaleur vérifié » ; ✅ tête de file (lot 6, juste après les urgences, pas pour un envoi anonyme) |
 | 15 | **Pilier de la ville**, fiable à 95 % : ambassadeur de quartier (masque un commentaire injurieux, l'agent tranche), accès aux missions payées | ✅ titre d'ambassadeur ; ✅ missions (lot 5) : les missions réservées passent par la **certification**, ouverte dès **Gardien du quartier** (décision du 22 décembre) ; ⏳ masquer un commentaire |
 | — | **Seuils baissés** : Vigilant 25 points, Sentinelle 100, Gardien 250, Pilier : Q6. **Nombre de signalements résolus exigé** par niveau (20 pour Vigilant) : Q7. **Bonus à chaque passage de niveau** : Q8 | ✅ niveaux par résolus seulement (Q7) : 20, 40, 80, 150 ; bonus (Q8) |
 | 16 | **Badges** : premier problème résolu, 10 problèmes résolus, œil de lynx (10 exemplaires), toutes les communes, lève-tôt (avant 7 h), pompier (5 urgences résolues), fidèle (12 semaines), vérificateur (20 réparations vérifiées) | ✅ 8 badges (Vérificateur avec le lot 3) |
@@ -97,10 +99,11 @@ Fusionné dans `main` le 20 décembre 2026 (pull request #10). Détail complet d
 
 Précisions apportées en le construisant :
 
-- **Qui tranche (Q4)** : en attendant le rôle d'administrateur de service
-  (lot 6), c'est **un autre agent du service** ou l'administrateur
-  général ; celui qui a marqué « résolu » ne tranche jamais son propre
-  travail.
+- **Qui tranche (Q4)** : depuis le lot 6, **l'administrateur du
+  service** ; s'il avait lui-même marqué « résolu », l'administrateur
+  général. Celui qui a marqué « résolu » ne tranche jamais son propre
+  travail (au lot 3, en attendant ce rôle, c'était un autre agent du
+  service).
 - Celui qui a marqué « résolu » peut **repasser le signalement « en
   cours »** : cela confirme la contestation (+10 pour l'habitant).
 - La réparation est aussi confirmée **avant** les 7 jours si **tous** les
@@ -207,20 +210,37 @@ Trois choix faits par Ibrahima au début du lot (22 décembre 2026) :
 
 ## Lot 6 : rôles et file de travail
 
-- **Quatre comptes** : administrateur principal, **administrateur de
+Découpé en deux parties par Ibrahima au début du lot (22 décembre 2026),
+avec trois autres choix : accès des agents par **mot de passe provisoire**,
+**un seul agent** par dossier, **agents de démonstration** créés par
+`generer_demo`. Détail : [roles-et-file.md](roles-et-file.md).
+
+**Première partie (faite, pull request en cours)** :
+
+- ✅ **Quatre comptes** : administrateur principal, **administrateur de
   service**, **agent**, citoyen. Les comptes de service actuels (`ibra*`)
-  deviennent administrateurs de service. Partage des droits : Q18.
-- L'administrateur de service **crée les agents** de son service : photo,
-  nom, prénom, quartier, téléphone, email (pas d'affiliation).
-- L'administrateur principal voit toutes les personnes et filtre par rôle,
-  service, etc.
-- **« Je m'en occupe »** : un agent (par exemple un chef d'équipe de
-  l'électricité avec 4 personnes) prend un signalement ; filtre « Mes
-  dossiers ».
-- **« Je suis sur place »** : prévient l'administrateur du service (Q19).
-  **Pas d'itinéraire** (retiré).
-- Aperçu à droite de la liste, sélection multiple, feuille de tournée,
-  notes internes, réponses types, export CSV, photo prise avec l'appareil.
+  sont devenus administrateurs de service (migration). Partage des droits
+  appliqué : Q18.
+- ✅ L'administrateur de service **crée les agents** de son service depuis
+  **Mon équipe** : photo, nom, prénom, quartier, téléphone, email (pas
+  d'affiliation) ; identifiant et mot de passe provisoire fabriqués par le
+  site, à changer à la première connexion.
+- ✅ L'administrateur principal voit toutes les personnes et filtre par
+  rôle, service, etc. (page Comptes, et « Équipes » par service).
+- ✅ **« Je m'en occupe »** : un agent prend un signalement ; filtres
+  « Mes dossiers », « Non pris en charge » et « Dossiers d'un agent… » ;
+  l'administrateur du service peut **confier** un dossier.
+- ✅ **« Je suis sur place »** : position vérifiée à 200 m, l'auteur est
+  prévenu, le signalement passe « en cours » (Q19). **Pas d'itinéraire**
+  (retiré).
+- ✅ Contestations tranchées par l'administrateur du service (Q4) ;
+  signaleurs vérifiés en tête de file (point 14 du lot 2).
+
+**Lot 6 bis (à faire)** : aperçu à droite de la liste, sélection multiple,
+feuille de tournée, notes internes, réponses types, export CSV, photo
+prise avec l'appareil. À voir aussi : la file déborde un peu en largeur
+sur un écran de 1 024 pixels (colonnes Échéance et Signalé), défaut
+antérieur au lot 6.
 
 ## Lot 7 : citoyens
 
@@ -258,7 +278,7 @@ réponse la proposition ci-dessous.
 | Q1 | Le barème des résolutions (10 / 25 / 50, +25 urgence) baisse-t-il aussi ? | Non, on le garde : c'est le gain principal | ✅ lot 2 |
 | Q2 | Confirmer un problème : 2 points ou 1 point ? | 1 point | ✅ lot 2 |
 | Q3 | Vérifier une réparation avec photo : 3 points ? | Oui | Lot 3 |
-| Q4 | Qui tranche une contestation de « résolu » ? | L'administrateur du service, ou l'administrateur principal si c'est l'administrateur du service qui avait marqué « résolu » | Lot 3 |
+| Q4 | Qui tranche une contestation de « résolu » ? | L'administrateur du service, ou l'administrateur principal si c'est l'administrateur du service qui avait marqué « résolu » | Lot 3, appliqué complètement au lot 6 |
 | Q5 | Retrait pour faux ou abus : passer de −25 à 0 ? | Oui : seuls les points gagnés par ce signalement sont annulés | ✅ lot 2 (anciennes pénalités rendues) |
 | Q6 | Seuil du niveau Pilier ? | 500 points ; **sans objet** depuis Q7 (niveaux par résolus) | — |
 | Q7 | Niveaux : points et résolus, ou résolus seulement ? | Résolus seulement : 20, 40, 80, 150, avec la fiabilité pour Gardien (90 %) et Pilier (95 %) | ✅ lot 2 |

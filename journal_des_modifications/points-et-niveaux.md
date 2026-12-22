@@ -104,7 +104,7 @@ pour les deux derniers :
 | Habitant | dès l'inscription | — | — | Points à chaque problème résolu |
 | Vigilant | 20 | — | +5 | Niveau affiché à côté du nom |
 | Sentinelle | 40 | — | +10 | **Vérifie n'importe quelle réparation**, même sans l'avoir signalée ni confirmée (fait, lot 3) ; signaler un doublon (à faire) |
-| Gardien du quartier | 80 | 90 % | +25 | **Coche « signaleur vérifié »** à côté du nom (fait) ; **peut demander la certification** avec une fiabilité de 95 % (fait, lot 5 : missions réservées, × 1,5, attestation, pastille « Certifié ») ; ses signalements en tête de la file des services (lot 6) |
+| Gardien du quartier | 80 | 90 % | +25 | **Coche « signaleur vérifié »** à côté du nom (fait) ; **peut demander la certification** avec une fiabilité de 95 % (fait, lot 5 : missions réservées, × 1,5, attestation, pastille « Certifié ») ; **ses signalements passent en tête de la file des services**, juste après les urgences, sauf s'ils sont anonymes (fait, lot 6, voir [roles-et-file.md](roles-et-file.md)) |
 | Pilier de la ville | 150 | 95 % | +50 | Ambassadeur de son quartier ; masquer un commentaire injurieux (à faire). Les missions passent par la certification, ouverte dès Gardien du quartier (décision du 22 décembre) |
 
 Les avantages pas encore construits sont affichés avec la mention

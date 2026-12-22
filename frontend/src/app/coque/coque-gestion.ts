@@ -35,12 +35,18 @@ import { Avatar } from '../partage/outils';
           <a routerLink="/gestion" [routerLinkActiveOptions]="{ exact: true }" routerLinkActive="actif"><ua-icone nom="tableau" />Tableau de bord</a>
           <a routerLink="/gestion/signalements" routerLinkActive="actif"><ua-icone nom="liste" />Signalements</a>
           <a routerLink="/gestion/carte" routerLinkActive="actif"><ua-icone nom="carte" />Carte</a>
-          <a routerLink="/gestion/missions" routerLinkActive="actif"><ua-icone nom="cible" />Missions</a>
+          @if (session.responsable()) {
+            <a routerLink="/gestion/missions" routerLinkActive="actif"><ua-icone nom="cible" />Missions</a>
+          }
           <a routerLink="/gestion/notifications" routerLinkActive="actif"><ua-icone nom="cloche" />Notifications
             @if (session.nonLues()) { <span class="nb">{{ session.nonLues() }}</span> }</a>
-          <a routerLink="/gestion/statistiques" routerLinkActive="actif"><ua-icone nom="graphique" />Statistiques</a>
-          <a routerLink="/gestion/delais" routerLinkActive="actif"><ua-icone nom="echeance" />Délais</a>
-          <a routerLink="/gestion/rapports" routerLinkActive="actif"><ua-icone nom="document" />Rapports PDF</a>
+          <!-- Lot 6, Q18 : réservé à l'administrateur du service (et à l'administration) -->
+          @if (session.responsable()) {
+            <a routerLink="/gestion/equipe" routerLinkActive="actif"><ua-icone nom="utilisateurs" />{{ session.adminService() ? 'Mon équipe' : 'Équipes' }}</a>
+            <a routerLink="/gestion/statistiques" routerLinkActive="actif"><ua-icone nom="graphique" />Statistiques</a>
+            <a routerLink="/gestion/delais" routerLinkActive="actif"><ua-icone nom="echeance" />Délais</a>
+            <a routerLink="/gestion/rapports" routerLinkActive="actif"><ua-icone nom="document" />Rapports PDF</a>
+          }
           @if (session.administrateur()) {
             <a routerLink="/gestion/utilisateurs" routerLinkActive="actif"><ua-icone nom="utilisateurs" />Comptes</a>
             <a routerLink="/gestion/paiements" routerLinkActive="actif"><ua-icone nom="billet" />Paiements</a>
@@ -54,7 +60,7 @@ import { Avatar } from '../partage/outils';
             <div class="moi">
               <ua-avatar [photo]="u.photo" [initiales]="u.initiales" [taille]="36" />
               <div class="identite">
-                <strong>{{ u.username }}</strong>
+                <strong>{{ u.prenom ? u.prenom + ' ' + u.nom : u.username }}</strong>
                 <span>{{ u.est_administrateur ? 'Administrateur général' : u.role }}</span>
               </div>
               <button type="button" class="sortir" (click)="deconnexion()" aria-label="Se déconnecter" title="Se déconnecter">
