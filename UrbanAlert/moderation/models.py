@@ -30,6 +30,10 @@ class ActionModeration(models.Model):
         ('affichage',    'Commentaire rétabli'),
         ('exemplaire',   'Signalement jugé exemplaire'),
         ('contestation', 'Contestation tranchée'),
+        ('suivi',        'Suivi du responsable du dégât'),
+        ('video',        'Vidéo publiée ou retirée'),
+        ('reponse',      'Réponse du service'),
+        ('reponse_masquee', 'Réponse du service masquée'),
     ]
 
     # Signalement concerné par l'action.

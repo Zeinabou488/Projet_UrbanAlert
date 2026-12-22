@@ -202,3 +202,39 @@ paiement :
 - Relevé PDF : seulement pour soi, numéro masqué (`620 •• •• 56`).
 - Demandes et réglages en lecture seule dans l'administration Django (pas
   de suppression).
+
+## 12. Dégâts causés par un tiers et vidéos (lot 4 bis)
+
+Détail dans [degats-et-conduites.md](degats-et-conduites.md).
+
+- **Plaque, date des faits et récit** ne sont envoyés qu'à l'auteur et au
+  service qui traite le signalement : ni le public, ni les agents des
+  autres services (lecture seule), ni la page Transparence (des totaux
+  seulement). Le dossier PDF qui les contient est réservé au service et à
+  l'administration, et porte la mention « à ne pas publier ».
+- **Vidéos contrôlées sur le serveur** sans ffmpeg (aucun programme externe
+  lancé sur un fichier envoyé) :
+  - en-tête MP4, MOV ou 3GP vérifié ;
+  - durée lue dans le fichier (60 secondes au plus) ;
+  - 45 Mo au plus ;
+  - nom aléatoire ;
+  - **position GPS, titre, date et modèle du téléphone effacés**.
+
+  Les boîtes de métadonnées (`udta`, `meta`, `uuid`) sont remplies de zéros
+  sur place, ce qui laisse la vidéo lisible.
+- **Vidéos privées par défaut**, rangées dans `prive/videos/` (hors de
+  `/media/`, ignoré par git). Elles sont servies seulement par
+  `/api/signalements/<id>/video/`, qui vérifie les droits à chaque morceau
+  et répond 404 plutôt que 403 (on ne révèle pas qu'une vidéo existe). Elles
+  sont publiques seulement après validation par un agent du service, et
+  jamais pour un signalement sensible. Réponses en `nosniff`.
+- CSP : `media-src 'self' blob:` pour l'aperçu de la vidéo choisie dans le
+  formulaire. Rien d'extérieur n'est autorisé.
+- **Suivi, publication d'une vidéo, réponse du service et masquage** :
+  réservés au service qui traite le signalement (403 pour un autre
+  service) et journalisés. Seul l'administrateur général masque une réponse
+  du service, avec un motif. L'identification du responsable, qui paie
+  +10 points, ne peut plus être retirée ; elle ne peut être déclarée que si
+  l'auteur a indiqué une cause.
+- Cause, vidéos et réponses sont en lecture seule dans l'administration
+  Django : on agit depuis l'espace de gestion, qui applique les règles.

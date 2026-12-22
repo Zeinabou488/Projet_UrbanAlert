@@ -1,8 +1,9 @@
 // ==========================================
 // TRAITER UN SIGNALEMENT (fiche de gestion)
 // Le service de la catégorie agit : statut (photo « après » pour
-// résolu), priorité et urgence, transfert, doublon, commentaires.
-// Les autres services consultent en lecture seule.
+// résolu), priorité et urgence, transfert, doublon, commentaires ;
+// lot 4 bis : suivi du responsable du dégât, vidéo, réponse officielle,
+// dossier PDF. Les autres services consultent en lecture seule.
 // ==========================================
 
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
@@ -12,24 +13,31 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { Api } from '../../core/api';
-import { CodePriorite, Commentaire, DetailGestion, ErreurApi, SignalementProche } from '../../core/modeles';
+import { CodePriorite, Commentaire, DetailGestion, ErreurApi, ReponseService, SignalementProche, SuiviDegat } from '../../core/modeles';
 import { Notifications } from '../../core/notifications';
 import { ReferentielStore } from '../../core/referentiel';
 import { BadgeStatut, BadgeUrgence, JaugePriorite, PuceCategorie } from '../../partage/badges';
 import { Carte } from '../../partage/carte';
+import { BlocCause, ReponsesDuService, VideoDuSignalement } from '../../partage/degats';
 import { Dialogue, EtatVide, MessageErreur } from '../../partage/elements';
 import { Icone } from '../../partage/icone';
 import { Avatar, DateLonguePipe, NomServicePipe, TempsRelatifPipe, nomService } from '../../partage/outils';
 import { ICONES_JOURNAL } from './tableau-de-bord';
 import { Traitement } from './traitement';
 
-type Fenetre = 'transfert' | 'doublon' | 'masquage' | 'contestation' | null;
+type Fenetre = 'transfert' | 'doublon' | 'masquage' | 'contestation' | 'reponse' | null;
+
+const SUIVI_VIDE: SuiviDegat = {
+  responsable_identifie: false, vehicule_immobilise: false, reparation_payee: false,
+  proces_verbal: '', montant_prejudice: null, note: '',
+};
 
 @Component({
   selector: 'ua-page-gestion-signalement',
   imports: [
     RouterLink, FormsModule, BadgeStatut, BadgeUrgence, JaugePriorite, PuceCategorie, Carte, Dialogue, EtatVide, MessageErreur,
     Icone, Avatar, DateLonguePipe, NomServicePipe, TempsRelatifPipe, Traitement, NgTemplateOutlet,
+    BlocCause, VideoDuSignalement, ReponsesDuService,
   ],
   templateUrl: './signalement.html',
   styleUrls: ['./gestion.scss', './signalement.scss'],
@@ -38,7 +46,7 @@ type Fenetre = 'transfert' | 'doublon' | 'masquage' | 'contestation' | null;
 export class PageGestionSignalement {
   readonly id = input.required<string>();
 
-  private readonly api = inject(Api);
+  protected readonly api = inject(Api);
   private readonly router = inject(Router);
   private readonly notifications = inject(Notifications);
   protected readonly referentiel = inject(ReferentielStore);
@@ -87,6 +95,7 @@ export class PageGestionSignalement {
         doublon: 'Marquer comme doublon',
         masquage: 'Masquer ce commentaire',
         contestation: 'Trancher la contestation',
+        reponse: 'Masquer cette réponse du service',
       })[this.fenetre() ?? 'transfert'],
   );
 
@@ -110,6 +119,11 @@ export class PageGestionSignalement {
     this.s.set(s);
     this.priorite.set(s.priorite.code);
     this.urgence.set(s.urgence);
+    const c = s.cause;
+    this.suivi.set(c ? {
+      responsable_identifie: c.responsable_identifie, vehicule_immobilise: c.vehicule_immobilise, reparation_payee: c.reparation_payee,
+      proces_verbal: c.suivi?.proces_verbal ?? '', montant_prejudice: c.suivi?.montant_prejudice ?? null, note: c.suivi?.note ?? '',
+    } : { ...SUIVI_VIDE });
     if (this.photo() >= s.photos.length) this.photo.set(0);
     document.title = `N° ${s.id} ${s.titre} · UrbanAlert`;
   }
@@ -153,6 +167,101 @@ export class PageGestionSignalement {
     }
   }
 
+  // --- Lot 4 bis : suivi « casseur-payeur » du responsable ---
+
+  protected readonly suivi = signal<SuiviDegat>({ ...SUIVI_VIDE });
+  protected readonly envoiSuivi = signal(false);
+  protected readonly erreurSuivi = signal('');
+
+  protected majSuivi<K extends keyof SuiviDegat>(cle: K, valeur: SuiviDegat[K]) {
+    this.suivi.update((v) => {
+      const suite = { ...v, [cle]: valeur };
+      // Une réparation payée suppose un responsable identifié
+      if (cle === 'reparation_payee' && valeur) suite.responsable_identifie = true;
+      return suite;
+    });
+    this.erreurSuivi.set('');
+  }
+
+  protected async enregistrerSuivi() {
+    const s = this.s();
+    if (!s || this.envoiSuivi()) return;
+    const v = this.suivi();
+    const deja = s.cause?.responsable_identifie ?? false;
+    this.envoiSuivi.set(true);
+    this.erreurSuivi.set('');
+    try {
+      this.miseAJour(await firstValueFrom(this.api.enregistrerSuivi(s.id, {
+        ...v, proces_verbal: v.proces_verbal.trim(), note: v.note.trim(),
+      })));
+      this.notifications.succes(
+        v.responsable_identifie && !deja
+          ? 'Responsable identifié : l’auteur reçoit 10 points et un message de remerciement.'
+          : 'Suivi enregistré.',
+      );
+    } catch (e) {
+      this.erreurSuivi.set((e as ErreurApi).erreur);
+    } finally {
+      this.envoiSuivi.set(false);
+    }
+  }
+
+  // --- Lot 4 bis : vidéo publique après validation ---
+
+  protected readonly envoiVideo = signal(false);
+
+  protected async basculerVideo() {
+    const s = this.s();
+    if (!s?.video || this.envoiVideo()) return;
+    this.envoiVideo.set(true);
+    try {
+      const r = await firstValueFrom(this.api.publierVideo(s.id, !s.video.publique));
+      this.miseAJour(r);
+      this.notifications.succes(r.video?.publique ? 'Vidéo validée : elle est visible de tous.' : 'Vidéo retirée du public.');
+    } catch (e) {
+      this.notifications.erreur((e as ErreurApi).erreur);
+    } finally {
+      this.envoiVideo.set(false);
+    }
+  }
+
+  // --- Lot 4 bis : réponse officielle du service ---
+
+  protected readonly texteReponse = signal('');
+  protected readonly envoiReponse = signal(false);
+  protected readonly erreurReponse = signal('');
+  protected readonly reponseAMasquer = signal<ReponseService | null>(null);
+
+  protected async publierReponse() {
+    const s = this.s();
+    const texte = this.texteReponse().trim();
+    if (!s || this.envoiReponse()) return;
+    if (texte.length < 10) return this.erreurReponse.set('Écrivez une réponse d’au moins 10 caractères.');
+    this.envoiReponse.set(true);
+    this.erreurReponse.set('');
+    try {
+      this.miseAJour(await firstValueFrom(this.api.repondreService(s.id, texte)));
+      this.texteReponse.set('');
+      this.notifications.succes('Réponse publiée sur la fiche. L’auteur et les habitants qui suivent ce signalement sont prévenus.');
+    } catch (e) {
+      this.erreurReponse.set((e as ErreurApi).erreur);
+    } finally {
+      this.envoiReponse.set(false);
+    }
+  }
+
+  /** L'administrateur général masque (motif obligatoire) ou rétablit une réponse */
+  protected basculerReponse(r: ReponseService) {
+    if (r.masquee) {
+      firstValueFrom(this.api.masquerReponse(r.id, false, ''))
+        .then((d) => { this.miseAJour(d); this.notifications.succes('Réponse de nouveau visible.'); })
+        .catch((e) => this.notifications.erreur((e as ErreurApi).erreur));
+      return;
+    }
+    this.reponseAMasquer.set(r);
+    this.ouvrir('reponse');
+  }
+
   // --- Fenêtres ---
 
   protected ouvrir(fenetre: Exclude<Fenetre, null>) {
@@ -170,6 +279,7 @@ export class PageGestionSignalement {
     if (this.envoi()) return;
     this.fenetre.set(null);
     this.aMasquer.set(null);
+    this.reponseAMasquer.set(null);
   }
 
   /** Signalements ouverts tout près, même catégorie : originaux possibles. */
@@ -198,7 +308,7 @@ export class PageGestionSignalement {
     if (fenetre === 'transfert' && !this.cibleSousCategorie()) return this.erreurFenetre.set('Choisissez le type de problème.');
     if (fenetre === 'transfert' && !this.motif().trim()) return this.erreurFenetre.set('Expliquez pourquoi vous transférez.');
     if (fenetre === 'doublon' && !this.original()) return this.erreurFenetre.set('Indiquez le signalement d’origine.');
-    if (fenetre === 'masquage' && !this.motif().trim()) return this.erreurFenetre.set('Indiquez le motif du masquage.');
+    if ((fenetre === 'masquage' || fenetre === 'reponse') && !this.motif().trim()) return this.erreurFenetre.set('Indiquez le motif du masquage.');
     if (fenetre === 'contestation' && !this.decision()) return this.erreurFenetre.set('Choisissez votre décision.');
     if (fenetre === 'contestation' && !this.motif().trim()) return this.erreurFenetre.set('Expliquez votre décision : l’habitant la recevra.');
 
@@ -225,6 +335,10 @@ export class PageGestionSignalement {
             ? 'Contestation confirmée : le signalement est rouvert, l’habitant gagne 10 points.'
             : 'Contestation refusée : l’habitant reçoit votre motif.',
         );
+      } else if (fenetre === 'reponse') {
+        const r = this.reponseAMasquer();
+        if (r) this.miseAJour(await firstValueFrom(this.api.masquerReponse(r.id, true, this.motif().trim())));
+        this.notifications.succes('Réponse masquée au public. Le motif est inscrit au journal.');
       } else {
         const c = this.aMasquer();
         if (c) await this.changerMasquage(c, true, this.motif().trim());

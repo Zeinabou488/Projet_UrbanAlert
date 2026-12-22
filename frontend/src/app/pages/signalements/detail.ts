@@ -19,6 +19,7 @@ import { Icone } from '../../partage/icone';
 import { BadgeNiveau } from '../../partage/niveau';
 import { Aimant, Apparition, Pointeur } from '../../partage/animations';
 import { Avatar, DateLonguePipe, PlurielPipe, TempsRelatifPipe } from '../../partage/outils';
+import { BlocCause, ReponsesDuService, VideoDuSignalement } from '../../partage/degats';
 import { BlocVerification } from './verification';
 
 @Component({
@@ -26,7 +27,7 @@ import { BlocVerification } from './verification';
   imports: [
     RouterLink, FormsModule, BadgeStatut, BadgeUrgence, JaugePriorite, PuceCategorie, Carte, Dialogue, EtatVide,
     MessageErreur, Icone, BadgeNiveau, Avatar, DateLonguePipe, PlurielPipe, TempsRelatifPipe, Aimant, Apparition, Pointeur,
-    BlocVerification,
+    BlocVerification, BlocCause, VideoDuSignalement, ReponsesDuService,
   ],
   templateUrl: './detail.html',
   styleUrl: './detail.scss',

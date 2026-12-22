@@ -19,7 +19,7 @@ dossier de présentation, pour personne, tant que l'outil n'est pas sûr.
 
 ## Ordre de travail validé
 
-Lots 1 à 4 (faits), puis lot 4 bis, puis lots 5 à 9.
+Lots 1 à 4 (faits), lot 4 bis (fait, en revue), puis lots 5 à 9.
 
 | Lot | Contenu | État |
 |---|---|---|
@@ -27,7 +27,7 @@ Lots 1 à 4 (faits), puis lot 4 bis, puis lots 5 à 9.
 | 2 | Points, deuxième étape : fiabilité, nouveaux gains, niveaux, badges, classements | ✅ Fusionné dans `main` (pull request #9) |
 | 3 | Réparation confirmée par les habitants, contestation d'un faux « résolu » | ✅ Fusionné dans `main` (pull request #10) |
 | 4 | Rémunération simulée | ✅ Fusionné dans `main` (pull request #11) |
-| 4 bis | Dégâts causés par un tiers et conduites dangereuses : « Je sais ce qui a causé ce dégât », vidéo, suivi « casseur-payeur », réponse du service, signalement décisif, dossier PDF | À faire (décidé le 22 décembre 2026) |
+| 4 bis | Dégâts causés par un tiers et conduites dangereuses : « Je sais ce qui a causé ce dégât », vidéo, suivi « casseur-payeur », réponse du service, signalement décisif, dossier PDF | ✅ Fait le 22 décembre 2026, en revue (pull request #12). Détail : [degats-et-conduites.md](degats-et-conduites.md) |
 | 5 | Missions et signaleurs certifiés | À faire |
 | 6 | Rôles (administrateur de service, agent) et file de travail des agents | À faire |
 | 7 | Citoyens : profil public, alerte de quartier, suivi, recherche, partage, recherche près de soi, position automatique | À faire |
@@ -147,8 +147,10 @@ Précisions apportées en le construisant :
 
 ## Lot 4 bis : dégâts causés par un tiers et conduites dangereuses
 
-Décidé par Ibrahima le 22 décembre 2026 (questions Q20 à Q28). Point de
-départ : une vidéo partagée sur Facebook montrait un camion qui roulait
+Décidé par Ibrahima le 22 décembre 2026 (questions Q20 à Q28) et **fait le
+même jour** (branche `degats-et-conduites`, pull request #12) : le
+fonctionnement détaillé est dans [degats-et-conduites.md](degats-et-conduites.md).
+Point de départ : une vidéo partagée sur Facebook montrait un camion qui roulait
 sur un trottoir pour éviter un bouchon et l'abîmait ; les autorités ont
 remercié les citoyens et promis une plateforme de signalement pour 2027.
 La loi sur la protection du patrimoine routier national (adoptée en 2016)
@@ -166,7 +168,8 @@ abîment la chaussée (Yimbaya, juin 2025).
 | **Signalement décisif** (Q25) | **+10 points** quand le signalement a permis d'identifier le responsable, comme pour un faux « résolu » démasqué, avec un **message de remerciement** du service. Versés **seulement une fois l'identification confirmée par l'agent** (contre les dénonciations hasardeuses) |
 | **Dossier PDF** (Q26) | Dossier d'un signalement (photos, position, dates, historique, suivi) que le service peut transmettre à l'AGEROUTE ou à la police. Le format standard Open311 viendra plus tard (lot 8) |
 
-Choix faits en attendant la confirmation d'Ibrahima (faciles à changer) :
+Choix faits en attendant la confirmation d'Ibrahima (appliqués dans le lot,
+faciles à changer) :
 
 - la réponse du service est publiée **directement par l'agent**,
   enregistrée dans le journal, et l'administrateur général peut la

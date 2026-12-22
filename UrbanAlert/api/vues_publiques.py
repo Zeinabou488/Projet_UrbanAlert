@@ -12,7 +12,7 @@ from datetime import timedelta
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Avg, Count, F, Prefetch, Q
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -40,8 +40,10 @@ from signalements.models import (
     TRANSITIONS_STATUT,
     CategorieProbleme,
     Signalement,
+    CauseDegat,
     SousCategorie,
     StatutSignalement,
+    VideoSignalement,
     taux_resolution,
 )
 from signalements.services import (
@@ -51,10 +53,11 @@ from signalements.services import (
     verifier_limite,
 )
 from UrbanAlert.images import valider_et_optimiser_image
+from UrbanAlert.videos import DUREE_MAX_S as VIDEO_DUREE_MAX_S, TAILLE_MAX_MO as VIDEO_TAILLE_MAX_MO
 from UrbanAlert.limitation import compter, limite_atteinte
 from utilisateurs.models import Role, Utilisateur
 from . import serialiseurs as ser
-from .outils import RequeteInvalide, api, donnees, erreur, erreurs_formulaire, paginer
+from .outils import RequeteInvalide, api, donnees, erreur, erreurs_formulaire, paginer, servir_fichier
 
 
 SIGNALEMENTS_PAR_PAGE = 12
@@ -128,6 +131,9 @@ def referentiel(request):
         },
         'photos_max': PHOTOS_MAX,
         'description_max': DESCRIPTION_LONGUEUR_MAX,
+        # Lot 4 bis : « Je sais ce qui a causé ce dégât » et vidéo
+        'vehicules': [{'code': code, 'nom': nom} for code, nom in CauseDegat.VEHICULES],
+        'video': {'duree_max': VIDEO_DUREE_MAX_S, 'taille_max_mo': VIDEO_TAILLE_MAX_MO},
     })
 
 
@@ -414,6 +420,26 @@ def detail(request, pk):
     })
 
 
+@api('GET')
+def video(request, pk):
+    """
+    Vidéo d'un signalement (lot 4 bis). Publique une fois validée par le
+    service ; avant, seuls l'auteur, le service et l'administration la voient.
+    """
+    utilisateur = request.user
+    signalement = get_object_or_404(
+        Signalement.objects.visibles_par(utilisateur).select_related('sous_categorie__categorie'), pk=pk
+    )
+    fichier = get_object_or_404(VideoSignalement, signalement=signalement)
+    autorise = fichier.publique or (
+        utilisateur.is_authenticated
+        and (signalement.utilisateur_id == utilisateur.pk or utilisateur.peut_gerer(signalement))
+    )
+    if not autorise:
+        raise Http404
+    return servir_fichier(request, fichier.fichier, fichier.type_mime)
+
+
 # ==========================================
 # INTERACTIONS : VOTES ET COMMENTAIRES
 # ==========================================
@@ -661,6 +687,32 @@ def avis_des_habitants(signalements):
     return avis, global_
 
 
+def degats_causes_par_des_tiers(valides):
+    """
+    Lot 4 bis : dégâts dont l'auteur connaît la cause, responsables
+    identifiés, dégâts réparés aux frais du responsable, conduites
+    dangereuses signalées. Aucune plaque, aucun nom : des totaux seulement.
+    """
+    causes = CauseDegat.objects.filter(signalement__in=valides)
+    totaux = causes.aggregate(
+        declares=Count('pk', filter=Q(signalement__sous_categorie__sans_reparation=False)),
+        identifies=Count('pk', filter=Q(responsable_identifie=True)),
+        repares=Count('pk', filter=Q(reparation_payee=True)),
+        immobilises=Count('pk', filter=Q(vehicule_immobilise=True)),
+    )
+    par_vehicule = dict(
+        causes.values_list('vehicule').annotate(n=Count('pk')).order_by()
+    )
+    return {
+        **totaux,
+        'conduites_dangereuses': valides.filter(sous_categorie__sans_reparation=True).count(),
+        'vehicules': [
+            {'code': code, 'nom': nom, 'total': par_vehicule[code]}
+            for code, nom in CauseDegat.VEHICULES if par_vehicule.get(code)
+        ],
+    }
+
+
 @api('GET')
 def transparence(request):
     """
@@ -679,12 +731,15 @@ def transparence(request):
     par_commune = indicateurs('quartier__commune', valides)
     par_service = indicateurs('sous_categorie__categorie', valides)
     avis, avis_global = avis_des_habitants(valides)
+    degats = degats_causes_par_des_tiers(valides)
 
     return JsonResponse({
         'periode': periode if periode in PERIODES_TRANSPARENCE else 'tout',
         'global': {**global_, **avis_global},
         # Lot 4 : paiements (simulés) versés aux citoyens, toutes périodes
         'remuneration': bilan_remuneration(),
+        # Lot 4 bis : dégâts causés par un véhicule, suivi « casseur-payeur »
+        'degats': degats,
         'communes': sorted(
             [
                 {'id': c.pk, 'nom': c.nom, **par_commune.get(c.pk, VIDE)}

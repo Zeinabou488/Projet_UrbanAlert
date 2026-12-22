@@ -25,6 +25,14 @@ python manage.py nettoyer_donnees        # simulation : affiche ce qui serait co
   `interactions/0004`, `moderation/0005`). Après `migrate`, lancer
   `python manage.py recalculer_points`. Détail dans
   [points-et-niveaux.md](points-et-niveaux.md).
+- Les **dégâts causés par un tiers et les conduites dangereuses** (lot 4 bis)
+  ajoutent 5 migrations : `signalements/0011` (tables `CauseDegat`,
+  `VideoSignalement`, `ReponseService`, champ `sans_reparation`),
+  `signalements/0012` (sous-catégorie « Conduite dangereuse »),
+  `points/0005`, `notifications/0005`, `moderation/0007`. Contrainte en
+  base : une réparation ne peut être payée que par un responsable
+  identifié. Rien à recalculer. Détail dans
+  [degats-et-conduites.md](degats-et-conduites.md).
 
 ---
 

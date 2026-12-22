@@ -166,6 +166,45 @@ type Periode = '30' | '90' | '365' | '';
           </div>
         </section>
 
+        @let g = d.degats;
+        <section class="bloc degats" aria-labelledby="titre-degats">
+          <h2 id="titre-degats">Dégâts causés par un véhicule</h2>
+          <p class="texte-2 intro">
+            Quand un habitant sait qui a abîmé un trottoir ou renversé un poteau, le service recherche le responsable,
+            qui paie la réparation (principe casseur-payeur). Aucune plaque ni aucun nom n'est publié.
+          </p>
+          @if (g.declares || g.conduites_dangereuses) {
+            <p class="phrase-cle">
+              <strong class="chiffres">{{ g.repares | number }}</strong>
+              <span>{{ g.repares > 1 ? 'dégâts réparés' : 'dégât réparé' }} aux frais du responsable</span>
+            </p>
+            <div class="bilan-degats">
+              <dl class="totaux-degats">
+                <div><dt>Dégâts dont la cause est connue</dt><dd class="chiffres">{{ g.declares | number }}</dd></div>
+                <div><dt>Responsables identifiés</dt><dd class="chiffres">{{ g.identifies | number }}</dd></div>
+                <div><dt>Véhicules immobilisés</dt><dd class="chiffres">{{ g.immobilises | number }}</dd></div>
+                <div><dt>Conduites dangereuses signalées</dt><dd class="chiffres">{{ g.conduites_dangereuses | number }}</dd></div>
+              </dl>
+              @if (g.vehicules.length) {
+                <figure class="par-vehicule">
+                  <figcaption>Véhicules en cause</figcaption>
+                  <ol>
+                    @for (v of g.vehicules; track v.code) {
+                      <li [attr.title]="v.nom + ' : ' + v.total">
+                        <span class="nom">{{ v.nom }}</span>
+                        <span class="barre-fond"><span class="barre" [style.width.%]="(v.total / maxVehicules(g)) * 100"></span></span>
+                        <span class="chiffres">{{ v.total | number }}</span>
+                      </li>
+                    }
+                  </ol>
+                </figure>
+              }
+            </div>
+          } @else {
+            <p class="texte-3">Aucun dégât de ce type signalé sur la période.</p>
+          }
+        </section>
+
         @let r = d.remuneration;
         <section class="bloc remuneration" aria-labelledby="titre-remuneration">
           <h2 id="titre-remuneration">Argent versé aux citoyens</h2>
@@ -261,6 +300,25 @@ type Periode = '30' | '90' | '365' | '';
     .note { display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap; }
     .note ua-icone { flex-shrink: 0; }
     .bloc { margin-bottom: 2.5rem; }
+    .phrase-cle { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.7rem; margin-top: 1rem; }
+    .phrase-cle strong { font-size: var(--t-3xl); font-weight: 800; line-height: 1; color: var(--mangrove-texte); }
+    .phrase-cle span { font-size: var(--t-lg); font-weight: 700; color: var(--texte); }
+    .bilan-degats { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 1.5rem 2.5rem; margin-top: 1.25rem; }
+    .totaux-degats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.5rem; margin: 0; }
+    .totaux-degats dt { color: var(--texte-2); font-size: var(--t-sm); font-weight: 650; }
+    .totaux-degats dd { margin: 0.1rem 0 0; font-size: var(--t-xl); font-weight: 800; color: var(--encre); line-height: 1.1; }
+    .par-vehicule { margin: 0; min-width: 0; }
+    .par-vehicule figcaption { font-size: var(--t-sm); color: var(--texte-2); font-weight: 650; margin-bottom: 0.6rem; }
+    .par-vehicule ol { display: flex; flex-direction: column; gap: 0.55rem; margin: 0; padding: 0; list-style: none; }
+    .par-vehicule li { display: grid; grid-template-columns: minmax(9rem, 14rem) minmax(0, 1fr) 2.5rem; align-items: center; gap: 0.75rem; font-size: var(--t-sm); }
+    .par-vehicule .nom { color: var(--texte); }
+    .barre-fond { height: 10px; border-radius: 0 4px 4px 0; }
+    .barre { display: block; height: 100%; min-width: 4px; border-radius: 0 4px 4px 0; background: var(--encre); }
+    .par-vehicule .chiffres { text-align: right; font-weight: 700; color: var(--texte); }
+    @media (max-width: 760px) {
+      .bilan-degats { grid-template-columns: minmax(0, 1fr); }
+      .par-vehicule li { grid-template-columns: minmax(7rem, 1fr) minmax(0, 1fr) 2rem; }
+    }
     .simule { color: var(--ambre-texte); font-weight: 700; }
     .bilan { display: grid; grid-template-columns: minmax(12rem, 0.6fr) minmax(0, 2fr); gap: 1.5rem 2.5rem; align-items: end; margin-top: 1.1rem; }
     .totaux { display: flex; flex-direction: column; gap: 0.9rem; margin: 0; }
@@ -332,6 +390,11 @@ type Periode = '30' | '90' | '365' | '';
 })
 export class PageTransparence {
   /** Hauteur d'une colonne : part du mois le plus versé */
+  /** Plus grand nombre de véhicules d'un même type : largeur de référence des barres */
+  protected maxVehicules(g: Transparence['degats']) {
+    return Math.max(1, ...g.vehicules.map((v) => v.total));
+  }
+
   protected hauteur(total: number, r: Transparence['remuneration']) {
     const max = Math.max(...r.par_mois.map((m) => m.total));
     return max ? Math.max(total ? 2 : 0, (total * 100) / max) : 0;

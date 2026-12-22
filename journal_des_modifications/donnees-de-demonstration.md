@@ -53,64 +53,70 @@ python manage.py generer_demo --supprimer      # les retire, sans rien recréer
 
 ## 3. Les signalements créés
 
-Résultat de la dernière génération, le 21 décembre 2026, dans la base
+Résultat de la dernière génération, le 22 décembre 2026, dans la base
 `alert` :
 
 | Service | Signalements | Résolus | En cours | En attente | Rejetés | En retard |
 |---|---|---|---|---|---|---|
-| Voirie | 57 | 29 | 13 | 11 | 4 | 16 |
-| Eau potable | 55 | 34 | 5 | 10 | 6 | 8 |
-| Électricité et éclairage | 60 | 37 | 10 | 7 | 6 | 13 |
-| Assainissement | 70 | 44 | 8 | 12 | 6 | 19 |
-| Propreté urbaine | 58 | 30 | 9 | 11 | 8 | 14 |
-| Urbanisme | 71 | 33 | 19 | 15 | 4 | 19 |
-| Environnement | 63 | 43 | 4 | 10 | 6 | 10 |
-| Santé publique | 58 | 43 | 4 | 8 | 3 | 10 |
-| Sécurité publique | 65 | 50 | 4 | 8 | 3 | 8 |
-| **Total** | **557** | **343 (62 %)** | **76 (14 %)** | **92 (17 %)** | **46 (8 %)** | **117** |
+| Voirie | 57 | 26 | 7 | 17 | 7 | 14 |
+| Eau potable | 74 | 44 | 6 | 17 | 7 | 16 |
+| Électricité et éclairage | 59 | 43 | 4 | 8 | 4 | 9 |
+| Assainissement | 74 | 48 | 7 | 14 | 5 | 19 |
+| Propreté urbaine | 64 | 40 | 8 | 12 | 4 | 16 |
+| Urbanisme | 52 | 33 | 7 | 9 | 3 | 9 |
+| Environnement | 62 | 41 | 6 | 6 | 9 | 11 |
+| Santé publique | 73 | 45 | 10 | 11 | 7 | 13 |
+| Sécurité publique | 58 | 41 | 2 | 6 | 9 | 7 |
+| **Total** | **573** | **361 (63 %)** | **57 (10 %)** | **100 (17 %)** | **55 (10 %)** | **114** |
 
-Avec : 1 354 changements de statut, 908 photos, 1 394 soutiens,
-361 commentaires, environ 3 300 notifications, 159 lignes du journal de
+Avec : 1 412 changements de statut, 941 photos, 1 485 soutiens,
+379 commentaires, environ 3 600 notifications, 246 lignes du journal de
 modération.
 
 **Points** : la commande attribue aussi leurs points aux citoyens de
 démonstration, avec les mêmes règles que le site (résolutions,
 confirmations des 5 premiers, séries, bonus de niveau, badges,
-vérifications des réparations, faux « résolus » démasqués), et date
-chaque gain, bonus et badge du jour où il a été mérité. Soutiens ajoutés
-par un doublon marqués comme tels. Résultat : 1 439 mouvements,
-52 citoyens classés ; `ibrag` (102 résolus) est premier avec 5 094 points,
-niveau « Gardien du quartier ». Voir [points-et-niveaux.md](points-et-niveaux.md).
+vérifications des réparations, faux « résolus » démasqués, signalements
+décisifs), et date chaque gain, bonus et badge du jour où il a été mérité.
+Soutiens ajoutés par un doublon marqués comme tels. Résultat :
+1 494 mouvements, 52 citoyens classés ; `ibrag` (75 résolus) est premier
+avec 3 572 points. Voir [points-et-niveaux.md](points-et-niveaux.md).
 
-**« Est-ce vraiment réparé ? »** (lot 3) : 642 réponses d'habitants
-(343 avec photo), 191 notes de l'auteur, 8 faux « résolus » démasqués
+**« Est-ce vraiment réparé ? »** (lot 3) : 627 réponses d'habitants
+(364 avec photo), 178 notes de l'auteur, 17 faux « résolus » démasqués
 (résolu trop tôt, contesté photo à l'appui, rouvert par l'agent, puis
-vraiment réparé), 1 contestation à trancher sur une résolution
-récente ; 330 réparations confirmées. Seul l'administrateur général peut
+vraiment réparé), 3 contestations à trancher sur des résolutions
+récentes ; 343 réparations confirmées. Seul l'administrateur général peut
 trancher ces contestations dans la démo (un seul agent par service, et
 c'est lui qui a marqué « résolu »). Voir
 [reparation-confirmee.md](reparation-confirmee.md).
 
 **Rémunération simulée** (lot 4) : chaque gain de points est daté
 « disponible » comme sur le site (à la confirmation de la réparation) :
-1 395 lignes disponibles, 44 encore en attente. 41 citoyens ont un
+1 435 lignes disponibles, 59 encore en attente. 39 citoyens ont un
 téléphone vérifié (numéros de démonstration `62…` pour Orange, `66…` pour
 MTN, tous différents). Mois après mois, les citoyens qui dépassent
 500 points disponibles demandent parfois un paiement, tranché quelques
-jours plus tard. Résultat : 7 demandes, dont **3 payées** (47 200 GNF
-simulés, en MTN MoMo et Orange Money), **1 refusée** avec motif et
-**3 à traiter** (`ibraj`, `ibrag`, `ibraan`) sur la page **Gestion ›
+jours plus tard. Résultat : 8 demandes, dont **5 payées** (37 200 GNF
+simulés, en MTN MoMo, crédit et don à une cagnotte), **1 refusée** avec
+motif et **2 à traiter** (`ibraj`, `ibraae`) sur la page **Gestion ›
 Paiements** de l'administrateur général. Les réglages du site (valeur du
 point, seuil, budget) ne sont pas modifiés. Peu de citoyens atteignent
 500 points disponibles : c'est voulu, la plupart des habitants signalent
 peu. Voir [remuneration-simulee.md](remuneration-simulee.md).
 
-Depuis, les essais dans le navigateur ont ajouté une demande de don à la
-cagnotte de Kipé (`ibraae`, en attente) et un téléphone vérifié
-(`ibraat`).
+**Dégâts causés par un tiers et conduites dangereuses** (lot 4 bis) :
+35 dégâts dont l'habitant a vu le véhicule (trottoir, poteau, lampadaire,
+panneau, passerelle, caniveau…), **13 responsables identifiés** (+10
+points et remerciement à l'auteur), **10 dégâts réparés aux frais du
+responsable**, 13 conduites dangereuses (Service de la sécurité publique,
+traitées avec une note, sans photo « après »), 15 vidéos dont 6 publiées
+par le service, 33 réponses du service. Les vidéos (6 secondes, un
+rectangle qui traverse l'écran) sont fabriquées par **ffmpeg** s'il est
+installé, et rangées dans `prive/videos/demo/` ; sans ffmpeg, la démo se
+fait sans vidéo. Voir [degats-et-conduites.md](degats-et-conduites.md).
 
-Les numéros vont de 10 à 566 (les signalements n° 1 à 9 d'origine sont
-conservés tels quels).
+Les numéros vont de 10 à 582 (les signalements n° 1 à 9 d'origine sont
 conservés tels quels).
 
 ### Ce qui les rend réalistes
@@ -150,7 +156,8 @@ conservés tels quels).
 
 - `--supprimer` retire les comptes `@demo.urbanalert.test`, les
   signalements qui ont une photo dans `media/signalements/demo/`, leurs
-  lignes de journal et le dossier des photos. Les vrais comptes et les
+  lignes de journal, le dossier des photos et celui des vidéos
+  (`prive/videos/demo/`). Les vrais comptes et les
   signalements n° 1 à 9 ne sont pas touchés.
 - `--reinitialiser` fait la même chose puis recrée tout, dans une seule
   transaction : en cas d'erreur, la base reste comme avant.
@@ -163,5 +170,5 @@ conservés tels quels).
 |---|---|
 | `UrbanAlert/signalements/management/commands/generer_demo.py` | La commande |
 | `UrbanAlert/signalements/management/commands/_textes_demo.py` | Repères GPS des communes, lieux, textes, motifs, commentaires |
-| `UrbanAlert/api/tests/test_demo.py` | 7 tests : refus hors développement, comptes et mots de passe, cohérence (dates, photo « après », historique, doublons, notifications, fichiers), réponses des habitants, portefeuilles (points disponibles datés, aucun solde négatif, numéros vérifiés uniques), relance / réinitialisation / suppression, vrais comptes protégés |
+| `UrbanAlert/api/tests/test_demo.py` | 8 tests : refus hors développement, comptes et mots de passe, cohérence (dates, photo « après » sauf pour une conduite dangereuse, historique, doublons, notifications, fichiers), réponses des habitants, portefeuilles (points disponibles datés, aucun solde négatif, numéros vérifiés uniques), dégâts causés par un tiers (véhicule de chaque conduite dangereuse, suivis cohérents, +10 une seule fois, vidéos privées sauf validées, réponses), relance / réinitialisation / suppression, vrais comptes protégés |
 | `UrbanAlert/media/signalements/demo/` | Photos générées (hors git, comme tout `media/`) |

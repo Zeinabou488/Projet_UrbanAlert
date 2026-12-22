@@ -27,6 +27,8 @@ class Notification(models.Model):
     VERIFICATION = 'verification'  # « Est-ce vraiment réparé ? » (citoyen)
     CONTESTATION = 'contestation'  # un habitant conteste une résolution (service)
     PAIEMENT = 'paiement'          # demande de paiement (administration) ou sa décision (citoyen)
+    REPONSE = 'reponse'            # réponse officielle du service sur un signalement (lot 4 bis)
+    REMERCIEMENT = 'remerciement'  # le signalement a permis d'identifier le responsable (lot 4 bis)
     TYPES = [
         (NOUVEAU, 'Nouveau signalement'),
         (STATUT, 'Changement de statut'),
@@ -40,6 +42,8 @@ class Notification(models.Model):
         (VERIFICATION, 'Vérification d\'une réparation'),
         (CONTESTATION, 'Contestation'),
         (PAIEMENT, 'Paiement'),
+        (REPONSE, 'Réponse du service'),
+        (REMERCIEMENT, 'Remerciement du service'),
     ]
 
     destinataire = models.ForeignKey(

@@ -70,6 +70,11 @@
         @if (s.verification; as v) {
           <ua-verification [signalementId]="s.id" [verification]="v" (repondu)="verificationMiseAJour($event)" />
         }
+        @if (s.video; as v) {
+          <section class="bloc-video" aria-label="Vidéo">
+            <ua-video-signalement [video]="v" />
+          </section>
+        }
         @if (s.photos.length) {
           <section class="galerie" aria-label="Photos">
             <button type="button" class="photo-principale" (click)="ouvrirPhoto(photoActive())" aria-label="Agrandir la photo" uaPointeur>
@@ -103,6 +108,20 @@
             }
           </p>
         </section>
+
+        @if (s.reponses_service.length) {
+          <section class="bloc bloc-reponses" id="reponses" aria-labelledby="titre-reponses">
+            <h2 id="titre-reponses" class="titre-bloc titre-icone"><ua-icone nom="reponse" [taille]="20" />Réponse du service</h2>
+            <ua-reponses-service [reponses]="s.reponses_service" />
+          </section>
+        }
+
+        @if (s.cause; as c) {
+          <section class="bloc bloc-cause" aria-labelledby="titre-cause">
+            <h2 id="titre-cause" class="titre-bloc">{{ s.sous_categorie.sans_reparation ? 'Le véhicule en cause' : 'Ce qui a causé ce dégât' }}</h2>
+            <ua-cause [cause]="c" [conduite]="s.sous_categorie.sans_reparation" />
+          </section>
+        }
 
         <section class="bloc bloc-discussion" aria-labelledby="titre-commentaires">
           <h2 id="titre-commentaires" class="titre-bloc">

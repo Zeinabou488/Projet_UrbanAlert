@@ -12,7 +12,7 @@ from datetime import timedelta
 from django.core.files.base import ContentFile
 from django.db.models import Avg, Count, F, Q
 from django.db.models.functions import TruncDate, TruncMonth
-from django.http import FileResponse, JsonResponse
+from django.http import FileResponse, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils import formats, timezone
 
@@ -32,6 +32,7 @@ from moderation.services import (
     transferer,
     trancher_contestation,
 )
+from moderation.degats import enregistrer_suivi, masquer_reponse, publier_video, repondre as repondre_service
 from rapports.models import RapportPDF
 from rapports.pdf_generator import generer_pdf_rapport
 from signalements.forms import FiltreSignalementForm, TAILLE_MAX_PHOTO_MO, DIMENSION_MAX_PHOTO
@@ -42,11 +43,13 @@ from signalements.models import (
     STATUT_REJETE,
     STATUT_RESOLU,
     CategorieProbleme,
+    ReponseService,
     Signalement,
     SousCategorie,
     StatutSignalement,
     taux_resolution,
 )
+from signalements.dossier import generer_dossier
 from UrbanAlert.images import valider_et_optimiser_image
 from utilisateurs.forms import CreationCompteForm, ModifierUtilisateurForm
 from utilisateurs.models import ROLE_ADMINISTRATEUR, ROLE_AGENT, Utilisateur
@@ -104,7 +107,12 @@ def actions_possibles(signalement):
         ],
         'note_obligatoire': signalement.note_obligatoire,
         'rejet_possible': signalement.peut_passer_a(STATUT_REJETE),
-        'photo_apres_requise': not signalement.photos.filter(moment='apres').exists(),
+        # Conduite dangereuse (lot 4 bis) : rien à photographier, une note explique la suite donnée
+        'photo_apres_requise': (
+            not signalement.sous_categorie.sans_reparation
+            and not signalement.photos.filter(moment='apres').exists()
+        ),
+        'sans_reparation': signalement.sous_categorie.sans_reparation,
         'modifiable': not signalement.est_clos,
     }
 
@@ -342,14 +350,23 @@ def charger(request, pk):
     )
 
 
+def contact_visible(utilisateur, signalement):
+    """
+    Coordonnées de l'auteur : jamais celles d'un auteur anonyme pour un
+    agent ; jamais pour un service qui ne traite pas ce signalement.
+    """
+    return (
+        signalement.utilisateur is not None and utilisateur.peut_gerer(signalement)
+        and (utilisateur.est_administrateur or not signalement.est_anonyme)
+    )
+
+
 def detail_gestion(request, signalement):
     utilisateur = request.user
     peut_gerer = utilisateur.peut_gerer(signalement)
     identite = utilisateur.est_administrateur
     auteur = signalement.utilisateur
-    # Coordonnées de l'auteur : jamais celles d'un auteur anonyme pour un
-    # agent ; jamais pour un service qui ne traite pas ce signalement
-    montrer_contact = auteur is not None and peut_gerer and (identite or not signalement.est_anonyme)
+    montrer_contact = contact_visible(utilisateur, signalement)
     reponse = {
         **ser.detail_signalement(signalement, utilisateur, gestion=peut_gerer, identite=identite),
         'peut_agir': peut_gerer,
@@ -369,6 +386,8 @@ def detail_gestion(request, signalement):
             .order_by('-resolution_du', 'date', 'id')
         ] if peut_gerer else [],
         'peut_trancher': signalement.conteste and peut_trancher(utilisateur, signalement),
+        # Lot 4 bis : l'administrateur général masque une réponse du service
+        'peut_masquer_reponses': utilisateur.est_administrateur,
     }
     return JsonResponse(reponse)
 
@@ -419,6 +438,67 @@ def exemplaire(request, pk):
     corps = donnees(request)
     marquer_exemplaire(signalement, booleen(corps.get('exemplaire'), 'exemplaire'), request.user)
     return detail_gestion(request, charger(request, pk))
+
+
+# ------------------------------------------
+# Lot 4 bis : dégâts causés par un tiers
+# ------------------------------------------
+
+@api('POST', acces='gestionnaire')
+def suivi(request, pk):
+    """Suivi « casseur-payeur » du responsable ; l'identification rapporte +10 à l'auteur."""
+    signalement = charger(request, pk)
+    corps = donnees(request)
+    enregistrer_suivi(signalement, {
+        'responsable_identifie': booleen(corps.get('responsable_identifie'), 'responsable_identifie'),
+        'vehicule_immobilise': booleen(corps.get('vehicule_immobilise'), 'vehicule_immobilise'),
+        'reparation_payee': booleen(corps.get('reparation_payee'), 'reparation_payee'),
+        'proces_verbal': str(corps.get('proces_verbal') or ''),
+        'montant_prejudice': corps.get('montant_prejudice'),
+        'note': str(corps.get('note') or ''),
+    }, request.user)
+    return detail_gestion(request, charger(request, pk))
+
+
+@api('POST', acces='gestionnaire')
+def video_publique(request, pk):
+    """L'agent valide la vidéo (visible de tous) ou la retire du public."""
+    signalement = charger(request, pk)
+    publier_video(signalement, booleen(donnees(request).get('publique'), 'publique'), request.user)
+    return detail_gestion(request, charger(request, pk))
+
+
+@api('POST', acces='gestionnaire')
+def reponse_service(request, pk):
+    """Réponse officielle du service, visible de tous sur la fiche."""
+    signalement = charger(request, pk)
+    repondre_service(signalement, str(donnees(request).get('texte') or ''), request.user)
+    return detail_gestion(request, charger(request, pk))
+
+
+@api('POST', acces='administrateur')
+def masquage_reponse(request, pk):
+    """L'administrateur général masque (ou rétablit) une réponse du service."""
+    reponse = get_object_or_404(ReponseService, pk=pk)
+    corps = donnees(request)
+    masquer_reponse(
+        reponse, booleen(corps.get('masquee', True), 'masquee'), str(corps.get('motif') or ''), request.user,
+    )
+    return detail_gestion(request, charger(request, reponse.signalement_id))
+
+
+@api('GET', acces='gestionnaire')
+def dossier(request, pk):
+    """Dossier PDF du signalement, à transmettre (service concerné et administration)."""
+    signalement = charger(request, pk)
+    if not request.user.peut_gerer(signalement):
+        return erreur("Seul le service qui traite ce signalement peut établir son dossier.", 403, 'hors_service')
+    contenu = generer_dossier(
+        signalement, contact_visible(request.user, signalement), request.user.est_administrateur,
+    )
+    reponse = HttpResponse(contenu, content_type='application/pdf')
+    reponse['Content-Disposition'] = f'attachment; filename="dossier-signalement-{signalement.pk}.pdf"'
+    return reponse
 
 
 @api('POST', acces='gestionnaire')

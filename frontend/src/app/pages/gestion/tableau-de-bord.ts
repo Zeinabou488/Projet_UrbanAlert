@@ -23,6 +23,7 @@ import { PlurielPipe, TempsRelatifPipe, NomServicePipe } from '../../partage/out
 export const ICONES_JOURNAL: Record<string, string> = {
   rejet: 'interdit', suppression: 'poubelle', priorite: 'alerte', transfert: 'transfert',
   doublon: 'doublon', masquage: 'oeil-barre', affichage: 'oeil', exemplaire: 'etoile', contestation: 'balance',
+  suivi: 'camion', video: 'video', reponse: 'reponse', reponse_masquee: 'oeil-barre',
 };
 
 @Component({

@@ -277,6 +277,8 @@ SECURE_CSP = {
     'img-src': [CSP.SELF, 'data:', 'blob:', 'https://tile.openstreetmap.org'],
     'font-src': [CSP.SELF],
     'connect-src': [CSP.SELF],
+    # Lot 4 bis : aperçu de la vidéo choisie avant l'envoi (blob:) et lecture des vidéos
+    'media-src': [CSP.SELF, 'blob:'],
     'object-src': [CSP.NONE],
     'base-uri': [CSP.SELF],
     'form-action': [CSP.SELF],

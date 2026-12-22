@@ -550,9 +550,9 @@
   .principal,
   .cote { display: contents; }
 
-  .galerie { order: 1; margin-bottom: 0; }
+  .galerie, .bloc-video { order: 1; margin-bottom: 0; }
   .carte-vote { order: 2; }
-  .bloc-description { order: 3; }
+  .bloc-description, .bloc-reponses, .bloc-cause { order: 3; }
   .suivi { order: 4; }
   .localisation { order: 5; }
   .bloc-discussion { order: 6; }
@@ -667,3 +667,15 @@
   font-size: var(--t-xs);
   font-weight: 700;
 }
+
+// --- Lot 4 bis : vidéo, réponse du service, cause du dégât ---
+
+.bloc-video { margin-bottom: 1.5rem; }
+
+.titre-icone {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+#reponses { scroll-margin-top: calc(var(--entete, 72px) + 1rem); }

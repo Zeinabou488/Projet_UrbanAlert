@@ -84,7 +84,7 @@ const ICONES_STATUT: Record<string, string> = {
               }
             }
           </p>
-          @if (d.type === 'statut' && d.statut.code === 'resolu') {
+          @if (d.type === 'statut' && d.statut.code === 'resolu' && !a.sans_reparation) {
             <div class="champ">
               <span class="etiquette">Photo des travaux terminés @if (photoRequise()) { * } @else { <span class="facultatif">(facultatif)</span> }</span>
               <ua-depot-photos [max]="4" [(fichiers)]="photos" />
@@ -156,7 +156,11 @@ export class Traitement {
 
   protected readonly texteObligatoire = computed(() => {
     const d = this.demande();
-    return !!d && (d.type !== 'statut' || this.actions().note_obligatoire);
+    return !!d && (
+      d.type !== 'statut' || this.actions().note_obligatoire
+      // Conduite dangereuse : la note dit ce qui a été fait (verbalisé, averti…)
+      || (d.statut.code === 'resolu' && this.actions().sans_reparation)
+    );
   });
 
   protected readonly titreDialogue = computed(() => {
@@ -177,6 +181,7 @@ export class Traitement {
     const d = this.demande();
     if (!d) return '';
     if (d.type !== 'statut') return 'Ex. : doublon du signalement N° 42, hors du périmètre de la ville…';
+    if (d.statut.code === 'resolu' && this.actions().sans_reparation) return 'Ex. : conducteur identifié par la police et verbalisé le 12 mars.';
     if (d.statut.code === 'resolu') return 'Ex. : conduite réparée et chaussée refaite le 12 mars.';
     if (this.actions().note_obligatoire) return 'Expliquez pourquoi ce signalement est rouvert.';
     return 'Ex. : équipe envoyée sur place, intervention prévue jeudi.';
@@ -210,7 +215,11 @@ export class Traitement {
       return;
     }
     if (this.texteObligatoire() && !this.texte().trim()) {
-      this.erreur.set(d.type === 'statut' ? 'Une note est obligatoire pour rouvrir un signalement.' : 'Indiquez le motif.');
+      this.erreur.set(
+        d.type !== 'statut' ? 'Indiquez le motif.'
+          : d.statut.code === 'resolu' ? 'Expliquez ce qui a été fait : la note est obligatoire pour ce type de signalement.'
+            : 'Une note est obligatoire pour rouvrir un signalement.',
+      );
       return;
     }
     this.envoi.set(true);

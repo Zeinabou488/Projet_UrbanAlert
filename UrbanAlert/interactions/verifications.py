@@ -53,7 +53,14 @@ class ReponseRefusee(Exception):
 # ------------------------------------------
 
 def est_resolu(signalement):
-    return signalement.statut.code == STATUT_RESOLU and signalement.date_resolution is not None
+    """
+    Résolu et à faire vérifier par les habitants. Une conduite dangereuse
+    (lot 4 bis) n'a rien à réparer : pas de « Est-ce vraiment réparé ? ».
+    """
+    return (
+        signalement.statut.code == STATUT_RESOLU and signalement.date_resolution is not None
+        and not signalement.sous_categorie.sans_reparation
+    )
 
 
 def fin_verification(signalement):

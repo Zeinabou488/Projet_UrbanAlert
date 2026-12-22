@@ -4,10 +4,11 @@
 # ==========================================
 
 import json
+import re
 from functools import wraps
 
 from django.core.paginator import Paginator
-from django.http import Http404, JsonResponse
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.views.decorators.cache import never_cache
 
 from moderation.services import ActionInterdite, ActionRefusee
@@ -153,3 +154,52 @@ def echec_csrf(request, reason=''):
 
 def route_inconnue(request, chemin=''):
     return erreur("Cette adresse de l'API n'existe pas.", 404, 'introuvable')
+
+
+# ------------------------------------------
+# Fichiers privés lus par morceaux (vidéos)
+# ------------------------------------------
+
+PLAGE = re.compile(r'bytes=(\d*)-(\d*)')
+MORCEAU = 64 * 1024
+
+
+def lire_plage(chemin, debut, longueur):
+    with open(chemin, 'rb') as fichier:
+        fichier.seek(debut)
+        while longueur > 0:
+            donnees_lues = fichier.read(min(MORCEAU, longueur))
+            if not donnees_lues:
+                return
+            longueur -= len(donnees_lues)
+            yield donnees_lues
+
+
+def servir_fichier(request, champ_fichier, type_mime):
+    """
+    Sert un fichier (stocké hors de /media/) après contrôle des droits par
+    la vue. Gère l'en-tête Range : un lecteur vidéo demande des morceaux
+    pour démarrer vite et pour avancer dans la vidéo (Safari l'exige).
+    """
+    chemin = champ_fichier.path
+    taille = champ_fichier.size
+    plage = PLAGE.fullmatch(request.headers.get('Range', '').strip())
+    if plage and (plage[1] or plage[2]):
+        if plage[1]:
+            debut = int(plage[1])
+            fin = min(int(plage[2]), taille - 1) if plage[2] else taille - 1
+        else:
+            debut, fin = max(taille - int(plage[2]), 0), taille - 1
+        if debut >= taille or debut > fin:
+            reponse = HttpResponse(status=416)
+            reponse['Content-Range'] = f'bytes */{taille}'
+            return reponse
+        reponse = StreamingHttpResponse(lire_plage(chemin, debut, fin - debut + 1), status=206, content_type=type_mime)
+        reponse['Content-Range'] = f'bytes {debut}-{fin}/{taille}'
+        reponse['Content-Length'] = str(fin - debut + 1)
+    else:
+        reponse = FileResponse(open(chemin, 'rb'), content_type=type_mime)
+        reponse['Content-Length'] = str(taille)
+    reponse['Accept-Ranges'] = 'bytes'
+    reponse['X-Content-Type-Options'] = 'nosniff'
+    return reponse

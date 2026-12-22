@@ -19,6 +19,12 @@
 # travaux pour chaque signalement résolu. Les photos sont des images
 # unies (couleur pâle de la catégorie avant, blanche après).
 #
+# Lot 4 bis : dégâts dont l'habitant a vu le véhicule (trottoir, poteau,
+# panneau…), conduites dangereuses, suivi « casseur-payeur », réponses du
+# service et vidéos. Les vidéos (6 secondes, un rectangle qui traverse
+# l'écran) sont fabriquées avec ffmpeg s'il est installé ; sinon, la
+# démonstration se fait sans vidéo.
+#
 # Repères pour les retrouver (et les retirer) : les comptes ont une
 # adresse @demo.urbanalert.test, les signalements une photo dans
 # media/signalements/demo/.
@@ -28,6 +34,8 @@ import random
 import re
 import shutil
 import string
+import subprocess
+import tempfile
 import unicodedata
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -65,10 +73,13 @@ from signalements.models import (
     STATUT_REJETE,
     STATUT_RESOLU,
     CategorieProbleme,
+    CauseDegat,
     HistoriqueStatut,
     PhotoSignalement,
+    ReponseService,
     Signalement,
     StatutSignalement,
+    VideoSignalement,
 )
 from utilisateurs.models import ROLE_ADMINISTRATEUR, ROLE_AGENT, Role, Utilisateur
 
@@ -79,10 +90,13 @@ from . import _textes_demo as textes
 MODELES_GENERES = (
     Utilisateur, Signalement, HistoriqueStatut, PhotoSignalement, ActionModeration,
     Vote, Commentaire, Notification, Verification, DemandePaiement,
+    CauseDegat, VideoSignalement, ReponseService,
 )
 
 DOMAINE_EMAIL = 'demo.urbanalert.test'
 DOSSIER_PHOTOS = 'signalements/demo'
+DOSSIER_VIDEOS = 'videos/demo'    # dans le dossier privé (prive/), jamais sous /media/
+DUREE_VIDEO_DEMO = 6
 MOT_DE_PASSE_AGENTS = '123456789'
 MOT_DE_PASSE_CITOYENS = '1234'
 CITOYENS = (
@@ -135,6 +149,30 @@ def identifiant_service(categorie):
     return 'ibra' + lettres[:4]
 
 
+def fabriquer_video():
+    """
+    Petite vidéo MP4 de démonstration (un « véhicule » qui traverse l'écran),
+    sans métadonnées. None si ffmpeg n'est pas installé ou échoue.
+    """
+    ffmpeg = shutil.which('ffmpeg')
+    if not ffmpeg:
+        return None
+    with tempfile.TemporaryDirectory() as dossier:
+        sortie = Path(dossier) / 'demo.mp4'
+        commande = [
+            ffmpeg, '-loglevel', 'error', '-y',
+            '-f', 'lavfi', '-i', f'color=c=0x8d9aa3:s=480x270:r=15:d={DUREE_VIDEO_DEMO}',
+            '-f', 'lavfi', '-i', f'color=c=0xd2401e:s=110x46:r=15:d={DUREE_VIDEO_DEMO}',
+            '-filter_complex', "[0][1]overlay=x='-110+t*100':y=170,drawbox=y=216:w=iw:h=54:color=0x5f6b73:t=fill",
+            '-map_metadata', '-1', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(sortie),
+        ]
+        try:
+            subprocess.run(commande, check=True, timeout=60, capture_output=True)
+            return sortie.read_bytes()
+        except (OSError, subprocess.SubprocessError):
+            return None
+
+
 def comptes_demo():
     return Utilisateur.objects.filter(email__endswith='@' + DOMAINE_EMAIL)
 
@@ -181,9 +219,16 @@ def attribuer_points():
             signalement__in=signalements, reponse=Verification.NON, etat=Verification.RETENUE,
         )
     )
+    # Signalements décisifs (lot 4 bis) : datés du jour où le responsable a été identifié
+    identifications = dict(
+        CauseDegat.objects.filter(signalement__in=signalements, responsable_identifie=True)
+        .values_list('signalement_id', 'date_identification')
+    )
     for m in MouvementPoints.objects.filter(signalement__in=signalements).select_related('signalement'):
         s = m.signalement
-        if m.nature == MouvementPoints.VERIFICATION and s.date_confirmation:
+        if m.nature == MouvementPoints.DECISIF and identifications.get(s.pk):
+            m.date = identifications[s.pk]
+        elif m.nature == MouvementPoints.VERIFICATION and s.date_confirmation:
             m.date = s.date_confirmation
         elif m.nature == MouvementPoints.FAUX_RESOLU and (s.pk, m.utilisateur_id) in decisions:
             m.date = decisions[(s.pk, m.utilisateur_id)]
@@ -220,7 +265,9 @@ def dater_disponibilites():
     """
     lignes = MouvementPoints.objects.filter(utilisateur__in=comptes_demo())
     lignes.update(disponible_le=None)
-    lignes.filter(Q(signalement=None) | Q(nature=MouvementPoints.FAUX_RESOLU)).update(disponible_le=F('date'))
+    lignes.filter(
+        Q(signalement=None) | Q(nature__in=[MouvementPoints.FAUX_RESOLU, MouvementPoints.DECISIF])
+    ).update(disponible_le=F('date'))
     for m in lignes.filter(signalement__date_confirmation__isnull=False, disponible_le=None).select_related('signalement'):
         m.disponible_le = max(m.date, m.signalement.date_confirmation)
         m.save(update_fields=['disponible_le'])
@@ -453,7 +500,19 @@ class Plan:
     conteste: bool = False                # contestation en attente sur la dernière résolution
     confirmation: datetime = None
     verifications: list = field(default_factory=list)  # champs de Verification
+    # Dégâts causés par un tiers (lot 4 bis)
+    cause: dict = None                    # vehicule, plaque, date_faits, recit
+    suivi: dict = None                    # champs du suivi « casseur-payeur »
+    identification: datetime = None       # responsable identifié : +10 pour l'auteur
+    video: bool = False
+    video_publique: datetime = None       # validée par l'agent : visible de tous
+    reponses: list = field(default_factory=list)       # (date, texte) : réponses du service
     objet: Signalement = None
+
+    @property
+    def conduite(self):
+        """Conduite dangereuse : rien à réparer, rien à faire vérifier."""
+        return self.sous_categorie.sans_reparation
 
     @property
     def depart(self):
@@ -504,6 +563,10 @@ class Generateur:
         self.image_apres = image_unie((255, 255, 255))
         self.notifications = []
         self.fichiers = []
+        # Lot 4 bis
+        self.video_demo = fabriquer_video()
+        self.videos = []
+        self.causes, self.lignes_videos, self.lignes_reponses = [], [], []
 
     # ------------------------------------------
     # Comptes
@@ -580,7 +643,8 @@ class Generateur:
     def choisir_sous_categorie(self, categorie):
         liste = list(categorie.sous_categories.all())
         poids = [
-            0.3 if sc.nom.startswith('Autre') else 0.4 if sc.sensible else 2 if rang < 3 else 1
+            0.3 if sc.nom.startswith('Autre') else 0.4 if sc.sensible else 2.5 if sc.sans_reparation
+            else 2 if rang < 3 or sc.nom in textes.DEGATS_TIERS else 1
             for rang, sc in enumerate(liste)
         ]
         return self.hasard.choices(liste, weights=poids)[0]
@@ -655,11 +719,87 @@ class Generateur:
             titre=titre, description=description, adresse=adresse,
             creation=creation, priorite=sous_categorie.priorite_defaut,
         )
-        if self.hasard.random() < PART_TRANSFERTS:
+        self.planifier_cause(plan)
+        if self.hasard.random() < PART_TRANSFERTS and not plan.conduite:
             self.planifier_transfert(plan)
         self.planifier_traitement(plan)
         self.planifier_retard(plan)
+        self.planifier_suites_degat(plan)
         return plan
+
+    # ------------------------------------------
+    # Lot 4 bis : dégâts causés par un tiers, conduites dangereuses
+    # ------------------------------------------
+
+    def plaque(self):
+        hasard = self.hasard
+        if hasard.random() < 0.3:
+            return ''          # pas eu le temps de la relever
+        return f"{hasard.choice(textes.PLAQUES_LETTRES)} {hasard.randint(1000, 9999)} {hasard.choice(string.ascii_uppercase)}{hasard.choice(string.ascii_uppercase)}"
+
+    def planifier_cause(self, plan):
+        """« Je sais ce qui a causé ce dégât », ou conduite dangereuse (véhicule obligatoire)."""
+        hasard = self.hasard
+        if plan.conduite:
+            titre, vehicules, description = hasard.choice(textes.CONDUITES)
+            lieu = hasard.choice(textes.LIEUX).format(q=plan.quartier.nom)
+            plan.titre = f"{titre} {lieu}"[:200]
+            plan.description = description.format(lieu=lieu)
+            vehicule, recit = hasard.choice(vehicules), ''
+        elif plan.sous_categorie.nom in textes.DEGATS_TIERS and hasard.random() < textes.PART_CAUSE_CONNUE:
+            vehicules, recits = textes.DEGATS_TIERS[plan.sous_categorie.nom]
+            vehicule, recit = hasard.choice(vehicules), hasard.choice(recits)
+        else:
+            return
+        faits = plan.creation - timedelta(minutes=hasard.randint(10, 60 * 30))
+        plan.cause = {
+            'vehicule': vehicule, 'plaque': self.plaque(), 'recit': recit,
+            'date_faits': faits if hasard.random() < 0.8 else None,
+        }
+        # Une conduite dangereuse arrive avec une vidéo ou une photo ; un dégât, parfois avec une vidéo
+        plan.video = self.video_demo is not None and hasard.random() < (0.75 if plan.conduite else 0.35)
+
+    def planifier_suites_degat(self, plan):
+        """Suivi du responsable, publication de la vidéo, réponses officielles du service."""
+        hasard = self.hasard
+        if plan.conduite and plan.resolution:
+            plan.note_resolution = hasard.choice(textes.NOTES_CONDUITE)
+        debut = plan.prise_en_charge or (plan.resolution - timedelta(hours=6) if plan.resolution else None)
+        if plan.statut == STATUT_REJETE or debut is None:
+            return
+        fin = plan.resolution or self.fin
+
+        if plan.cause and hasard.random() < 0.65:
+            moment = heure_ouvree(debut + (fin - debut) * hasard.uniform(0.2, 0.8))
+            if moment < self.fin:
+                plan.identification = moment
+                paye = not plan.conduite and plan.resolution is not None and hasard.random() < 0.8
+                plan.suivi = {
+                    'vehicule_immobilise': hasard.random() < 0.35,
+                    'proces_verbal': f"PV-2026-{hasard.randint(100, 999)}" if hasard.random() < 0.6 else '',
+                    'montant_prejudice': (
+                        hasard.randrange(5, 120) * 100_000 if not plan.conduite and hasard.random() < 0.7 else None
+                    ),
+                    'reparation_payee': paye,
+                    'note_suivi': hasard.choice(textes.NOTES_SUIVI) if hasard.random() < 0.6 else '',
+                    'date_suivi': plan.resolution if paye else moment,
+                }
+
+        if plan.video and hasard.random() < 0.7:
+            moment = heure_ouvree(debut + timedelta(hours=hasard.uniform(1, 20)))
+            if moment < fin and moment < self.fin:
+                plan.video_publique = moment
+
+        if plan.identification and hasard.random() < 0.55:
+            moment = plan.identification + timedelta(hours=hasard.uniform(1, 30))
+            if moment < self.fin:
+                plan.reponses.append((moment, hasard.choice(textes.REPONSES_DEGAT[:2])))
+        elif plan.prise_en_charge and plan.prise_en_charge + timedelta(minutes=20) < self.fin:
+            moment = plan.prise_en_charge + timedelta(minutes=20)
+            if plan.cause and hasard.random() < 0.3:
+                plan.reponses.append((moment, textes.REPONSES_DEGAT[2]))
+            elif not plan.cause and hasard.random() < 0.05:
+                plan.reponses.append((moment, hasard.choice(textes.REPONSES_GENERALES)))
 
     def planifier_transfert(self, plan):
         """Le citoyen a choisi le mauvais service, qui transfère au bon."""
@@ -776,6 +916,9 @@ class Generateur:
                 echeance=creation + timedelta(days=original.sous_categorie.delai_jours),
                 rejet=marquage, original=original,
             )
+            # Conduite dangereuse (lot 4 bis) : le doublon décrit aussi le véhicule
+            if plan.conduite:
+                self.planifier_cause(plan)
             # L'auteur du doublon devient un soutien du signalement d'origine
             votants = {u.pk for u, *_ in original.votes}
             if auteur and auteur.pk != getattr(original.auteur, 'pk', None) and auteur.pk not in votants:
@@ -856,6 +999,10 @@ class Generateur:
         """
         hasard = self.hasard
         if plan.statut != STATUT_RESOLU or not plan.resolution:
+            return
+        if plan.conduite:
+            # Rien à faire vérifier : le traitement est confirmé à la résolution
+            plan.confirmation = plan.resolution
             return
 
         # Faux « résolu » : marqué résolu trop tôt, un habitant conteste, le service rouvre
@@ -949,6 +1096,9 @@ class Generateur:
         Vote.objects.bulk_create(votes, batch_size=1000)
         Commentaire.objects.bulk_create(commentaires, batch_size=1000)
         verifications = self.enregistrer_verifications(plans)
+        CauseDegat.objects.bulk_create(self.causes, batch_size=500)
+        VideoSignalement.objects.bulk_create(self.lignes_videos, batch_size=500)
+        ReponseService.objects.bulk_create(self.lignes_reponses, batch_size=500)
         Notification.objects.bulk_create(self.notifications, batch_size=1000)
         return {
             'historiques': len(historiques), 'photos': len(photos), 'actions': len(actions),
@@ -956,6 +1106,13 @@ class Generateur:
             'notifications': len(self.notifications), 'verifications': len(verifications),
             'contestations': sum(p.conteste for p in plans),
             'faux_resolus': sum(bool(p.faux_resolu) for p in plans),
+            'causes': len(self.causes),
+            'identifies': sum(bool(p.identification) for p in plans),
+            'repares': sum(bool(p.suivi and p.suivi['reparation_payee']) for p in plans),
+            'conduites': sum(p.conduite for p in plans),
+            'videos': len(self.lignes_videos),
+            'videos_publiques': sum(v.publique for v in self.lignes_videos),
+            'reponses': len(self.lignes_reponses),
         }
 
     def enregistrer_verifications(self, plans):
@@ -1059,6 +1216,14 @@ class Generateur:
 
         def annoncer_resolution(moment, note):
             """Invités : « Est-ce vraiment réparé ? » ; autres suiveurs : « est résolu »."""
+            if plan.conduite:
+                # Conduite dangereuse : rien à faire vérifier par les habitants
+                self.notifier(
+                    suiveurs(moment), Notification.STATUT,
+                    f"Le signalement « {titre} » a été traité par {plan.categorie.service or 'le service concerné'}",
+                    note, signalement, moment,
+                )
+                return
             invites = self.invites_au(plan, moment)
             self.notifier(
                 [u for u in suiveurs(moment) if u not in invites], Notification.STATUT,
@@ -1093,12 +1258,15 @@ class Generateur:
             precedent = statut[STATUT_EN_COURS]
 
         if plan.resolution:
-            self.photo(
-                photos, signalement, 'apres', self.image_apres, agent,
-                plan.resolution - timedelta(minutes=2),
-            )
+            if not plan.conduite:
+                self.photo(
+                    photos, signalement, 'apres', self.image_apres, agent,
+                    plan.resolution - timedelta(minutes=2),
+                )
             historique(precedent, STATUT_RESOLU, agent, plan.note_resolution, plan.resolution)
             annoncer_resolution(plan.resolution, plan.note_resolution)
+
+        self.suites_degat(plan, agent, journal, suiveurs)
 
         if plan.rejet:
             if plan.original:
@@ -1143,6 +1311,59 @@ class Generateur:
                     f"Nouveau commentaire sur « {titre} »", texte[:200], signalement, moment,
                 )
 
+    def suites_degat(self, plan, agent, journal, suiveurs):
+        """Lot 4 bis : cause, suivi « casseur-payeur », vidéo et réponses du service."""
+        signalement = plan.objet
+        titre = plan.titre[:80]
+        service = plan.categorie.service or plan.categorie.nom
+        if plan.cause:
+            suivi = plan.suivi or {}
+            cause = CauseDegat(signalement=signalement, **plan.cause)
+            if plan.identification:
+                cause.responsable_identifie = True
+                cause.date_identification = plan.identification
+                cause.identifie_par = cause.suivi_par = agent
+                for champ, valeur in suivi.items():
+                    setattr(cause, champ, valeur)
+                etapes = ["responsable identifié"]
+                if suivi['vehicule_immobilise']:
+                    etapes.append("véhicule immobilisé")
+                if suivi['proces_verbal']:
+                    etapes.append(f"procès-verbal {suivi['proces_verbal']}")
+                if suivi['montant_prejudice'] is not None:
+                    etapes.append(f"préjudice {gnf(suivi['montant_prejudice'])}")
+                journal(agent, 'suivi', ', '.join(etapes), plan.identification)
+                if suivi['reparation_payee']:
+                    journal(agent, 'suivi', ', '.join(etapes + ["réparation payée par le responsable"]), suivi['date_suivi'])
+                self.notifier(
+                    [plan.auteur], Notification.REMERCIEMENT,
+                    "Merci : votre signalement a permis d'identifier le responsable",
+                    f"{service} vous remercie : grâce à « {titre} », le responsable du dégât a été identifié. "
+                    "Vous gagnez 10 points.",
+                    signalement, plan.identification,
+                )
+            self.causes.append(cause)
+
+        if plan.video:
+            chemin = f'{DOSSIER_VIDEOS}/v{signalement.pk}.mp4'
+            self.lignes_videos.append(VideoSignalement(
+                signalement=signalement, fichier=chemin, type_mime='video/mp4',
+                taille=len(self.video_demo), duree=float(DUREE_VIDEO_DEMO), date_upload=plan.creation,
+                publique=plan.video_publique is not None,
+                validee_par=agent if plan.video_publique else None, date_validation=plan.video_publique,
+            ))
+            self.videos.append(chemin)
+            if plan.video_publique:
+                journal(agent, 'video', "Vidéo validée : visible de tous", plan.video_publique)
+
+        for moment, texte in plan.reponses:
+            self.lignes_reponses.append(ReponseService(signalement=signalement, auteur=agent, texte=texte, date=moment))
+            journal(agent, 'reponse', texte[:300], moment)
+            self.notifier(
+                suiveurs(moment), Notification.REPONSE, f"{service} a répondu : « {titre} »",
+                texte[:300], signalement, moment,
+            )
+
     def photo(self, photos, signalement, moment, octets, auteur, date, suffixe=''):
         chemin = f'{DOSSIER_PHOTOS}/s{signalement.pk}-{moment}{suffixe}.jpg'
         photos.append(PhotoSignalement(
@@ -1173,6 +1394,13 @@ class Generateur:
         dossier.mkdir(parents=True, exist_ok=True)
         for chemin, octets in self.fichiers:
             (Path(settings.MEDIA_ROOT) / chemin).write_bytes(octets)
+        # Vidéos : dans le dossier privé, servies seulement par la vue qui vérifie les droits
+        videos = Path(settings.PRIVATE_MEDIA_ROOT) / DOSSIER_VIDEOS
+        shutil.rmtree(videos, ignore_errors=True)
+        if self.videos:
+            videos.mkdir(parents=True, exist_ok=True)
+            for chemin in self.videos:
+                (Path(settings.PRIVATE_MEDIA_ROOT) / chemin).write_bytes(self.video_demo)
 
 
 class Command(BaseCommand):
@@ -1212,6 +1440,7 @@ class Command(BaseCommand):
             with transaction.atomic():
                 nb_signalements, nb_comptes = supprimer_demo()
             shutil.rmtree(Path(settings.MEDIA_ROOT) / DOSSIER_PHOTOS, ignore_errors=True)
+            shutil.rmtree(Path(settings.PRIVATE_MEDIA_ROOT) / DOSSIER_VIDEOS, ignore_errors=True)
             self.stdout.write(self.style.SUCCESS(
                 f"{nb_signalements} signalement(s) et {nb_comptes} compte(s) de démonstration retirés."
             ))
@@ -1259,6 +1488,12 @@ class Command(BaseCommand):
             f"Est-ce vraiment réparé ? {totaux['verifications']} réponses d'habitants, "
             f"{totaux['faux_resolus']} faux « résolus » démasqués, "
             f"{totaux['contestations']} contestations à trancher."
+        )
+        self.stdout.write(
+            f"Dégâts causés par un tiers : {totaux['causes']} causes déclarées, {totaux['identifies']} responsables "
+            f"identifiés, {totaux['repares']} réparés aux frais du responsable, {totaux['conduites']} conduites "
+            f"dangereuses, {totaux['videos']} vidéos ({totaux['videos_publiques']} publiques"
+            f"{'' if generateur.video_demo else ', ffmpeg absent : aucune vidéo'}), {totaux['reponses']} réponses du service."
         )
         p = totaux['paiements']
         self.stdout.write(

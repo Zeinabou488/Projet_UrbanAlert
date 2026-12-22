@@ -225,6 +225,70 @@
           @if (err['photos']) { <p class="erreur-champ" role="alert">{{ err['photos'] }}</p> }
         </div>
 
+        <!-- Lot 4 bis : vidéo et cause du dégât -->
+        <div class="champ">
+          <span class="etiquette">Vidéo <span class="facultatif">({{ conduite() ? 'ou une photo, obligatoire' : 'facultatif' }})</span></span>
+          <ua-depot-video [dureeMax]="referentiel.donnees()?.video?.duree_max ?? 60" [tailleMaxMo]="referentiel.donnees()?.video?.taille_max_mo ?? 45"
+            [fichier]="video()" (fichierChange)="choisirVideo($event)" />
+          <p class="aide">Vue d'abord par le service seulement ; publiée sur le site une fois validée par un agent.</p>
+          @if (err['video']) { <p class="erreur-champ" role="alert">{{ err['video'] }}</p> }
+        </div>
+
+        <div class="cause" [class.ouverte]="causeOuverte()">
+          @if (conduite()) {
+            <p class="cause-titre"><ua-icone nom="camion" [taille]="20" /><strong>Le véhicule en cause</strong></p>
+            <p class="aide">Décrivez le véhicule que vous avez vu. Restez prudent : ne filmez jamais en conduisant et ne vous mettez pas en danger.</p>
+          } @else {
+            <label class="interrupteur cause-case">
+              <input type="checkbox" [checked]="v.causeConnue" (change)="maj('causeConnue', $any($event.target).checked)" />
+              <span>
+                <strong>Je sais ce qui a causé ce dégât</strong>
+                <span class="aide">Un camion qui a abîmé le trottoir, une voiture qui a renversé un poteau… Le service pourra retrouver le responsable.</span>
+              </span>
+            </label>
+          }
+
+          @if (causeOuverte()) {
+            <div class="cause-champs" animate.enter="entree-glisse">
+              <div class="grille-cause">
+                <div class="champ">
+                  <label class="etiquette" for="cause-vehicule">Type de véhicule</label>
+                  <select id="cause-vehicule" class="controle" [ngModel]="v.causeVehicule" (ngModelChange)="maj('causeVehicule', $event)" name="cause_vehicule"
+                    [attr.aria-invalid]="!!err['cause_vehicule']">
+                    <option value="" disabled>Choisir…</option>
+                    @for (veh of vehicules(); track veh.code) { <option [value]="veh.code">{{ veh.nom }}</option> }
+                  </select>
+                  @if (err['cause_vehicule']) { <p class="erreur-champ" role="alert">{{ err['cause_vehicule'] }}</p> }
+                </div>
+                <div class="champ">
+                  <label class="etiquette" for="cause-plaque">Plaque d'immatriculation <span class="facultatif">(si vous l'avez vue)</span></label>
+                  <input id="cause-plaque" class="controle plaque" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="Ex. : RC 1234 AB"
+                    [ngModel]="v.causePlaque" (ngModelChange)="maj('causePlaque', $event)" name="cause_plaque" [attr.aria-invalid]="!!err['cause_plaque']" />
+                  @if (err['cause_plaque']) { <p class="erreur-champ" role="alert">{{ err['cause_plaque'] }}</p> }
+                </div>
+                <div class="champ">
+                  <label class="etiquette" for="cause-date">Date et heure des faits <span class="facultatif">(facultatif)</span></label>
+                  <input id="cause-date" type="datetime-local" class="controle" [max]="maintenant()"
+                    [ngModel]="v.causeDate" (ngModelChange)="maj('causeDate', $event)" name="cause_date" [attr.aria-invalid]="!!err['cause_date']" />
+                  @if (err['cause_date']) { <p class="erreur-champ" role="alert">{{ err['cause_date'] }}</p> }
+                </div>
+              </div>
+              <div class="champ">
+                <label class="etiquette" for="cause-recit">Ce que vous avez vu <span class="facultatif">(facultatif)</span></label>
+                <textarea id="cause-recit" class="controle" rows="3" [maxlength]="recitMax"
+                  placeholder="Ex. : le camion benne est monté sur le trottoir pour éviter le bouchon et a cassé les bordures."
+                  [ngModel]="v.causeRecit" (ngModelChange)="maj('causeRecit', $event)" name="cause_recit"></textarea>
+                <p class="aide">{{ v.causeRecit.length }} / {{ recitMax }}</p>
+              </div>
+              <p class="note-anonyme cause-confidentiel">
+                <ua-icone nom="cadenas" [taille]="18" />
+                <span>La plaque, la date et votre récit sont transmis au service seulement : ils ne sont jamais affichés sur le site.
+                  Le public voit le type de véhicule et la suite donnée.</span>
+              </p>
+            </div>
+          }
+        </div>
+
         <p class="note-gravite">
           <ua-icone nom="info" [taille]="18" />
           <span>La gravité et l'urgence sont fixées par le service après examen. Décrivez simplement ce que vous voyez.
@@ -275,7 +339,10 @@
             @if (categorie(); as cat) {
               <p>Transmis au <strong>{{ cat | service }}</strong>@if (sousCategorie(); as sc) {@if (!sc.sensible) {, délai cible {{ sc.delai_jours }} jours} @else {, <strong>non publié</strong>}}</p>
             }
-            <p class="texte-2">{{ photos().length ? photos().length + ' photo' + (photos().length > 1 ? 's' : '') : 'Aucune photo' }}</p>
+            <p class="texte-2">{{ photos().length ? photos().length + ' photo' + (photos().length > 1 ? 's' : '') : 'Aucune photo' }}{{ video() ? ' et une vidéo' : '' }}</p>
+            @if (causeOuverte()) {
+              <p class="texte-2"><ua-icone nom="camion" [taille]="15" /> Cause : {{ nomVehicule() || 'véhicule à préciser' }}{{ v.causePlaque ? ', plaque ' + v.causePlaque.toUpperCase() : '' }}</p>
+            }
             <p class="texte-2">{{ !session.connecte() || v.anonyme ? 'Publié anonymement' : 'Publié à votre nom' }}</p>
           </div>
         </div>
