@@ -10,9 +10,16 @@ côté pour l'instant.
 
 Elle est réécrite à chaque décision et à chaque lot terminé.
 
+**Objectif (précisé par Ibrahima le 22 décembre 2026).** UrbanAlert est
+né comme un projet scolaire ; Ibrahima veut maintenant le porter **au
+niveau national**. Les autorités guinéennes promettent leur propre
+plateforme de signalement pour 2027 (sans doute « AG Clic » de l'AGEROUTE,
+limitée aux routes). Pour l'instant **on travaille la plateforme** : pas de
+dossier de présentation, pour personne, tant que l'outil n'est pas sûr.
+
 ## Ordre de travail validé
 
-Lots 1 à 4 (faits), puis lots 5 à 9.
+Lots 1 à 4 (faits), puis lot 4 bis, puis lots 5 à 9.
 
 | Lot | Contenu | État |
 |---|---|---|
@@ -20,6 +27,7 @@ Lots 1 à 4 (faits), puis lots 5 à 9.
 | 2 | Points, deuxième étape : fiabilité, nouveaux gains, niveaux, badges, classements | ✅ Fusionné dans `main` (pull request #9) |
 | 3 | Réparation confirmée par les habitants, contestation d'un faux « résolu » | ✅ Fusionné dans `main` (pull request #10) |
 | 4 | Rémunération simulée | ✅ Fusionné dans `main` (pull request #11) |
+| 4 bis | Dégâts causés par un tiers et conduites dangereuses : « Je sais ce qui a causé ce dégât », vidéo, suivi « casseur-payeur », réponse du service, signalement décisif, dossier PDF | À faire (décidé le 22 décembre 2026) |
 | 5 | Missions et signaleurs certifiés | À faire |
 | 6 | Rôles (administrateur de service, agent) et file de travail des agents | À faire |
 | 7 | Citoyens : profil public, alerte de quartier, suivi, recherche, partage, recherche près de soi, position automatique | À faire |
@@ -137,6 +145,37 @@ Précisions apportées en le construisant :
   déjà modifiables sur la page Paiements ; le lot 8 gardera les réglages
   des autres points.
 
+## Lot 4 bis : dégâts causés par un tiers et conduites dangereuses
+
+Décidé par Ibrahima le 22 décembre 2026 (questions Q20 à Q28). Point de
+départ : une vidéo partagée sur Facebook montrait un camion qui roulait
+sur un trottoir pour éviter un bouchon et l'abîmait ; les autorités ont
+remercié les citoyens et promis une plateforme de signalement pour 2027.
+La loi sur la protection du patrimoine routier national (adoptée en 2016)
+compte les trottoirs dans ce patrimoine et pose le principe
+« casseur-payeur ». L'AGEROUTE fait déjà immobiliser des camions qui
+abîment la chaussée (Yimbaya, juin 2025).
+
+| Élément | Décision |
+|---|---|
+| **« Je sais ce qui a causé ce dégât »** (Q20) | Case du formulaire, **pour tous les services** : un camion peut abîmer un trottoir, renverser un poteau, casser une conduite, déraper et percuter les boutiques au bord de la route. Le citoyen précise le type de véhicule, la **plaque** (s'il l'a), la date et l'heure, et ce qu'il a vu. La plaque est une indication, pas une accusation : **seul le service la voit**, jamais le public ; c'est l'agent qui vérifie |
+| **Conduites dangereuses** (Q21) | Nouveau type de signalement : une **mauvaise conduite dans la circulation** (rouler sur le trottoir, à contresens, refus de priorité dangereux…), avec une vidéo du véhicule. Même règle de confidentialité pour la plaque |
+| **Vidéo** (Q22) | **60 secondes au plus** (30 conseillées), **45 Mo au plus**, contrôlée comme les photos (vrai fichier vidéo, format accepté). **Visible d'abord par le service et l'administration seulement** ; elle ne devient publique **qu'après validation par l'agent** |
+| **Suivi « casseur-payeur »** (Q23) | L'agent note ce qui a été fait : responsable identifié, véhicule immobilisé, procès-verbal, montant du préjudice, réparation payée par le responsable. **Le site ne donne aucune amende** : il garde seulement la trace. Page Transparence : « N dégâts réparés aux frais du responsable » |
+| **Réponse du service** (Q24) | Bloc « Réponse du service » **visible de tous** sur la fiche du signalement : l'équivalent du communiqué publié sur Facebook, mais à côté du problème. L'auteur et ceux qui ont confirmé sont prévenus |
+| **Signalement décisif** (Q25) | **+10 points** quand le signalement a permis d'identifier le responsable, comme pour un faux « résolu » démasqué, avec un **message de remerciement** du service. Versés **seulement une fois l'identification confirmée par l'agent** (contre les dénonciations hasardeuses) |
+| **Dossier PDF** (Q26) | Dossier d'un signalement (photos, position, dates, historique, suivi) que le service peut transmettre à l'AGEROUTE ou à la police. Le format standard Open311 viendra plus tard (lot 8) |
+
+Choix faits en attendant la confirmation d'Ibrahima (faciles à changer) :
+
+- la réponse du service est publiée **directement par l'agent**,
+  enregistrée dans le journal, et l'administrateur général peut la
+  masquer (comme un commentaire) ;
+- les conduites dangereuses vont au **Service de la sécurité publique** ;
+- le **partage WhatsApp et Facebook** (bouton « Partager », aperçu du lien
+  avec photo, titre, quartier et statut) reste au **lot 7**, comme prévu ;
+  il peut être avancé si Ibrahima le souhaite.
+
 ## Lot 5 : missions et signaleurs certifiés
 
 - **Missions** publiées par un service ou l'administrateur : zone sur la
@@ -182,7 +221,9 @@ Page Services (nom, couleur, icône, sous-catégories, sensibilité),
 **annonces de travaux** des services (carte publique, proposées avant
 l'envoi), carte de chaleur et palmarès des quartiers, administrateur de
 service qui **reçoit tout ce qui concerne son service**, journal complet
-filtrable, réglages des points (barème, valeur, budget, paiements).
+filtrable, réglages des points (barème, valeur, budget, paiements),
+**export au format standard Open311** (Q26), pour échanger les
+signalements avec d'autres outils comme « AG Clic » de l'AGEROUTE.
 
 ## Lot 9 : design
 
@@ -216,3 +257,20 @@ réponse la proposition ci-dessous.
 | Q17 | Signaleur certifié : barème × 1,5, sans cumul avec le quartier peu couvert ? | Oui | Lot 5 |
 | Q18 | Droits : agent (prendre, traiter, résoudre, sur place, notes) ; administrateur de service (en plus : agents, rejets, retraits, transferts, doublons, délais, stats, rapports, missions, annonces, contestations) ; administrateur principal (tout, plus services, points, paiements, comptes) ? | Oui | Lot 6 |
 | Q19 | « Je suis sur place » : position vérifiée (200 m) et l'auteur prévenu « une équipe est sur place » ? | Oui | Lot 6 |
+
+## Questions répondues (22 décembre 2026)
+
+Après la recherche sur l'affaire du camion et le trottoir : Ibrahima a
+répondu à chaque proposition.
+
+| N° | Question | Réponse | Appliquée |
+|---|---|---|---|
+| Q20 | Une case « Je sais ce qui a causé ce dégât » (véhicule, plaque, date, heure) pour tous les services ? | Oui : un camion peut abîmer un trottoir, renverser un poteau, déraper et percuter des boutiques ; la plaque reste visible du service seulement | Lot 4 bis |
+| Q21 | Signaler aussi les mauvaises conduites dans la circulation ? | Oui, avec une vidéo du véhicule (idée d'Ibrahima) | Lot 4 bis |
+| Q22 | Vidéo : durée, poids, visibilité ? | 30 secondes conseillées, **60 secondes au plus**, **45 Mo au plus**, contrôlée comme les photos ; visible par le service et l'administration, publique seulement **après validation de l'agent** | Lot 4 bis |
+| Q23 | Suivi « casseur-payeur » (responsable, immobilisation, procès-verbal, préjudice, réparation payée), sans amende donnée par le site ? | Oui, avec le total sur la page Transparence | Lot 4 bis |
+| Q24 | Réponse officielle du service, visible de tous sur la fiche ? | Oui | Lot 4 bis |
+| Q25 | +10 points pour un signalement qui a permis d'identifier le responsable, versés après confirmation de l'agent ? | Oui, avec un message de remerciement | Lot 4 bis |
+| Q26 | Dossier PDF d'un signalement à transmettre ; Open311 plus tard ? | Oui | Lot 4 bis (PDF), lot 8 (Open311) |
+| Q27 | Partage WhatsApp et Facebook avec un bel aperçu du lien ? | Oui, au lot 7 comme prévu | Lot 7 |
+| Q28 | But du projet ? | Passer d'un projet scolaire à une plateforme nationale ; **pas de dossier de présentation pour l'instant**, on travaille d'abord l'outil | — |
