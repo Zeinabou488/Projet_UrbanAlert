@@ -169,6 +169,44 @@ class GenererDemoTests(TestCase):
             self.assertEqual(video.publique, video.validee_par_id is not None)
         self.assertFalse(ReponseService.objects.exclude(signalement__statut__code__in=['en_cours', 'resolu']).exists())
 
+    def test_missions_coherentes(self):
+        """Lot 5 : signalements de mission dans la zone, du bon type, pendant la mission, d'un participant."""
+        from missions.models import ContributionMission, Mission, Participation
+        from missions.services import dans_la_zone
+        from points.models import MouvementPoints
+
+        with override_settings(DEBUG=True):
+            call_command('generer_demo', '--par-service', '12', stdout=StringIO())
+        self.assertTrue(Mission.objects.exists())
+        self.assertTrue(ContributionMission.objects.filter(etat='validee').exists())
+        for c in ContributionMission.objects.select_related('mission', 'signalement'):
+            m, s = c.mission, c.signalement
+            self.assertTrue(dans_la_zone(m, s.latitude, s.longitude))
+            self.assertTrue(m.sous_categories.filter(pk=s.sous_categorie_id).exists())
+            self.assertTrue(m.date_creation < s.date_creation <= m.date_limite)
+            place = Participation.objects.get(mission=m, utilisateur=s.utilisateur)
+            self.assertLess(place.date_inscription, s.date_creation)
+            self.assertEqual(c.date_rattachement, s.date_creation)
+            if c.etat == 'a_valider':
+                self.assertIsNone(c.date_decision)
+            else:
+                self.assertEqual(c.decidee_par.service_id, m.categorie_id)
+                self.assertGreater(c.date_decision, s.date_creation)
+            # Bonus seulement pour un signalement validé, daté de la validation, payable tout de suite
+            gains = MouvementPoints.objects.filter(signalement=s, nature='mission')
+            if c.etat == 'validee':
+                gain = gains.get()
+                self.assertEqual((gain.points, gain.date, gain.disponible_le), (c.bonus, c.date_decision, c.date_decision))
+            else:
+                self.assertFalse(gains.exists())
+        for m in Mission.objects.all():
+            self.assertLessEqual(m.participations.count(), m.places)
+            self.assertLessEqual(m.contributions.filter(etat='validee').count(), m.objectif)
+            if m.date_cloture:
+                self.assertGreater(m.date_cloture, m.date_limite)
+        # Aucun citoyen de la démo n'est certifié : la mission réservée reste sans participant
+        self.assertFalse(Participation.objects.filter(mission__reservee_certifies=True).exists())
+
     def test_relance_reinitialisation_et_suppression(self):
         self.lancer()
         with self.assertRaises(CommandError):
@@ -176,9 +214,15 @@ class GenererDemoTests(TestCase):
         self.lancer('--reinitialiser')
         self.assertEqual(Utilisateur.objects.filter(username='ibravoir').count(), 1)
 
+        # Un signalement envoyé à la main avec un compte de démonstration (sans
+        # photo de démonstration) disparaît lui aussi, au lieu de rester sans auteur
+        envoye_a_la_main = Signalement.tous.filter(utilisateur__email__endswith=DEMO).first()
+        envoye_a_la_main.photos.all().delete()
         self.lancer('--supprimer')
         self.assertFalse(Utilisateur.objects.filter(email__endswith=DEMO).exists())
         self.assertFalse(Signalement.tous.exists())
+        from missions.models import Mission
+        self.assertFalse(Mission.objects.exists())
         self.assertFalse((Path(DOSSIER_MEDIA) / 'signalements' / 'demo').exists())
         self.assertFalse((Path(DOSSIER_PRIVE) / 'videos' / 'demo').exists())
 

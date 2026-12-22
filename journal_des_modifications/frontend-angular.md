@@ -34,7 +34,7 @@ police Overpass. Toutes incluses dans le build : aucun CDN.
 | `core/` | Services partagés : `api.ts` (tous les appels à Django), `session.ts` (utilisateur connecté, son service, notifications non lues), `referentiel.ts` (catégories, communes…), `notifications.ts`, `gardes.ts` (pages réservées : `connecte`, `gestionnaire`, `administrateur`, `invite`), `resolveurs.ts` (détail chargé avant d'ouvrir la page), `titre.ts` (titre de l'onglet), `modeles.ts` (types des données de l'API) |
 | `coque/` | Les deux « coques » : `coque-publique` (en-tête, menu mobile, pied de page) et `coque-gestion` (barre latérale de l'espace de gestion) |
 | `partage/` | Composants réutilisés : carte (avec regroupement), fiche de signalement, badges, filtres, dépôt de photos, graphique, boîte de dialogue, pagination, icônes, logo, **`cloche.ts`** (notifications), `outils.ts` (pipes de dates, pluriels, nom de service), **`animations.ts`** (apparitions, compteurs, inclinaison, boutons aimantés, pastille de menu) |
-| `pages/` | Une page par dossier : `accueil`, `signalements` (liste, détail, formulaire), `carte`, `transparence`, `compte` (dont notifications), `gestion` (dont délais), `introuvable` |
+| `pages/` | Une page par dossier : `accueil`, `signalements` (liste, détail, formulaire), `carte`, `transparence`, `compte` (dont notifications), `missions` (liste, fiche, signaleur certifié), `gestion` (dont délais, missions, certifications), `introuvable` |
 | `../styles/` | Styles globaux : `_jetons.scss` (couleurs, tailles, ombres, durées), `_base.scss`, `_controles.scss` (boutons, champs), `_surfaces.scss` (panneaux, badges, carte), `_mouvement.scss` (apparitions, reflets, contour lumineux, transitions de page) |
 
 ## 3. Design « Panneau »
@@ -120,6 +120,9 @@ enlevé de l'en-tête et de la barre de gestion).
 | `/classement` | **Classement des citoyens** : filtres période (depuis le début, mois en cours), commune, quartier, service ; les 20 premiers (rang, podium, niveau avec la coche « signaleur vérifié », problèmes résolus, points), nombre de citoyens classés et portée, « Votre place », barème, niveaux avec conditions, bonus et avantages (« bientôt » pour ceux à venir). Voir [points-et-niveaux.md](points-et-niveaux.md) |
 | `/notifications` | Notifications du compte (aussi par la cloche de l'en-tête, rafraîchie chaque minute). **Une notification devient lue quand on l'ouvre**, et seulement ainsi : plus de « Tout marquer comme lu » ni de bouton « Marquer comme lue » ; un badge « N à lire » les compte |
 | `/portefeuille` | **Mon portefeuille** (citoyens, lot 4, simulé) : bandeau « Paiement simulé », montant disponible en GNF, barre des points (disponibles, en attente rayés, demandés, payés), conditions, **vérification du téléphone** (code dans une bulle « SMS simulé »), demande (curseur, quatre moyens en cartes, commune et quartier pour une cagnotte, fenêtre de confirmation), demande en cours avec **Annuler**, **relevés PDF** mensuels, historique. Lien dans le menu du compte, le menu mobile, le pied de page et « Mes points ». Voir [remuneration-simulee.md](remuneration-simulee.md) |
+| `/missions` | **Missions de la ville** (lot 5) : les trois étapes pour participer, onglets « En cours » / « Terminées », une carte par mission (service, jauge d'avancement, bonus, places, jours restants, code), carte des zones en **cercles** (pointillés une fois terminée, clic vers la fiche). Lien dans le menu principal, le menu mobile et le pied de page |
+| `/missions/:code` | Fiche d'une mission : description, types recherchés, zone et signalements validés sur la carte, conditions cochées ou non, **« Prendre une place »**, **« Signaler pour cette mission »** (`/signaler?mission=CODE`), « Libérer ma place », mes envois, bilan. Un code tapé en minuscules ou avec un tiret est corrigé dans l'adresse ; un visiteur est envoyé vers la connexion puis revient |
+| `/certification` | **Signaleur certifié** (citoyens, menu du compte) : statut, avantages, conditions, charte, demande, attestation PDF. Dans **`/signaler`** : cercles bleus des missions où l'on a une place, carte recadrée sur la mission choisie, proposition quand le repère tombe dans un cercle, champ « J'ai un code de mission », alerte si le repère sort du cercle |
 | `/compte/email/:jeton` | Confirmation d'une nouvelle adresse email |
 | `/connexion`, `/inscription` | Comptes ; lien pour renvoyer l'email d'activation si besoin |
 | `/compte/activation/...`, `/mot-de-passe-oublie`, `/compte/mot-de-passe/nouveau/...` | Liens reçus par email |
@@ -143,6 +146,10 @@ sa catégorie. L'administrateur général voit les 9 services.
 | `/gestion/statistiques` | Évolution mensuelle, catégories (types de problème pour un agent : **les 7 plus fréquents en 7 couleurs distinctes**, vérifiées pour les daltoniens, le reste regroupé en gris « N autres types », détaillé au survol ; chaque libellé porte son nombre), priorités, communes avec retards, **part résolue dans les délais** |
 | `/gestion/rapports` | Rapports PDF (limités au service pour un agent) |
 | `/gestion/paiements` | **Paiements (administrateur général, lot 4, simulé)** : budget du mois (reste, versé, demandé) et jauge, onglets À traiter / Payées / Refusées / Annulées / Toutes, chaque demande avec le citoyen, le montant, le moyen, les contrôles, l'**alerte « même agent »** (ambre, non bloquante) et les **blocages** (rouge, « Payer » grisé), boutons **Payer (simulé)** et **Refuser** (motif obligatoire), fenêtre **Réglages** (valeur du point, seuil, budget, fiabilité minimum) |
+| `/gestion/missions` | **Missions** (lot 5) du service (toutes pour l'administrateur) et carte des zones ; « Publier une mission » |
+| `/gestion/missions/nouvelle` | Formulaire : titre, description, types, **zone** (clic pour le centre, curseur pour le rayon ; la carte zoome sur le cercle), bonus, places, objectif, date limite, citoyens fiables ou certifiés seulement, budget maximal |
+| `/gestion/missions/:id` | **Tableau de suivi** : indicateurs, envois à valider / validés / refusés, « Valider (+N) » et « Refuser » avec motif, carte coloriée par état avec légende, participants, « Clôturer » avec bilan. La fiche de traitement d'un signalement de mission a le même bandeau Valider / Refuser |
+| `/gestion/certifications` | **Certifications (administrateur général)** : demandes, certifiés, refusés et retirés ; certifier, refuser ou retirer avec motif |
 | `/gestion/utilisateurs` | Comptes **(administrateur général)** : **créer un compte** (rôle, service, mot de passe initial généré), modifier rôle et service, filtres par rôle et service |
 
 ### Barre de filtres (liste publique, file de gestion, comptes)
@@ -198,6 +205,13 @@ des travaux pour « résolu ».
   boutons de zoom), le clic **ouvre la carte plein écran au niveau du
   quartier** (`/carte?lat=…&lng=…&zoom=15`), où les signalements
   apparaissent un par un et où l'on peut dézoomer.
+
+- **Zones des missions** (lot 5) : la carte dessine des cercles
+  (`cercles`, pointillés pour une mission terminée, info-bulle, clic vers la
+  fiche), un cercle jaune autour du centre choisi (`rayonChoix`, formulaire
+  de mission) et se cadre sur une zone (`cadrer`, formulaire « Signaler »).
+  Une carte encore cachée (étape pas encore affichée, largeur nulle)
+  attend d'être visible pour se cadrer.
 
 ### Carte de gestion (`/gestion/carte`)
 
@@ -261,6 +275,18 @@ service. La carte de gestion est dans la barre latérale, entre
 - `frontend/src/app/pages/gestion/paiements.spec.ts` : 3 tests de la page
   Paiements (alerte « même agent » sans blocage, blocage qui grise
   « Payer », refus impossible sans motif).
+- `frontend/src/app/pages/missions/missions.spec.ts` : 9 tests du lot 5
+  (code de mission corrigé, distance en mètres, jours restants, cercles de
+  la carte, jauge plafonnée à 100 %).
+- **Lot 5, vérifié le 22 décembre** dans le navigateur avec les comptes de
+  démonstration, à 1 024, 1 121 et 1 180 px et sur téléphone : page
+  Missions, fiche d'une mission, place prise, « Signaler pour cette
+  mission » jusqu'à l'écran final et au bandeau de la fiche (citoyen) ;
+  page Signaleur certifié d'un habitant ; liste, tableau de suivi,
+  validation, refus avec motif depuis la fiche de traitement, publication
+  puis clôture d'une mission d'essai (agent de la propreté). Les essais ont
+  été effacés en régénérant la démo. La page Certifications est couverte
+  par les tests (pas de compte administrateur de test).
 - `frontend/src/app/partage/degats.spec.ts` : 5 tests des blocs du lot 4 bis
   (plaque absente pour le public et présente pour l'auteur, pas d'étape
   « réparation payée » pour une conduite dangereuse, réponse officielle sans
@@ -342,6 +368,10 @@ service. La carte de gestion est dans la barre latérale, entre
 | « Mes signalements » sur deux lignes dans le menu à 1024 px | Un lien de plus (« Classement ») dans le menu | Liens resserrés entre 900 et 1180 px, jamais coupés |
 | Le lien `/profil#points` arrêtait la section sous l'en-tête collant | Le défilement vers une ancre d'Angular ignore `scroll-padding-top` | Décalage de la hauteur de l'en-tête réglé pour tout le site (`app.config.ts`) |
 | Poids d'une petite vidéo affiché « 0.0 Mo » dans le formulaire | Arrondi au dixième de mégaoctet | En Ko sous 1 Mo, virgule à la française au-delà (`partage/depot-video.ts`) |
+| En-tête du site qui débordait à 1 024 px une fois connecté (lot 5) | Un lien de plus (« Missions ») dans le menu | « Mes signalements » passe dans le menu du compte sous 1 120 px (`lien-secondaire`) |
+| « Signaler pour cette mission » : la carte restait sur tout Conakry, le cercle à peine visible (lot 5) | La carte était cadrée pendant que l'étape « Le lieu » était encore cachée (largeur nulle) | Nouvelle entrée `cadrer` de la carte, appliquée dès que la carte devient visible |
+| Formulaire de mission : la carte ne zoomait pas sur la zone au premier clic (lot 5) | Le cercle était créé par l'effet de position, qui ne recadre pas | Zoom sur le cercle dès qu'il est créé |
+| Tableau d'une mission : tuile « À valider » surlignée avec 0 envoi, « Les 0 participants sont prévenus » (lot 5) | Surlignage fixe, phrase non accordée | Surlignage seulement s'il y a des envois ; phrase accordée (aucun, un ou plusieurs participants), aussi dans le message du serveur |
 
 ## 10. Limites connues
 

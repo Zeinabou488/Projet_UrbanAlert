@@ -325,6 +325,12 @@ main {
   }
 }
 
+// Avec « Missions » (lot 5), sept liens ne tiennent plus : « Mes signalements »
+// reste dans le menu du compte
+@media (max-width: 1120px) {
+  .navigation .lien-secondaire { display: none; }
+}
+
 @media (max-width: 900px) {
   .navigation,
   .connexion { display: none; }

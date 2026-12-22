@@ -25,6 +25,10 @@
           <strong>{{ envoye.service | service }}</strong>.
         </p>
       }
+      @if (missionChoisie(); as m) {
+        <p class="note-mission"><ua-icone nom="cible" [taille]="18" />
+          <span>Envoyé pour la mission « {{ m.titre }} ». Dès que le service le valide, vous recevez +{{ m.bonus }} points, disponibles tout de suite.</span></p>
+      }
       @if (!session.connecte()) {
         <p class="note-anonyme">
           <ua-icone nom="info" [taille]="18" />
@@ -137,7 +141,8 @@
         <h2 id="titre-etape-2">Où se trouve le problème ?</h2>
 
         <div class="carte-choix">
-          <ua-carte class="carte" mode="choix" [position]="v.position" [ajuster]="false" [zoom]="12"
+          <ua-carte class="carte" mode="choix" [position]="v.position" [ajuster]="false" [zoom]="12" [cercles]="cerclesMissions()"
+            [cadrer]="v.position ? null : (missionChoisie()?.zone ?? null)"
             (choix)="placer($event)" (horsZone)="horsZone()" libelle="Carte : cliquez pour placer le repère" />
           <div class="carte-barre">
             <button type="button" class="btn btn-sm btn-encre" (click)="maPosition()" [disabled]="localisation() === 'recherche'">
@@ -158,6 +163,48 @@
           <p class="aide ok-position"><ua-icone nom="cercle-coche" [taille]="16" />Repère placé. Vous pouvez le déplacer en le faisant glisser.</p>
         } @else {
           <p class="aide">Facultatif, mais un repère précis fait gagner beaucoup de temps aux équipes.</p>
+        }
+
+        <!-- Lot 5 : signalement envoyé pour une mission -->
+        @if (session.utilisateur()?.gagne_des_points) {
+          @if (missionChoisie(); as m) {
+            <section class="mission-choisie" [class.hors-zone]="horsMission()" animate.enter="entree-glisse">
+              <ua-icone nom="cible" [taille]="22" />
+              <div>
+                <strong>Pour la mission « {{ m.titre }} »</strong>
+                @if (horsMission()) {
+                  <span>Le repère est hors de la zone : placez-le dans le cercle bleu, ou retirez la mission.</span>
+                } @else if (!v.position) {
+                  <span>Placez le repère dans le cercle bleu de la mission.</span>
+                } @else {
+                  <span>+{{ m.bonus }} points si le service valide votre signalement pour la mission.</span>
+                }
+              </div>
+              <button type="button" class="btn btn-fantome btn-sm" (click)="choisirMission('')">Retirer</button>
+            </section>
+          } @else if (missionsDuLieu().length) {
+            <section class="mission-proposee" animate.enter="entree-glisse">
+              @for (m of missionsDuLieu(); track m.id) {
+                <div>
+                  <ua-icone nom="cible" [taille]="20" />
+                  <span>Ce lieu est dans la zone de votre mission <strong>« {{ m.titre }} »</strong> : +{{ m.bonus }} points si le service valide.</span>
+                  <button type="button" class="btn btn-sm btn-signal" (click)="choisirMission(m.code)">Envoyer pour cette mission</button>
+                </div>
+              }
+            </section>
+          }
+          @if (!missionChoisie()) {
+            <details class="code-mission" [open]="!!v.mission">
+              <summary>J'ai un code de mission</summary>
+              <div class="champ">
+                <label class="etiquette" for="code-mission">Code de la mission</label>
+                <input id="code-mission" class="controle code" maxlength="20" placeholder="Ex. : X2G3U" autocomplete="off"
+                  [ngModel]="v.mission" (ngModelChange)="maj('mission', $event)" name="mission" [attr.aria-invalid]="!!err['mission']" />
+                <p class="aide">Il figure sur la fiche de la mission. Prenez d'abord une place sur <a routerLink="/missions">la page des missions</a>.</p>
+              </div>
+            </details>
+          }
+          @if (err['mission']) { <p class="erreur-champ" role="alert">{{ err['mission'] }}</p> }
         }
 
         @if (proches().length) {
@@ -333,6 +380,9 @@
             <p>{{ nomQuartier() }}, {{ nomCommune() }}</p>
             @if (v.adresse) { <p class="texte-2">{{ v.adresse }}</p> }
             <p class="texte-3 petit">{{ v.position ? 'Repère placé sur la carte' : 'Pas de repère sur la carte' }}</p>
+            @if (codeMission()) {
+              <p class="recap-mission"><ua-icone nom="cible" [taille]="15" />Pour la mission {{ missionChoisie() ? '« ' + missionChoisie()!.titre + ' »' : codeMission() }}</p>
+            }
           </div>
           <div class="recap-bloc">
             <div class="recap-tete"><h3>Les détails</h3><button type="button" class="btn btn-fantome btn-sm" (click)="aller(2)"><ua-icone nom="crayon" [taille]="15" />Modifier</button></div>

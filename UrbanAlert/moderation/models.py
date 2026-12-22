@@ -34,6 +34,7 @@ class ActionModeration(models.Model):
         ('video',        'Vidéo publiée ou retirée'),
         ('reponse',      'Réponse du service'),
         ('reponse_masquee', 'Réponse du service masquée'),
+        ('mission',      'Signalement de mission validé ou refusé'),
     ]
 
     # Signalement concerné par l'action.

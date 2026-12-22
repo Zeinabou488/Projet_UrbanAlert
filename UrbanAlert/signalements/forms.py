@@ -75,6 +75,12 @@ class SignalementForm(forms.ModelForm):
     cause_plaque = forms.CharField(required=False, max_length=40)
     cause_date = forms.DateTimeField(required=False)
     cause_recit = forms.CharField(required=False, max_length=RECIT_MAX + 50)
+    # Lot 5 : code de la mission pour laquelle ce signalement est envoyé
+    mission = forms.CharField(required=False, max_length=20)
+
+    def __init__(self, *args, utilisateur=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.utilisateur = utilisateur
 
     class Meta:
         model = Signalement
@@ -128,7 +134,29 @@ class SignalementForm(forms.ModelForm):
                 "indiquez une adresse."
             )
         self.verifier_cause(donnees)
+        self.verifier_mission(donnees)
         return donnees
+
+    def verifier_mission(self, donnees):
+        """
+        Lot 5 : un signalement de mission vient d'un participant, pour une
+        mission ouverte, d'un type accepté, avec un repère dans la zone.
+        """
+        from missions.services import trouver_par_code, verifier_rattachement
+
+        code = (donnees.get('mission') or '').strip()
+        donnees['mission'] = None
+        if not code:
+            return
+        mission = trouver_par_code(code)
+        probleme = verifier_rattachement(
+            mission, self.utilisateur, donnees.get('sous_categorie'),
+            donnees.get('latitude'), donnees.get('longitude'),
+        )
+        if probleme:
+            self.add_error('mission', probleme)
+        else:
+            donnees['mission'] = mission
 
     def verifier_cause(self, donnees):
         """

@@ -81,6 +81,10 @@ def creer_signalement(request, form):
     signalement.fixer_echeance()
     # Quartier peu signalé ces 30 derniers jours : points de résolution × 1,5
     signalement.quartier_peu_couvert = quartier_peu_couvert(signalement.quartier_id, timezone.now())
+    # Lot 5 : signaleur certifié à l'envoi : × 1,5 aussi (sans cumul)
+    from missions.services import est_certifie
+    signalement.auteur_certifie = est_certifie(signalement.utilisateur)
+    mission = form.cleaned_data.get('mission')
 
     with transaction.atomic():
         signalement.save()
@@ -105,6 +109,11 @@ def creer_signalement(request, form):
                 recit=donnees.get('cause_recit') or '',
             )
 
+        if mission is not None:
+            # Lot 5 : envoyé pour une mission, l'agent le validera (ou non) pour le bonus
+            from missions.models import ContributionMission
+            ContributionMission.objects.create(mission=mission, signalement=signalement, bonus=mission.bonus)
+
         categorie = signalement.sous_categorie.categorie
         notifier(
             agents_du_service(categorie.pk), Notification.NOUVEAU,
@@ -112,6 +121,7 @@ def creer_signalement(request, form):
             message=(
                 f"{signalement.sous_categorie.nom} — {signalement.quartier.nom}. "
                 f"À traiter avant le {timezone.localtime(signalement.date_echeance):%d/%m/%Y}."
+                + (f" Envoyé pour la mission « {mission.titre} » : à valider pour le bonus." if mission else '')
             ),
             signalement=signalement, lien=lien_signalement(signalement, gestion=True),
         )

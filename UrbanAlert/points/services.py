@@ -20,6 +20,10 @@
 # - Lot 3 (validé le 19 décembre 2026) : réparation vérifiée, photo à
 #   l'appui, +3 quand la résolution est confirmée ; faux « résolu »
 #   démasqué (contestation confirmée par le service) : +10.
+# - Lot 4 bis : signalement décisif (responsable du dégât identifié) : +10.
+# - Lot 5 (22 décembre 2026) : signalement validé pour une mission : le
+#   bonus de la mission, disponible tout de suite ; signaleur certifié :
+#   × 1,5 sur les problèmes résolus, sans cumul avec le quartier peu couvert.
 # - Niveaux selon le nombre de signalements résolus (et la fiabilité pour
 #   les deux derniers), bonus à chaque nouveau niveau.
 # - Fiabilité : résolus ÷ (résolus + rejetés hors doublons + retirés),
@@ -54,6 +58,10 @@ SEMAINES_SERIE = 4
 POINTS_VERIFICATION = 3
 POINTS_FAUX_RESOLU = 10
 POINTS_DECISIF = 10  # lot 4 bis : le signalement a permis d'identifier le responsable
+# Lot 5 : signaleur certifié × 1,5 sur les problèmes résolus (sans cumul avec
+# le quartier peu couvert) ; bonus de mission fixé par chaque mission
+MULTIPLICATEUR_CERTIFIE = 1.5
+BONUS_MISSION_MIN, BONUS_MISSION_MAX = 1, 50
 # Quartier peu couvert : × 1,5 (arrondi au point supérieur à partir de ,5)
 QUARTIER_PEU_COUVERT_JOURS = 30
 
@@ -79,12 +87,12 @@ AVANTAGES = {
     ],
     'gardien': [
         ("Badge « signaleur vérifié » à côté de votre nom", False),
+        ("Devenir signaleur certifié (fiabilité de 95 %) : missions réservées, points × 1,5, attestation", False),
         ("Vos signalements en tête de file des services", True),
     ],
     'pilier': [
         ("Ambassadeur de votre quartier", False),
         ("Masquer un commentaire abusif", True),
-        ("Accès aux missions de la ville", True),
     ],
 }
 RANG_SIGNALEUR_VERIFIE = 4  # Gardien du quartier et au-delà
@@ -169,9 +177,13 @@ def multiplier(points):
 
 
 def bareme(signalement):
-    """Points de résolution d'un signalement, selon sa gravité et son quartier."""
+    """
+    Points de résolution d'un signalement, selon sa gravité, son quartier et
+    son auteur (signaleur certifié à l'envoi) : × 1,5 une seule fois, même si
+    le quartier était aussi peu couvert.
+    """
     points = BAREME.get(signalement.priorite, BAREME['moyen']) + (BONUS_URGENCE if signalement.est_urgence else 0)
-    return multiplier(points) if signalement.quartier_peu_couvert else points
+    return multiplier(points) if signalement.quartier_peu_couvert or signalement.auteur_certifie else points
 
 
 def quartier_peu_couvert(quartier_id, date):
@@ -267,7 +279,8 @@ def regles():
             'confirmation': POINTS_CONFIRMATION, 'confirmations': CONFIRMATIONS_RECOMPENSEES,
             'serie': POINTS_SERIE, 'semaines_serie': SEMAINES_SERIE, 'quartier_peu_couvert': 1.5,
             'verification': POINTS_VERIFICATION, 'faux_resolu': POINTS_FAUX_RESOLU,
-            'decisif': POINTS_DECISIF,
+            'decisif': POINTS_DECISIF, 'certifie': MULTIPLICATEUR_CERTIFIE,
+            'mission_min': BONUS_MISSION_MIN, 'mission_max': BONUS_MISSION_MAX,
         },
         'niveaux': [
             {
@@ -330,12 +343,13 @@ def disponible_des_maintenant(signalement, nature):
     Lot 4 : des points sont payables tout de suite s'ils ne dépendent
     d'aucune réparation (bonus de niveau, de série), si la réparation est
     déjà confirmée par les habitants, ou pour un faux « résolu » démasqué
-    (le service a tranché), ou pour un signalement décisif (le service a
-    confirmé l'identification du responsable). Sinon, ils restent « en attente ».
+    (le service a tranché), pour un signalement décisif (le service a
+    confirmé l'identification du responsable) ou pour un signalement validé
+    pour une mission (lot 5). Sinon, ils restent « en attente ».
     """
     return (
         signalement is None
-        or nature in (MouvementPoints.FAUX_RESOLU, MouvementPoints.DECISIF)
+        or nature in (MouvementPoints.FAUX_RESOLU, MouvementPoints.DECISIF, MouvementPoints.MISSION)
         or signalement.date_confirmation is not None
     )
 
@@ -426,8 +440,12 @@ def libelle_resolution(signalement):
     details = [signalement.get_priorite_display().lower()]
     if signalement.est_urgence:
         details.append('urgence')
-    if signalement.quartier_peu_couvert:
+    if signalement.quartier_peu_couvert and signalement.auteur_certifie:
+        details.append('quartier peu couvert et signaleur certifié × 1,5, sans cumul')
+    elif signalement.quartier_peu_couvert:
         details.append('quartier peu couvert × 1,5')
+    elif signalement.auteur_certifie:
+        details.append('signaleur certifié × 1,5')
     return f"Problème résolu ({', '.join(details)}) : « {signalement.titre[:80]} »"
 
 
@@ -582,6 +600,16 @@ def signalement_decisif(signalement):
     )
 
 
+def mission_validee(signalement):
+    """Lot 5 : la contribution validée de ce signalement à une mission, ou None."""
+    from missions.models import ContributionMission
+
+    return (
+        ContributionMission.objects.select_related('mission')
+        .filter(signalement=signalement, etat=ContributionMission.VALIDEE).first()
+    )
+
+
 def ajuster(signalement, notifier_auteur=True):
     """
     Met les points liés à ce signalement en accord avec son état : auteur
@@ -610,6 +638,14 @@ def ajuster(signalement, notifier_auteur=True):
                 auteur.pk, signalement, MouvementPoints.DECISIF, MouvementPoints.DECISIF,
                 POINTS_DECISIF, signalement_decisif(signalement),
                 f"Signalement décisif, le responsable a été identifié : « {signalement.titre[:80]} »",
+            )
+            # Lot 5 : signalement validé pour une mission (bonus de la mission)
+            mission = mission_validee(signalement)
+            mouvements += gain_unique(
+                auteur.pk, signalement, MouvementPoints.MISSION, MouvementPoints.MISSION,
+                mission.bonus if mission else 0, mission is not None,
+                f"Signalement validé pour la mission « {mission.mission.titre[:60] if mission else ''} » : "
+                f"« {signalement.titre[:60]} »",
             )
         mouvements += confirmations(signalement)
         mouvements += verifications(signalement)

@@ -35,6 +35,7 @@ import { Avatar } from '../partage/outils';
           <a routerLink="/gestion" [routerLinkActiveOptions]="{ exact: true }" routerLinkActive="actif"><ua-icone nom="tableau" />Tableau de bord</a>
           <a routerLink="/gestion/signalements" routerLinkActive="actif"><ua-icone nom="liste" />Signalements</a>
           <a routerLink="/gestion/carte" routerLinkActive="actif"><ua-icone nom="carte" />Carte</a>
+          <a routerLink="/gestion/missions" routerLinkActive="actif"><ua-icone nom="cible" />Missions</a>
           <a routerLink="/gestion/notifications" routerLinkActive="actif"><ua-icone nom="cloche" />Notifications
             @if (session.nonLues()) { <span class="nb">{{ session.nonLues() }}</span> }</a>
           <a routerLink="/gestion/statistiques" routerLinkActive="actif"><ua-icone nom="graphique" />Statistiques</a>
@@ -43,6 +44,7 @@ import { Avatar } from '../partage/outils';
           @if (session.administrateur()) {
             <a routerLink="/gestion/utilisateurs" routerLinkActive="actif"><ua-icone nom="utilisateurs" />Comptes</a>
             <a routerLink="/gestion/paiements" routerLinkActive="actif"><ua-icone nom="billet" />Paiements</a>
+            <a routerLink="/gestion/certifications" routerLinkActive="actif"><ua-icone nom="bouclier-ok" />Certifications</a>
           }
         </nav>
 

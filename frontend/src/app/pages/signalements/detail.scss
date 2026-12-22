@@ -592,6 +592,10 @@
   ua-icone { flex-shrink: 0; margin-top: 0.1rem; }
 
   &.sensible { background: var(--signal-pale); color: var(--ambre-texte); }
+
+  /* Lot 5 : signalement envoyé pour une mission */
+  &.mission[data-etat='validee'] { background: var(--mangrove-pale); color: var(--mangrove-texte); }
+  &.mission[data-etat='refusee'] { background: var(--surface-2); color: var(--texte-2); }
 }
 
 .service-charge {

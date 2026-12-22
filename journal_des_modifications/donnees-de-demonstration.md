@@ -58,19 +58,19 @@ Résultat de la dernière génération, le 22 décembre 2026, dans la base
 
 | Service | Signalements | Résolus | En cours | En attente | Rejetés | En retard |
 |---|---|---|---|---|---|---|
-| Voirie | 57 | 26 | 7 | 17 | 7 | 14 |
-| Eau potable | 74 | 44 | 6 | 17 | 7 | 16 |
-| Électricité et éclairage | 59 | 43 | 4 | 8 | 4 | 9 |
-| Assainissement | 74 | 48 | 7 | 14 | 5 | 19 |
-| Propreté urbaine | 64 | 40 | 8 | 12 | 4 | 16 |
-| Urbanisme | 52 | 33 | 7 | 9 | 3 | 9 |
-| Environnement | 62 | 41 | 6 | 6 | 9 | 11 |
-| Santé publique | 73 | 45 | 10 | 11 | 7 | 13 |
-| Sécurité publique | 58 | 41 | 2 | 6 | 9 | 7 |
-| **Total** | **573** | **361 (63 %)** | **57 (10 %)** | **100 (17 %)** | **55 (10 %)** | **114** |
+| Voirie | 77 | 36 | 10 | 22 | 9 | 17 |
+| Eau potable | 61 | 37 | 14 | 5 | 5 | 14 |
+| Électricité et éclairage | 69 | 41 | 14 | 6 | 8 | 10 |
+| Assainissement | 82 | 56 | 6 | 16 | 4 | 22 |
+| Propreté urbaine | 76 | 50 | 10 | 8 | 8 | 11 |
+| Urbanisme | 55 | 31 | 13 | 6 | 5 | 8 |
+| Environnement | 69 | 47 | 5 | 10 | 7 | 12 |
+| Santé publique | 66 | 44 | 9 | 6 | 7 | 10 |
+| Sécurité publique | 65 | 36 | 14 | 8 | 7 | 12 |
+| **Total** | **620** | **378 (61 %)** | **95 (15 %)** | **87 (14 %)** | **60 (10 %)** | **116** |
 
-Avec : 1 412 changements de statut, 941 photos, 1 485 soutiens,
-379 commentaires, environ 3 600 notifications, 246 lignes du journal de
+Avec : 1 505 changements de statut, 996 photos, 1 566 soutiens,
+445 commentaires, environ 3 850 notifications, 270 lignes du journal de
 modération.
 
 **Points** : la commande attribue aussi leurs points aux citoyens de
@@ -79,44 +79,61 @@ confirmations des 5 premiers, séries, bonus de niveau, badges,
 vérifications des réparations, faux « résolus » démasqués, signalements
 décisifs), et date chaque gain, bonus et badge du jour où il a été mérité.
 Soutiens ajoutés par un doublon marqués comme tels. Résultat :
-1 494 mouvements, 52 citoyens classés ; `ibrag` (75 résolus) est premier
-avec 3 572 points. Voir [points-et-niveaux.md](points-et-niveaux.md).
+1 643 mouvements, 52 citoyens classés ; `ibrag` (89 résolus) est premier
+avec 4 941 points. Voir [points-et-niveaux.md](points-et-niveaux.md).
 
-**« Est-ce vraiment réparé ? »** (lot 3) : 627 réponses d'habitants
-(364 avec photo), 178 notes de l'auteur, 17 faux « résolus » démasqués
+**« Est-ce vraiment réparé ? »** (lot 3) : 692 réponses d'habitants
+(391 avec photo), 213 notes de l'auteur, 5 faux « résolus » démasqués
 (résolu trop tôt, contesté photo à l'appui, rouvert par l'agent, puis
-vraiment réparé), 3 contestations à trancher sur des résolutions
-récentes ; 343 réparations confirmées. Seul l'administrateur général peut
+vraiment réparé), 8 contestations à trancher sur des résolutions
+récentes ; 358 réparations confirmées. Seul l'administrateur général peut
 trancher ces contestations dans la démo (un seul agent par service, et
 c'est lui qui a marqué « résolu »). Voir
 [reparation-confirmee.md](reparation-confirmee.md).
 
 **Rémunération simulée** (lot 4) : chaque gain de points est daté
 « disponible » comme sur le site (à la confirmation de la réparation) :
-1 435 lignes disponibles, 59 encore en attente. 39 citoyens ont un
+1 576 lignes disponibles, 67 encore en attente. 43 citoyens ont un
 téléphone vérifié (numéros de démonstration `62…` pour Orange, `66…` pour
 MTN, tous différents). Mois après mois, les citoyens qui dépassent
 500 points disponibles demandent parfois un paiement, tranché quelques
-jours plus tard. Résultat : 8 demandes, dont **5 payées** (37 200 GNF
-simulés, en MTN MoMo, crédit et don à une cagnotte), **1 refusée** avec
-motif et **2 à traiter** (`ibraj`, `ibraae`) sur la page **Gestion ›
-Paiements** de l'administrateur général. Les réglages du site (valeur du
+jours plus tard. Résultat : 9 demandes, dont **4 payées** (24 400 GNF
+simulés, en Orange Money, MTN MoMo, crédit et don à une cagnotte) et
+**5 à traiter** (`ibraav`, `ibraab`, `ibrau`, `ibrag`, `ibraat`) sur la page
+**Gestion › Paiements** de l'administrateur général. Les réglages du site (valeur du
 point, seuil, budget) ne sont pas modifiés. Peu de citoyens atteignent
 500 points disponibles : c'est voulu, la plupart des habitants signalent
 peu. Voir [remuneration-simulee.md](remuneration-simulee.md).
 
 **Dégâts causés par un tiers et conduites dangereuses** (lot 4 bis) :
-35 dégâts dont l'habitant a vu le véhicule (trottoir, poteau, lampadaire,
-panneau, passerelle, caniveau…), **13 responsables identifiés** (+10
-points et remerciement à l'auteur), **10 dégâts réparés aux frais du
-responsable**, 13 conduites dangereuses (Service de la sécurité publique,
-traitées avec une note, sans photo « après »), 15 vidéos dont 6 publiées
-par le service, 33 réponses du service. Les vidéos (6 secondes, un
+49 dégâts dont l'habitant a vu le véhicule (trottoir, poteau, lampadaire,
+panneau, passerelle, caniveau…), **22 responsables identifiés** (+10
+points et remerciement à l'auteur), **9 dégâts réparés aux frais du
+responsable**, 17 conduites dangereuses (Service de la sécurité publique,
+traitées avec une note, sans photo « après »), 21 vidéos dont 6 publiées
+par le service, 39 réponses du service. Les vidéos (6 secondes, un
 rectangle qui traverse l'écran) sont fabriquées par **ffmpeg** s'il est
 installé, et rangées dans `prive/videos/demo/` ; sans ffmpeg, la démo se
 fait sans vidéo. Voir [degats-et-conduites.md](degats-et-conduites.md).
 
-Les numéros vont de 10 à 582 (les signalements n° 1 à 9 d'origine sont
+**Missions** (lot 5) : 6 missions d'août 2026 à janvier 2027 (voirie,
+assainissement, électricité, propreté), chacune sur un cercle d'une commune (nids-de-poule de
+Ratoma, caniveaux de Matoto, lampadaires de Kaloum, dépôts sauvages de
+Matam, trottoirs de Dixinn, fils électriques de Ratoma). Les trois plus
+anciennes sont **clôturées avec un bilan**, trois sont **ouvertes**, dont
+une **réservée aux signaleurs certifiés** (vide : aucun citoyen de la
+démonstration n'a le niveau Gardien du quartier avec une fiabilité de
+95 %). Des équipes de 4 à 8 citoyens prennent une place et envoient des
+signalements **dans le cercle**, du bon type et pendant la mission ; l'agent
+les valide ou les refuse avec un motif (photo floue, déjà réparé, mauvais
+type, même endroit qu'un envoi validé, signalement rejeté par le
+service). Résultat : 37 places prises, 70 signalements de
+mission, **59 validés** (59 bonus disponibles tout de suite), 10 refusés,
+1 à valider (dans le tableau de la mission de Matam). Les **codes changent
+à chaque génération** : les lire sur la page **Missions**. Voir
+[missions-et-certifies.md](missions-et-certifies.md).
+
+Les numéros vont de 10 à 629 (les signalements n° 1 à 9 d'origine sont
 conservés tels quels).
 
 ### Ce qui les rend réalistes
@@ -155,7 +172,10 @@ conservés tels quels).
 ## 4. Retirer ou recréer
 
 - `--supprimer` retire les comptes `@demo.urbanalert.test`, les
-  signalements qui ont une photo dans `media/signalements/demo/`, leurs
+  signalements qui ont une photo dans `media/signalements/demo/` **et ceux
+  qu'un compte de démonstration a envoyés à la main** en testant le site
+  (avant, ils restaient en base sans auteur), les missions publiées par les
+  agents de démonstration, leurs
   lignes de journal, le dossier des photos et celui des vidéos
   (`prive/videos/demo/`). Les vrais comptes et les
   signalements n° 1 à 9 ne sont pas touchés.
@@ -170,5 +190,5 @@ conservés tels quels).
 |---|---|
 | `UrbanAlert/signalements/management/commands/generer_demo.py` | La commande |
 | `UrbanAlert/signalements/management/commands/_textes_demo.py` | Repères GPS des communes, lieux, textes, motifs, commentaires |
-| `UrbanAlert/api/tests/test_demo.py` | 8 tests : refus hors développement, comptes et mots de passe, cohérence (dates, photo « après » sauf pour une conduite dangereuse, historique, doublons, notifications, fichiers), réponses des habitants, portefeuilles (points disponibles datés, aucun solde négatif, numéros vérifiés uniques), dégâts causés par un tiers (véhicule de chaque conduite dangereuse, suivis cohérents, +10 une seule fois, vidéos privées sauf validées, réponses), relance / réinitialisation / suppression, vrais comptes protégés |
+| `UrbanAlert/api/tests/test_demo.py` | 9 tests : refus hors développement, comptes et mots de passe, cohérence (dates, photo « après » sauf pour une conduite dangereuse, historique, doublons, notifications, fichiers), réponses des habitants, portefeuilles (points disponibles datés, aucun solde négatif, numéros vérifiés uniques), dégâts causés par un tiers (véhicule de chaque conduite dangereuse, suivis cohérents, +10 une seule fois, vidéos privées sauf validées, réponses), missions (envois dans le cercle, du bon type, pendant la mission, par un participant ; bonus des seuls validés ; places et objectif respectés), relance / réinitialisation / suppression (y compris un signalement envoyé à la main par un compte de démonstration), vrais comptes protégés |
 | `UrbanAlert/media/signalements/demo/` | Photos générées (hors git, comme tout `media/`) |

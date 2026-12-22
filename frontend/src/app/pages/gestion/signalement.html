@@ -41,6 +41,24 @@
       }
     </div>
   }
+  @if (s.mission; as m) {
+    <div class="bandeau mission" [attr.data-etat]="m.etat" role="status">
+      <ua-icone nom="cible" [taille]="18" />
+      <span>
+        Envoyé pour la mission <a [routerLink]="['/gestion/missions', m.mission_id]">« {{ m.titre }} »</a>
+        ({{ m.validees }}/{{ m.objectif }} validés).
+        @switch (m.etat) {
+          @case ('a_valider') { <strong>À valider :</strong> +{{ m.bonus }} points pour l'auteur, disponibles tout de suite. }
+          @case ('validee') { <strong>Validé</strong>@if (m.decidee_par) { par {{ m.decidee_par }}}, le {{ m.date_decision | dateLongue }} : +{{ m.bonus }} points. }
+          @case ('refusee') { <strong>Refusé pour la mission</strong>, motif : {{ m.motif_refus }} }
+        }
+      </span>
+      @if (m.peut_decider) {
+        <button type="button" class="btn btn-contour btn-sm" (click)="ouvrir('mission')" [disabled]="envoi()">Refuser</button>
+        <button type="button" class="btn btn-succes btn-sm" (click)="validerMission()" [disabled]="envoi()"><ua-icone nom="coche" [taille]="16" />Valider (+{{ m.bonus }})</button>
+      }
+    </div>
+  }
   @if (s.sous_categorie.sensible) {
     <p class="bandeau sensible">
       <ua-icone nom="cadenas" [taille]="18" />
@@ -518,6 +536,13 @@
             <input id="motif-reponse" class="controle" maxlength="300" name="motif" [(ngModel)]="motif" placeholder="Ex. : réponse publiée sur la mauvaise fiche" />
           </div>
         }
+        @case ('mission') {
+          <p class="texte-2">Le signalement ne rapportera pas le bonus de la mission « {{ s.mission?.titre }} ». Il reste traité normalement.</p>
+          <div class="champ">
+            <label class="etiquette" for="motif-mission">Motif, envoyé à l'auteur *</label>
+            <input id="motif-mission" class="controle" maxlength="500" name="motif" [(ngModel)]="motif" placeholder="Ex. : photo prise hors de la zone de la mission" />
+          </div>
+        }
         @case ('masquage') {
           @if (aMasquer(); as c) {
             <p class="texte-2">Le commentaire de <strong>{{ c.auteur.username }}</strong> ne sera plus visible du public. Le motif est inscrit au journal.</p>
@@ -534,7 +559,7 @@
         <button type="button" class="btn btn-fantome" (click)="fermer()">Annuler</button>
         <button type="submit" class="btn btn-encre" [disabled]="envoi()">
           @if (envoi()) { <span class="rouage"></span> }
-          {{ fenetre() === 'transfert' ? 'Transférer' : fenetre() === 'doublon' ? 'Marquer comme doublon' : fenetre() === 'contestation' ? 'Valider la décision' : 'Masquer' }}
+          {{ fenetre() === 'transfert' ? 'Transférer' : fenetre() === 'doublon' ? 'Marquer comme doublon' : fenetre() === 'contestation' ? 'Valider la décision' : fenetre() === 'mission' ? 'Refuser pour la mission' : 'Masquer' }}
         </button>
       </div>
     </form>

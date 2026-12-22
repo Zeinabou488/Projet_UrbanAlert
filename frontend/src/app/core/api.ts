@@ -11,6 +11,15 @@ import { Observable, catchError, throwError } from 'rxjs';
 import {
   Accueil,
   Carte,
+  Certification,
+  FicheMission,
+  FiltreCertifications,
+  ListeCertifications,
+  ListeMissions,
+  ListeMissionsGestion,
+  MissionDuCitoyen,
+  NouvelleMission,
+  TableauMission,
   CarteGestion,
   Classement,
   FiltresClassement,
@@ -175,6 +184,34 @@ export class Api {
   }
   annulerDemande(id: number) { return this.post<Portefeuille>(`portefeuille/demandes/${id}/annulation/`); }
   urlReleve(mois: string) { return `/api/portefeuille/releve/?mois=${encodeURIComponent(mois)}`; }
+
+  // --- Missions et signaleurs certifiés (lot 5) ---
+  missions(etat: 'ouvertes' | 'terminees' = 'ouvertes') { return this.get<ListeMissions>('missions/', parametres({ etat })); }
+  mission(code: string) { return this.get<FicheMission>(`missions/${encodeURIComponent(code)}/`); }
+  participer(code: string, participer: boolean) {
+    return this.post<FicheMission>(`missions/${encodeURIComponent(code)}/participation/`, { participer });
+  }
+  /** Missions où j'ai une place (formulaire « Signaler ») */
+  mesMissions() { return this.get<{ missions: MissionDuCitoyen[] }>('missions/miennes/'); }
+  certification() { return this.get<Certification>('certification/'); }
+  demanderCertification(charte: boolean, motivation: string) {
+    return this.post<Certification>('certification/', { charte, motivation });
+  }
+  urlAttestation() { return '/api/certification/attestation/'; }
+  missionsGestion() { return this.get<ListeMissionsGestion>('gestion/missions/'); }
+  creerMission(mission: NouvelleMission) { return this.post<{ id: number; code: string; message: string }>('gestion/missions/', mission); }
+  tableauMission(id: number) { return this.get<TableauMission>(`gestion/missions/${id}/`); }
+  cloturerMission(id: number, bilan: string) { return this.post<TableauMission>(`gestion/missions/${id}/cloture/`, { bilan }); }
+  deciderContribution(id: number, decision: 'valider' | 'refuser', motif = '') {
+    return this.post<{ id: number; etat: string; message: string }>(`gestion/contributions/${id}/`, { decision, motif });
+  }
+  certifications(etat: FiltreCertifications = 'demandee') {
+    return this.get<ListeCertifications>('gestion/certifications/', parametres({ etat }));
+  }
+  /** La liste renvoyée reste celle de l'onglet affiché. */
+  deciderCertification(id: number, decision: 'certifier' | 'refuser' | 'retirer', motif: string, etat: FiltreCertifications) {
+    return this.post<ListeCertifications>(`gestion/certifications/${id}/?${parametres({ etat })}`, { decision, motif });
+  }
 
   // --- Gestion ---
   tableauDeBord() { return this.get<TableauDeBord>('gestion/tableau-de-bord/'); }

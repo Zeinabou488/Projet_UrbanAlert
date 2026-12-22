@@ -30,6 +30,7 @@
 # media/signalements/demo/.
 # ==========================================
 
+import math
 import random
 import re
 import shutil
@@ -56,6 +57,8 @@ from PIL import Image
 from interactions.models import Commentaire, Verification, Vote
 from interactions.verifications import JOURS_VERIFICATION
 from localisation.models import Quartier
+from missions.models import Certification, ContributionMission, Mission, Participation
+from missions.services import dans_la_zone, nouveau_code
 from moderation.models import ActionModeration
 from notifications.models import Notification
 from notifications.services import lien_signalement
@@ -78,6 +81,7 @@ from signalements.models import (
     PhotoSignalement,
     ReponseService,
     Signalement,
+    SousCategorie,
     StatutSignalement,
     VideoSignalement,
 )
@@ -91,6 +95,7 @@ MODELES_GENERES = (
     Utilisateur, Signalement, HistoriqueStatut, PhotoSignalement, ActionModeration,
     Vote, Commentaire, Notification, Verification, DemandePaiement,
     CauseDegat, VideoSignalement, ReponseService,
+    Mission, Participation, ContributionMission, Certification,
 )
 
 DOMAINE_EMAIL = 'demo.urbanalert.test'
@@ -182,15 +187,20 @@ def supprimer_demo():
     Retire les comptes et les signalements de démonstration, et eux seuls.
     Les fichiers photo sont effacés à part, une fois la transaction validée.
     """
+    comptes = comptes_demo()
+    # Signalements générés (photo de démonstration), et ceux qu'un compte de
+    # démonstration a envoyés à la main en testant le site : sans cela, ils
+    # resteraient en base sans auteur
     ids = list(
-        Signalement.tous.filter(photos__fichier__startswith=DOSSIER_PHOTOS + '/')
+        Signalement.tous.filter(Q(photos__fichier__startswith=DOSSIER_PHOTOS + '/') | Q(utilisateur__in=comptes))
         .values_list('pk', flat=True).distinct()
     )
     # Le journal garde ses lignes quand un signalement disparaît : on retire
     # celles des signalements de démonstration
     ActionModeration.objects.filter(signalement_id__in=ids).delete()
     Signalement.tous.filter(pk__in=ids).delete()
-    comptes = comptes_demo()
+    # Lot 5 : missions publiées par les agents de démonstration
+    Mission.objects.filter(creee_par__in=comptes).delete()
     nb_comptes = comptes.count()
     comptes.delete()
     # Les numéros repartent après le dernier signalement conservé : une
@@ -224,9 +234,16 @@ def attribuer_points():
         CauseDegat.objects.filter(signalement__in=signalements, responsable_identifie=True)
         .values_list('signalement_id', 'date_identification')
     )
+    # Bonus de mission (lot 5) : datés de la validation par l'agent
+    validations = dict(
+        ContributionMission.objects.filter(signalement__in=signalements, etat=ContributionMission.VALIDEE)
+        .values_list('signalement_id', 'date_decision')
+    )
     for m in MouvementPoints.objects.filter(signalement__in=signalements).select_related('signalement'):
         s = m.signalement
-        if m.nature == MouvementPoints.DECISIF and identifications.get(s.pk):
+        if m.nature == MouvementPoints.MISSION and validations.get(s.pk):
+            m.date = validations[s.pk]
+        elif m.nature == MouvementPoints.DECISIF and identifications.get(s.pk):
             m.date = identifications[s.pk]
         elif m.nature == MouvementPoints.VERIFICATION and s.date_confirmation:
             m.date = s.date_confirmation
@@ -266,7 +283,8 @@ def dater_disponibilites():
     lignes = MouvementPoints.objects.filter(utilisateur__in=comptes_demo())
     lignes.update(disponible_le=None)
     lignes.filter(
-        Q(signalement=None) | Q(nature__in=[MouvementPoints.FAUX_RESOLU, MouvementPoints.DECISIF])
+        Q(signalement=None)
+        | Q(nature__in=[MouvementPoints.FAUX_RESOLU, MouvementPoints.DECISIF, MouvementPoints.MISSION])
     ).update(disponible_le=F('date'))
     for m in lignes.filter(signalement__date_confirmation__isnull=False, disponible_le=None).select_related('signalement'):
         m.disponible_le = max(m.date, m.signalement.date_confirmation)
@@ -276,6 +294,144 @@ def dater_disponibilites():
             utilisateur_id=reprise.utilisateur_id, signalement_id=reprise.signalement_id,
             nature=reprise.nature, disponible_le=None,
         ).update(disponible_le=reprise.date)
+
+
+def simuler_missions(generateur):
+    """
+    Lot 5 : les missions des services (_textes_demo.MISSIONS). Un signalement
+    de démonstration envoyé dans la zone, pour un type accepté, pendant la
+    mission, par un citoyen qui y a pris une place, devient un signalement de
+    mission ; l'agent le valide ou le refuse dans les 40 heures (heures
+    ouvrées). Une fois l'objectif atteint, la mission n'accepte plus rien. Les
+    missions passées sont clôturées avec un bilan. Les signalements des trois
+    derniers jours attendent la décision de l'agent. Aucun citoyen de la démo
+    n'est certifié (aucun n'atteint Gardien du quartier) : la mission réservée
+    aux certifiés reste sans participant.
+    """
+    hasard, fin = generateur.hasard, generateur.fin
+    categories = {c.nom: c for c in generateur.categories}
+    ids_demo = Signalement.tous.filter(photos__fichier__startswith=DOSSIER_PHOTOS + '/').values('pk')
+    totaux = {'missions': 0, 'ouvertes': 0, 'participations': 0, 'contributions': 0,
+              'validees': 0, 'refusees': 0, 'a_valider': 0}
+    contributions, actions, notifications = [], [], []
+
+    def avis(destinataire, signalement, titre, message, moment, lien):
+        notifications.append(Notification(
+            destinataire=destinataire, signalement=signalement, type=Notification.MISSION,
+            titre=titre[:200], message=message, lien=lien,
+            lue=hasard.random() < (0.3 if moment > fin - timedelta(days=3) else 0.9), date_creation=moment,
+        ))
+
+    for modele in textes.MISSIONS:
+        categorie = categories.get(modele['service'])
+        creation, limite = generateur.periode_mission(modele)
+        creation += timedelta(minutes=hasard.randint(0, 50))
+        if categorie is None or creation >= fin:
+            continue
+        agent = generateur.agents[categorie.pk]
+        types = list(SousCategorie.objects.filter(categorie=categorie, nom__in=modele['types']))
+        latitude, longitude = modele['centre']
+        mission = Mission.objects.create(
+            code=nouveau_code(), titre=modele['titre'], description=modele['description'],
+            categorie=categorie, latitude=Decimal(f'{latitude:.6f}'), longitude=Decimal(f'{longitude:.6f}'),
+            rayon_m=modele['rayon_m'], bonus=modele['bonus'], places=modele['places'],
+            objectif=modele['objectif'], date_limite=limite, reservee_certifies=modele['certifies'],
+            creee_par=agent, date_creation=creation,
+        )
+        mission.sous_categories.set(types)
+        totaux['missions'] += 1
+        fin_envois = min(limite, fin)
+        candidats = [
+            s for s in Signalement.tous.filter(
+                pk__in=ids_demo, sous_categorie__in=types, utilisateur__isnull=False, doublon_de__isnull=True,
+                latitude__isnull=False, date_creation__gt=creation + timedelta(hours=1), date_creation__lte=fin_envois,
+            ).select_related('statut', 'utilisateur').order_by('date_creation', 'pk')
+            if dans_la_zone(mission, s.latitude, s.longitude)
+        ]
+        rejets = dict(
+            HistoriqueStatut.objects.filter(signalement__in=candidats, nouveau_statut__code=STATUT_REJETE)
+            .values_list('signalement_id', 'date_changement')
+        )
+
+        # Places : les auteurs de signalements dans la zone, puis quelques inscrits sans envoi
+        inscrits = {}
+        if not mission.reservee_certifies:
+            for s in candidats:
+                u = s.utilisateur
+                if u.pk in inscrits or len(inscrits) >= mission.places:
+                    continue
+                depart = max(creation, u.date_joined)
+                inscrits[u.pk] = Participation(
+                    mission=mission, utilisateur=u,
+                    date_inscription=depart + (s.date_creation - depart) * hasard.uniform(0.1, 0.9),
+                )
+            libres = [u for u in generateur.citoyens if u.pk not in inscrits and u.date_joined < fin_envois]
+            for u in hasard.sample(libres, min(len(libres), hasard.randint(1, 4), mission.places - len(inscrits))):
+                depart = max(creation, u.date_joined)
+                inscrits[u.pk] = Participation(
+                    mission=mission, utilisateur=u,
+                    date_inscription=depart + (fin_envois - depart) * hasard.uniform(0.05, 0.6),
+                )
+        Participation.objects.bulk_create(inscrits.values())
+        totaux['participations'] += len(inscrits)
+
+        # Signalements de mission, examinés par l'agent
+        validees = 0
+        for s in candidats:
+            place = inscrits.get(s.utilisateur_id)
+            if place is None or s.date_creation <= place.date_inscription:
+                continue
+            if validees >= mission.objectif:
+                break  # objectif atteint : la mission n'accepte plus de signalements
+            c = ContributionMission(mission=mission, signalement=s, bonus=mission.bonus, date_rattachement=s.date_creation)
+            decision = heure_ouvree(s.date_creation + timedelta(hours=hasard.uniform(2, 40)))
+            if s.pk in rejets:
+                decision = max(decision, heure_ouvree(rejets[s.pk] + timedelta(minutes=30)))
+            if decision >= fin or s.date_creation > fin - timedelta(days=3):
+                totaux['a_valider'] += 1
+                contributions.append(c)
+                continue
+            if s.pk in rejets or hasard.random() < textes.PART_REFUS_MISSION:
+                c.etat = ContributionMission.REFUSEE
+                c.motif_refus = textes.MOTIF_REFUS_REJETE if s.pk in rejets else hasard.choice(textes.MOTIFS_REFUS_MISSION)
+                journal = f"Refusé pour la mission « {mission.titre} » ({mission.code}) : {c.motif_refus}"
+                avis(
+                    s.utilisateur, s, f"Signalement non retenu pour la mission « {mission.titre[:80]} »",
+                    f"Motif : {c.motif_refus} Votre signalement reste traité par le service comme les autres.",
+                    decision, f'/signalements/{s.pk}',
+                )
+                totaux['refusees'] += 1
+            else:
+                c.etat = ContributionMission.VALIDEE
+                validees += 1
+                journal = f"Validé pour la mission « {mission.titre} » ({mission.code}) : +{mission.bonus} points"
+                totaux['validees'] += 1
+            c.decidee_par, c.date_decision = agent, decision
+            contributions.append(c)
+            actions.append(ActionModeration(
+                signalement=s, signalement_numero=s.pk, signalement_titre=s.titre[:200], admin=agent,
+                type_action='mission', motif=journal, date_action=decision,
+            ))
+
+        # Clôture d'une mission passée, avec son bilan
+        cloture = heure_ouvree(limite + timedelta(hours=10))
+        if limite < fin and cloture < fin:
+            mission.date_cloture, mission.cloturee_par, mission.bilan = cloture, agent, modele['bilan']
+            mission.save(update_fields=['date_cloture', 'cloturee_par', 'bilan'])
+            for place in inscrits.values():
+                avis(
+                    place.utilisateur, None, f"Mission terminée : « {mission.titre[:80]} »",
+                    f"{categorie.service} a clôturé la mission : {validees} signalement{'s' if validees > 1 else ''} "
+                    f"validé{'s' if validees > 1 else ''}. Merci pour votre participation. Bilan : {modele['bilan']}",
+                    cloture, f'/missions/{mission.code}',
+                )
+        elif validees < mission.objectif:
+            totaux['ouvertes'] += 1
+    totaux['contributions'] = len(contributions)
+    ContributionMission.objects.bulk_create(contributions, batch_size=500)
+    ActionModeration.objects.bulk_create(actions, batch_size=500)
+    Notification.objects.bulk_create(notifications, batch_size=500)
+    return totaux
 
 
 def simuler_paiements(generateur):
@@ -696,6 +852,7 @@ class Generateur:
                 self.planifier(categorie)
                 for _ in range(self.par_service + self.hasard.randint(0, SUPPLEMENT_MAX))
             ]
+            du_service += self.planifier_missions(categorie)
             for plan in du_service:
                 self.planifier_interactions(plan)
             for _ in range(max(1, round(len(du_service) * PART_DOUBLONS))):
@@ -707,11 +864,14 @@ class Generateur:
             plans.extend(du_service)
         return sorted(plans, key=lambda p: p.creation)
 
-    def planifier(self, categorie):
-        sous_categorie = self.choisir_sous_categorie(categorie)
-        creation = self.date_creation(categorie)
-        quartier, latitude, longitude = self.position()
-        auteur = None if self.hasard.random() < PART_ANONYMES else self.citoyen(creation)
+    def planifier(self, categorie, envoi=None):
+        if envoi:
+            sous_categorie, creation, (quartier, latitude, longitude), auteur = envoi
+        else:
+            sous_categorie = self.choisir_sous_categorie(categorie)
+            creation = self.date_creation(categorie)
+            quartier, latitude, longitude = self.position()
+            auteur = None if self.hasard.random() < PART_ANONYMES else self.citoyen(creation)
         titre, description, adresse = self.rediger(sous_categorie, categorie, quartier)
         plan = Plan(
             categorie=categorie, sous_categorie=sous_categorie, auteur=auteur,
@@ -726,6 +886,56 @@ class Generateur:
         self.planifier_retard(plan)
         self.planifier_suites_degat(plan)
         return plan
+
+    # ------------------------------------------
+    # Lot 5 : signalements envoyés dans la zone d'une mission
+    # ------------------------------------------
+
+    def periode_mission(self, modele):
+        def jour(mois_jour, heure, minute=0, seconde=0):
+            mois, j = mois_jour
+            return timezone.make_aware(datetime(2027 if mois < 8 else 2026, mois, j, heure, minute, seconde))
+        return jour(modele['debut'], 9), jour(modele['limite'], 23, 59, 59)
+
+    def planifier_missions(self, categorie):
+        """
+        Pour chaque mission du service (_textes_demo.MISSIONS) : quelques
+        habitants signalent dans la zone, pour un type accepté, pendant la
+        mission. Une mission en cours n'a reçu qu'une partie de ses envois.
+        """
+        hasard, plans = self.hasard, []
+        for modele in textes.MISSIONS:
+            if modele['service'] != categorie.nom or not modele['envois']:
+                continue
+            debut, limite = self.periode_mission(modele)
+            depart, arrivee = debut + timedelta(hours=3), min(limite, self.fin - timedelta(hours=1))
+            if arrivee <= depart:
+                continue
+            part = (arrivee - depart) / (limite - depart)
+            types = [sc for sc in categorie.sous_categories.all() if sc.nom in modele['types']]
+            inscrits = [u for u in self.citoyens if u.date_joined < debut]
+            equipe = hasard.sample(inscrits, min(len(inscrits), hasard.randint(4, 8)))
+            for _ in range(round(modele['envois'] * part)):
+                creation = depart + (arrivee - depart) * hasard.random()
+                heure = hasard.choices(HEURES, weights=POIDS_HEURES)[0]
+                local = timezone.localtime(creation)
+                creation = min(max(timezone.make_aware(datetime.combine(local.date(), time(heure, hasard.randrange(60)))), depart), arrivee)
+                auteur = hasard.choices(equipe, weights=[self.activite[u.pk] for u in equipe])[0]
+                envoi = (hasard.choice(types), creation, self.position_dans(modele), auteur)
+                plans.append(self.planifier(categorie, envoi))
+        return plans
+
+    def position_dans(self, modele):
+        """Un point au hasard dans le cercle de la mission (85 % du rayon), dans un quartier de la commune."""
+        latitude, longitude = modele['centre']
+        distance = modele['rayon_m'] * 0.85 * math.sqrt(self.hasard.random())
+        angle = self.hasard.uniform(0, 2 * math.pi)
+        dlat = distance * math.cos(angle) / 111320
+        dlng = distance * math.sin(angle) / (111320 * math.cos(math.radians(latitude)))
+        return (
+            self.hasard.choice(self.quartiers[modele['commune']]),
+            Decimal(f'{latitude + dlat:.6f}'), Decimal(f'{longitude + dlng:.6f}'),
+        )
 
     # ------------------------------------------
     # Lot 4 bis : dégâts causés par un tiers, conduites dangereuses
@@ -1458,6 +1668,7 @@ class Command(BaseCommand):
             generateur.creer_comptes()
             plans = generateur.planifier_tout()
             totaux = generateur.enregistrer(plans)
+            totaux['missions'] = simuler_missions(generateur)
             totaux['points'] = attribuer_points()
             dater_disponibilites()
             totaux['paiements'] = simuler_paiements(generateur)
@@ -1494,6 +1705,12 @@ class Command(BaseCommand):
             f"identifiés, {totaux['repares']} réparés aux frais du responsable, {totaux['conduites']} conduites "
             f"dangereuses, {totaux['videos']} vidéos ({totaux['videos_publiques']} publiques"
             f"{'' if generateur.video_demo else ', ffmpeg absent : aucune vidéo'}), {totaux['reponses']} réponses du service."
+        )
+        m = totaux['missions']
+        self.stdout.write(
+            f"Missions : {m['missions']} missions ({m['ouvertes']} ouvertes), {m['participations']} places prises, "
+            f"{m['contributions']} signalements de mission ({m['validees']} validés, {m['refusees']} refusés, "
+            f"{m['a_valider']} à valider)."
         )
         p = totaux['paiements']
         self.stdout.write(

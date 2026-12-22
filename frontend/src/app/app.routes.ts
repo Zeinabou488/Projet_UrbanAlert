@@ -38,6 +38,22 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/transparence/transparence').then((m) => m.PageTransparence),
       },
       {
+        path: 'missions',
+        title: 'Missions de la ville',
+        loadComponent: () => import('./pages/missions/missions').then((m) => m.PageMissions),
+      },
+      {
+        path: 'missions/:code',
+        title: 'Mission',
+        loadComponent: () => import('./pages/missions/missions').then((m) => m.PageMission),
+      },
+      {
+        path: 'certification',
+        title: 'Signaleur certifié',
+        canActivate: [connecte, pasAgent],
+        loadComponent: () => import('./pages/missions/certification').then((m) => m.PageCertification),
+      },
+      {
         path: 'classement',
         title: 'Classement des citoyens',
         loadComponent: () => import('./pages/classement/classement').then((m) => m.PageClassement),
@@ -131,6 +147,21 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/gestion/carte').then((m) => m.PageCarteGestion),
       },
       {
+        path: 'missions',
+        title: 'Missions',
+        loadComponent: () => import('./pages/gestion/missions').then((m) => m.PageMissionsGestion),
+      },
+      {
+        path: 'missions/nouvelle',
+        title: 'Publier une mission',
+        loadComponent: () => import('./pages/gestion/missions').then((m) => m.PageNouvelleMission),
+      },
+      {
+        path: 'missions/:id',
+        title: 'Suivi de la mission',
+        loadComponent: () => import('./pages/gestion/mission').then((m) => m.PageMissionGestion),
+      },
+      {
         path: 'statistiques',
         title: 'Statistiques',
         loadComponent: () => import('./pages/gestion/statistiques').then((m) => m.PageStatistiques),
@@ -161,6 +192,12 @@ export const routes: Routes = [
         title: 'Paiements des citoyens',
         canActivate: [administrateur],
         loadComponent: () => import('./pages/gestion/paiements').then((m) => m.PagePaiements),
+      },
+      {
+        path: 'certifications',
+        title: 'Signaleurs certifiés',
+        canActivate: [administrateur],
+        loadComponent: () => import('./pages/gestion/certifications').then((m) => m.PageCertifications),
       },
     ],
   },

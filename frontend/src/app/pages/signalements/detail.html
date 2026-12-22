@@ -39,6 +39,20 @@
           <a [routerLink]="['/signalements', original.id]">« {{ original.titre }} »</a>. Votre soutien y a été reporté.</span>
       </p>
     }
+    @if (s.mission; as m) {
+      <p class="bandeau-doublon mission" [attr.data-etat]="m.etat ?? 'validee'">
+        <ua-icone nom="cible" [taille]="18" />
+        <span>
+          @switch (m.etat) {
+            @case ('a_valider') { Envoyé pour la mission <a [routerLink]="['/missions', m.code]">« {{ m.titre }} »</a> : le service le vérifie. +{{ m.bonus }} points pour vous s'il est validé. }
+            @case ('refusee') { Non retenu pour la mission <a [routerLink]="['/missions', m.code]">« {{ m.titre }} »</a>. Motif : {{ m.motif_refus }} Il reste traité normalement. }
+            @default {
+              Signalement validé pour la mission <a [routerLink]="['/missions', m.code]">« {{ m.titre }} »</a>@if (m.bonus) { : +{{ m.bonus }} points pour vous}.
+            }
+          }
+        </span>
+      </p>
+    }
     @if (s.sous_categorie.sensible) {
       <p class="bandeau-doublon sensible">
         <ua-icone nom="cadenas" [taille]="18" />

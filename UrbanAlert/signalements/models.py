@@ -435,6 +435,10 @@ class Signalement(models.Model):
     # (None : pas encore calculé, anciens signalements).
     quartier_peu_couvert = models.BooleanField(null=True, blank=True)
 
+    # Lot 5 : l'auteur était signaleur certifié à l'envoi : points de
+    # résolution × 1,5 (sans cumul avec le quartier peu couvert). Fixé une fois.
+    auteur_certifie = models.BooleanField(default=False)
+
     # Vérification de la réparation par les habitants (lot 3) :
     # - date_confirmation : la résolution est confirmée (7 jours sans
     #   contestation, ou « oui » de tous les habitants invités) ;

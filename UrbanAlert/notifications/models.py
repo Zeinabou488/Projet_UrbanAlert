@@ -29,6 +29,8 @@ class Notification(models.Model):
     PAIEMENT = 'paiement'          # demande de paiement (administration) ou sa décision (citoyen)
     REPONSE = 'reponse'            # réponse officielle du service sur un signalement (lot 4 bis)
     REMERCIEMENT = 'remerciement'  # le signalement a permis d'identifier le responsable (lot 4 bis)
+    MISSION = 'mission'            # mission terminée, signalement de mission refusé (lot 5)
+    CERTIFICATION = 'certification'  # demande de certification (administration) ou sa décision (citoyen)
     TYPES = [
         (NOUVEAU, 'Nouveau signalement'),
         (STATUT, 'Changement de statut'),
@@ -44,6 +46,8 @@ class Notification(models.Model):
         (PAIEMENT, 'Paiement'),
         (REPONSE, 'Réponse du service'),
         (REMERCIEMENT, 'Remerciement du service'),
+        (MISSION, 'Mission'),
+        (CERTIFICATION, 'Signaleur certifié'),
     ]
 
     destinataire = models.ForeignKey(

@@ -1,0 +1,110 @@
+// Pages publiques des missions (liste et fiche)
+
+.page { padding-block: 2rem 2.5rem; }
+.tete { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+.tete p { margin-top: 0.35rem; max-width: 62ch; }
+
+// Les trois temps d'une participation
+.etapes { list-style: none; margin: 0 0 1.5rem; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
+.etapes li { display: flex; gap: 0.7rem; align-items: flex-start; padding: 0.8rem 1rem; border-radius: var(--r-m);
+  background: var(--surface); border: 1px solid var(--trait); font-size: var(--t-sm); color: var(--texte-2); }
+.etapes strong { color: var(--encre); }
+.num { flex-shrink: 0; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--signal); color: var(--encre); font-weight: 800; border: 2px solid var(--encre); }
+
+.onglets { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1rem; }
+.onglets button { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.45rem 0.85rem; border-radius: var(--r-rond);
+  border: 1.5px solid var(--trait); background: var(--surface); font-weight: 650; font-size: var(--t-sm); }
+.onglets button[aria-selected='true'] { border-color: var(--encre); background: var(--encre); color: white; }
+.onglets span { font-size: var(--t-xs); opacity: 0.8; }
+
+// Liste à gauche, carte des zones à droite
+.disposition { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.carte { position: sticky; top: 5.5rem; height: min(72vh, 620px); border-radius: var(--r-l); overflow: hidden;
+  border: 1px solid var(--trait); box-shadow: var(--ombre-1); }
+
+.missions { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.9rem; }
+.missions[aria-busy='true'] { opacity: 0.6; }
+.mission { position: relative; display: flex; flex-direction: column; gap: 0.7rem; padding: 1.1rem 1.2rem 1rem 1.45rem; overflow: hidden; }
+// Liseré de la couleur du service
+.mission::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 6px; background: var(--couleur); }
+.mission h2 { font-size: var(--t-lg); line-height: 1.25; }
+.mission h2 a { color: var(--encre); text-decoration: none; }
+.mission h2 a::after { content: ''; position: absolute; inset: 0; }
+.mission h2 a:hover { text-decoration: underline; }
+.mission h2 a:focus-visible { outline: none; }
+.mission:has(h2 a:focus-visible) { outline: 3px solid var(--signal); outline-offset: 2px; }
+.extrait { color: var(--texte-2); font-size: var(--t-sm); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+.haut { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.service { display: inline-flex; align-items: center; gap: 0.35rem; font-size: var(--t-xs); font-weight: 750; color: var(--texte-2); margin-right: auto; }
+.service ua-icone { color: var(--couleur); }
+.etat { padding: 0.12rem 0.6rem; border-radius: var(--r-rond); font-size: var(--t-xs); font-weight: 750; background: var(--gris-pale); color: var(--gris-texte); }
+.etat[data-ton='vert'] { background: var(--mangrove-pale); color: var(--mangrove-texte); }
+.etat[data-ton='bleu'] { background: var(--lagune-pale); color: var(--lagune-texte); }
+
+.faits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem 1rem; margin: 0; }
+.faits dt { font-size: var(--t-xs); color: var(--texte-3); font-weight: 650; }
+.faits dd { margin: 0; font-weight: 700; color: var(--encre); font-size: var(--t-sm); }
+.faits .bonus { color: var(--mangrove-texte); font-size: var(--t-md); font-weight: 800; }
+
+.bas { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+// Le code, comme un ticket à recopier
+.code { position: relative; z-index: 1; display: inline-flex; align-items: baseline; gap: 0.35rem; padding: 0.2rem 0.65rem;
+  border: 1.5px dashed var(--trait-fort); border-radius: var(--r-s); font-size: var(--t-xs); color: var(--texte-2); }
+.code strong { font-size: var(--t-sm); letter-spacing: 0.12em; color: var(--encre); }
+.pastille { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.15rem 0.6rem; border-radius: var(--r-rond);
+  font-size: var(--t-xs); font-weight: 700; }
+.pastille.certifies { background: var(--mangrove); color: #fff; }
+.pastille.moi { background: var(--signal-pale); color: var(--ambre-texte); }
+
+// --- Fiche ---
+.retour { display: inline-flex; align-items: center; gap: 0.35rem; margin-bottom: 1rem; font-size: var(--t-sm); font-weight: 650;
+  color: var(--texte-2); text-decoration: none; }
+.retour:hover { color: var(--encre); text-decoration: underline; }
+.tete-fiche { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1.25rem; padding-left: 1rem; border-left: 6px solid var(--couleur); }
+.tete-fiche .service { margin-right: 0; }
+.tete-fiche h1 { font-size: var(--t-2xl); line-height: 1.15; max-width: 30ch; }
+.code-grand { color: var(--texte-2); font-size: var(--t-sm); }
+.code-grand strong { display: inline-block; margin-left: 0.3rem; padding: 0.15rem 0.7rem; border: 2px dashed var(--encre); border-radius: var(--r-s);
+  font-size: var(--t-lg); letter-spacing: 0.16em; color: var(--encre); background: var(--signal-pale); }
+
+.grille-fiche { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(18rem, 1fr); gap: 1.25rem; align-items: start; }
+.colonne { display: grid; gap: 1.25rem; min-width: 0; }
+.colonne h2 { font-size: var(--t-lg); margin-bottom: 0.6rem; }
+.colonne h3 { font-size: var(--t-md); margin: 1.1rem 0 0.5rem; }
+.description, .bilan { white-space: pre-line; color: var(--texte); line-height: 1.55; }
+.bilan { padding: 0.7rem 0.9rem; border-radius: var(--r-m); background: var(--mangrove-pale); color: var(--mangrove-texte); }
+.types { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.types li { padding: 0.25rem 0.7rem; border-radius: var(--r-rond); background: var(--surface-2); font-size: var(--t-sm); font-weight: 600; }
+.carte-fiche { overflow: hidden; }
+.carte-fiche ua-carte { height: 340px; }
+.legende { padding: 0.6rem 1rem; font-size: var(--t-xs); border-top: 1px solid var(--trait); }
+
+.action { display: flex; flex-direction: column; gap: 0.9rem; }
+.action .faits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.gain { color: var(--texte-2); font-size: var(--t-sm); }
+.gain strong { display: block; font-size: 2.4rem; line-height: 1; font-weight: 800; color: var(--mangrove-texte); }
+.gain .texte-3 { display: block; margin-top: 0.2rem; font-size: var(--t-xs); }
+.participe { display: flex; align-items: center; gap: 0.45rem; font-weight: 700; color: var(--mangrove-texte); }
+.conditions { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; font-size: var(--t-sm); }
+.conditions li { display: flex; gap: 0.45rem; align-items: flex-start; color: var(--mangrove-texte); }
+.conditions li.manque { color: var(--laterite-texte); }
+.conditions ua-icone { flex-shrink: 0; margin-top: 0.15rem; }
+.envois { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.envois li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; padding-bottom: 0.6rem; border-bottom: 1px solid var(--trait); }
+.envois li:last-child { border-bottom: 0; padding-bottom: 0; }
+.envois a { flex: 1; min-width: 10rem; font-weight: 650; color: var(--encre); }
+.etat-envoi { padding: 0.1rem 0.55rem; border-radius: var(--r-rond); font-size: var(--t-xs); font-weight: 750; background: var(--signal-pale); color: var(--ambre-texte); }
+.etat-envoi[data-etat='validee'] { background: var(--mangrove-pale); color: var(--mangrove-texte); }
+.etat-envoi[data-etat='refusee'] { background: var(--laterite-pale); color: var(--laterite-texte); }
+.motif { flex-basis: 100%; font-size: var(--t-xs); color: var(--laterite-texte); }
+
+@media (max-width: 980px) {
+  .disposition, .grille-fiche { grid-template-columns: 1fr; }
+  .carte { position: relative; top: 0; height: 360px; order: -1; }
+}
+@media (max-width: 640px) {
+  .etapes { grid-template-columns: 1fr; }
+  .faits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
