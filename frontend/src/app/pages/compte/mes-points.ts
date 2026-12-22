@@ -140,6 +140,8 @@ const ICONES_BADGES: Record<string, string> = {
             <li><span>Réparation vérifiée avec une photo, une fois confirmée</span><strong class="chiffres">+{{ d.bareme.verification }}</strong></li>
             <li><span>Faux « résolu » démasqué : le service vous donne raison</span><strong class="chiffres">+{{ d.bareme.faux_resolu }}</strong></li>
             <li><span>Signalement décisif : grâce à vous, le service identifie le responsable d'un dégât</span><strong class="chiffres">+{{ d.bareme.decisif }}</strong></li>
+            <li><span>Signalement validé pour une <a routerLink="/missions">mission</a> : bonus fixé par le service</span><strong class="chiffres">+{{ d.bareme.mission_min }} à {{ d.bareme.mission_max }}</strong></li>
+            <li><span>Signaleur certifié : chaque problème résolu compte une fois et demie (sans cumul avec un quartier peu couvert)</span><strong class="chiffres">× 1,5</strong></li>
             <li><span>Chaque nouveau niveau</span><strong class="chiffres">+{{ bonusNiveaux() }}</strong></li>
           </ul>
           <p class="aide">

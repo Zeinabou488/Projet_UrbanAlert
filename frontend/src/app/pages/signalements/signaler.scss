@@ -686,3 +686,23 @@ legend { margin-bottom: 0.4rem; padding: 0; }
 .plaque { text-transform: uppercase; letter-spacing: 0.04em; }
 
 .cause-confidentiel { margin: 0; }
+
+// --- Lot 5 : missions ---
+.mission-choisie, .mission-proposee > div, .note-mission {
+  display: flex; align-items: flex-start; gap: 0.7rem; padding: 0.75rem 0.95rem; border-radius: var(--r-m);
+  background: var(--lagune-pale); color: var(--lagune-texte); font-size: var(--t-sm);
+}
+.mission-choisie { margin-top: 0.75rem; border: 1.5px solid var(--lagune); }
+.mission-choisie > div { flex: 1; display: flex; flex-direction: column; gap: 0.15rem; }
+.mission-choisie strong { color: var(--encre); }
+.mission-choisie.hors-zone { background: var(--laterite-pale); color: var(--laterite-texte); border-color: var(--laterite); }
+.mission-choisie ua-icone, .mission-proposee ua-icone, .note-mission ua-icone { flex-shrink: 0; margin-top: 0.1rem; }
+.mission-proposee { display: grid; gap: 0.5rem; margin-top: 0.75rem; }
+.mission-proposee > div { align-items: center; flex-wrap: wrap; }
+.mission-proposee span { flex: 1; min-width: 14rem; }
+.code-mission { margin-top: 0.75rem; }
+.code-mission summary { cursor: pointer; font-weight: 650; font-size: var(--t-sm); color: var(--lagune-texte); width: fit-content; }
+.code-mission .champ { margin-top: 0.6rem; max-width: 22rem; }
+.code-mission .code { text-transform: uppercase; letter-spacing: 0.14em; font-weight: 700; }
+.recap-mission { display: inline-flex; align-items: center; gap: 0.35rem; margin-top: 0.3rem; font-weight: 700; color: var(--lagune-texte); }
+.note-mission { max-width: 34rem; margin: 0 auto 1rem; text-align: left; }

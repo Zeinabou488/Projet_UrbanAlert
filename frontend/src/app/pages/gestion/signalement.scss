@@ -214,6 +214,18 @@
 
   &.sensible { background: var(--signal-pale); color: var(--ambre-texte); }
 
+  /* Signalement envoyé pour une mission (lot 5) */
+  &.mission {
+    align-items: center;
+    flex-wrap: wrap;
+    border: 1.5px solid color-mix(in srgb, var(--lagune) 35%, transparent);
+
+    > span { flex: 1; min-width: 16rem; }
+    .btn { flex-shrink: 0; }
+    &[data-etat='validee'] { background: var(--mangrove-pale); color: var(--mangrove-texte); border-color: color-mix(in srgb, var(--mangrove) 35%, transparent); }
+    &[data-etat='refusee'] { background: var(--surface-2); color: var(--texte-2); border-color: var(--trait); }
+  }
+
   /* Résolution contestée par un habitant (lot 3) */
   &.conteste {
     align-items: center;

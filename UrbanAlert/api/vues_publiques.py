@@ -218,7 +218,7 @@ def soumettre(request):
             "Les comptes des services suivent et traitent les signalements : "
             "ils n'en créent pas.", 403, 'interdit',
         )
-    form = SignalementForm(request.POST, request.FILES)
+    form = SignalementForm(request.POST, request.FILES, utilisateur=request.user)
     try:
         verifier_limite(request)
     except SoumissionRefusee as e:

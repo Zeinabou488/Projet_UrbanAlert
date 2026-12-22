@@ -2,20 +2,23 @@
 // SIGNALER UN PROBLÈME : assistant en 4 étapes
 // Quoi → Où → Détails → Vérification. Le brouillon (sans les photos)
 // est gardé dans l'onglet : un rechargement ne fait rien perdre.
+// Lot 5 : « Signaler pour cette mission » (?mission=CODE), proposition
+// automatique quand le repère tombe dans la zone d'une mission où le
+// citoyen a une place, ou code tapé à la main.
 // ==========================================
 
 import { HttpEventType } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { Api, SignalementEnvoye } from '../../core/api';
-import { CodeVehicule, ErreurApi, Position, SignalementProche } from '../../core/modeles';
+import { CodeVehicule, ErreurApi, MissionDuCitoyen, Position, SignalementProche } from '../../core/modeles';
 import { Notifications } from '../../core/notifications';
 import { ReferentielStore } from '../../core/referentiel';
 import { Session } from '../../core/session';
-import { Carte } from '../../partage/carte';
+import { Carte, CercleCarte } from '../../partage/carte';
 import { DepotPhotos } from '../../partage/depot-photos';
 import { DepotVideo } from '../../partage/depot-video';
 import { Pointeur } from '../../partage/animations';
@@ -42,6 +45,8 @@ interface Brouillon {
   /** Date et heure des faits (champ datetime-local : AAAA-MM-JJTHH:MM) */
   causeDate: string;
   causeRecit: string;
+  /** Lot 5 : code de la mission (vide : signalement ordinaire) */
+  mission: string;
 }
 
 // La gravité et l'urgence ne sont plus choisies par le citoyen :
@@ -49,8 +54,22 @@ interface Brouillon {
 const VIDE: Brouillon = {
   categorie: null, sousCategorie: null, titre: '', description: '', commune: null, quartier: null,
   adresse: '', position: null, anonyme: false,
-  causeConnue: false, causeVehicule: '', causePlaque: '', causeDate: '', causeRecit: '',
+  causeConnue: false, causeVehicule: '', causePlaque: '', causeDate: '', causeRecit: '', mission: '',
 };
+
+/** Code tapé en minuscules, avec un tiret ou des espaces : comme le serveur. */
+export function normaliserCode(code: string): string {
+  return code.replace(/[\s-]/g, '').toUpperCase();
+}
+
+/** Distance en mètres entre deux points (formule de haversine). */
+export function distanceM(a: Position, b: Position): number {
+  const rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad;
+  const dLng = (b.lng - a.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6_371_000 * Math.asin(Math.sqrt(h));
+}
 
 const RECIT_MAX = 500;
 
@@ -58,7 +77,7 @@ const DESCRIPTION_MIN = 15;
 
 /** Champ du serveur → étape où il se corrige. */
 const ETAPE_DU_CHAMP: Record<string, number> = {
-  sous_categorie: 0, titre: 0, description: 0, quartier: 1, latitude: 1, longitude: 1, adresse_manuelle: 1, __all__: 1,
+  sous_categorie: 0, titre: 0, description: 0, quartier: 1, latitude: 1, longitude: 1, adresse_manuelle: 1, __all__: 1, mission: 1,
   photos: 2, est_anonyme: 2,
   video: 2, cause_connue: 2, cause_vehicule: 2, cause_plaque: 2, cause_date: 2, cause_recit: 2,
 };
@@ -75,7 +94,34 @@ export class PageSignaler {
   private readonly notifications = inject(Notifications);
   protected readonly referentiel = inject(ReferentielStore);
   protected readonly session = inject(Session);
+  private readonly route = inject(ActivatedRoute);
   private readonly haut = viewChild<ElementRef<HTMLElement>>('haut');
+
+  // --- Lot 5 : missions ---
+  /** Missions ouvertes où le citoyen a une place */
+  protected readonly mesMissions = signal<MissionDuCitoyen[]>([]);
+  protected readonly codeMission = computed(() => normaliserCode(this.f().mission));
+  protected readonly missionChoisie = computed(() => this.mesMissions().find((m) => m.code === this.codeMission()) ?? null);
+  /** Missions dont la zone contient le repère, pour le type choisi */
+  protected readonly missionsDuLieu = computed(() => {
+    const { position, categorie, sousCategorie } = this.f();
+    if (!position) return [];
+    return this.mesMissions().filter(
+      (m) =>
+        distanceM(position, m.zone) <= m.zone.rayon_m &&
+        (!categorie || m.categorie_id === categorie) &&
+        (!sousCategorie || !m.sous_categories.length || m.sous_categories.includes(sousCategorie)),
+    );
+  });
+  protected readonly cerclesMissions = computed<CercleCarte[]>(() =>
+    this.mesMissions().map((m) => ({ ...m.zone, couleur: '#2563c9', titre: `Mission « ${m.titre} »`, actif: m.code === this.codeMission() })),
+  );
+  /** Le repère est hors de la zone de la mission choisie */
+  protected readonly horsMission = computed(() => {
+    const m = this.missionChoisie();
+    const p = this.f().position;
+    return !!m && !!p && distanceM(p, m.zone) > m.zone.rayon_m;
+  });
 
   protected readonly etapes = ['Le problème', 'Le lieu', 'Les détails', 'Vérification'];
   protected readonly etape = signal(0);
@@ -128,6 +174,21 @@ export class PageSignaler {
   /** Pas de date des faits dans le futur (minute près) */
   protected readonly maintenant = signal(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16));
   constructor() {
+    // « Signaler pour cette mission » : code dans l'adresse
+    const code = this.route.snapshot.queryParamMap.get('mission');
+    if (code) this.f.update((f) => ({ ...f, mission: normaliserCode(code).slice(0, 20) }));
+    // Missions du citoyen, dès que la session est connue
+    let chargees = false;
+    effect(() => {
+      const citoyen = !!this.session.utilisateur()?.gagne_des_points;
+      untracked(() => {
+        if (citoyen && !chargees) {
+          chargees = true;
+          this.chargerMissions();
+        }
+      });
+    });
+
     // Dès que le repère est posé : déjà signalé tout près ?
     effect(() => {
       const { position, categorie } = this.f();
@@ -140,6 +201,24 @@ export class PageSignaler {
         /* stockage indisponible (navigation privée) */
       }
     });
+  }
+
+  // --- Missions (lot 5) ---
+
+  private async chargerMissions() {
+    try {
+      const { missions } = await firstValueFrom(this.api.mesMissions());
+      this.mesMissions.set(missions);
+      // Mission demandée par l'adresse : service choisi d'avance
+      const m = this.missionChoisie();
+      if (m && !this.f().categorie) this.choisirCategorie(m.categorie_id);
+    } catch {
+      /* sans les missions, le formulaire reste utilisable (le code se tape à la main) */
+    }
+  }
+
+  protected choisirMission(code: string) {
+    this.maj('mission', code);
   }
 
   // --- Brouillon ---
@@ -318,6 +397,7 @@ export class PageSignaler {
     for (const photo of this.photos()) donnees.append('photos', photo, photo.name);
     const video = this.video();
     if (video) donnees.append('video', video, video.name);
+    if (this.codeMission()) donnees.append('mission', this.codeMission());
     if (this.causeOuverte()) {
       donnees.append('cause_connue', 'true');
       donnees.append('cause_vehicule', f.causeVehicule);

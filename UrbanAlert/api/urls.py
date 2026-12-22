@@ -6,6 +6,7 @@ from django.urls import path, re_path
 
 from . import vues_compte as compte
 from . import vues_gestion as gestion
+from . import vues_missions as missions
 from . import vues_publiques as public
 from . import vues_remuneration as remuneration
 from .outils import route_inconnue
@@ -53,6 +54,14 @@ urlpatterns = [
     path('portefeuille/demandes/<int:pk>/annulation/', remuneration.demande_annulation, name='api_annuler_paiement'),
     path('portefeuille/releve/', remuneration.releve, name='api_releve'),
 
+    # Missions et signaleurs certifiés (lot 5)
+    path('missions/', missions.missions, name='api_missions'),
+    path('missions/miennes/', missions.mes_missions, name='api_mes_missions'),
+    path('missions/<str:code>/', missions.mission, name='api_mission'),
+    path('missions/<str:code>/participation/', missions.participation, name='api_participation'),
+    path('certification/', missions.certification, name='api_certification'),
+    path('certification/attestation/', missions.attestation, name='api_attestation'),
+
     # Gestion (agents des services et administrateur général)
     path('gestion/tableau-de-bord/', gestion.tableau_de_bord, name='api_tableau_de_bord'),
     path('gestion/signalements/', gestion.signalements, name='api_gestion_signalements'),
@@ -82,6 +91,12 @@ urlpatterns = [
     path('gestion/paiements/', remuneration.paiements, name='api_paiements'),
     path('gestion/paiements/reglages/', remuneration.reglages_paiements, name='api_reglages_paiements'),
     path('gestion/paiements/<int:pk>/', remuneration.paiement, name='api_paiement'),
+    path('gestion/missions/', missions.gestion_missions, name='api_gestion_missions'),
+    path('gestion/missions/<int:pk>/', missions.gestion_mission, name='api_gestion_mission'),
+    path('gestion/missions/<int:pk>/cloture/', missions.gestion_mission_cloture, name='api_cloture_mission'),
+    path('gestion/contributions/<int:pk>/', missions.gestion_contribution, name='api_contribution'),
+    path('gestion/certifications/', missions.gestion_certifications, name='api_certifications'),
+    path('gestion/certifications/<int:pk>/', missions.gestion_certification, name='api_decision_certification'),
 
     # Toute autre adresse /api/... : 404 en JSON (jamais la page Angular)
     re_path(r'^(?P<chemin>.*)$', route_inconnue),

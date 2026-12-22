@@ -5,10 +5,11 @@
     <nav class="navigation" aria-label="Navigation principale" uaPastille>
       <a routerLink="/signalements" routerLinkActive="actif">Signalements</a>
       <a routerLink="/carte" routerLinkActive="actif">Carte</a>
+      <a routerLink="/missions" routerLinkActive="actif">Missions</a>
       <a routerLink="/transparence" routerLinkActive="actif">Transparence</a>
       <a routerLink="/classement" routerLinkActive="actif">Classement</a>
       @if (session.connecte() && session.peutSignaler()) {
-        <a routerLink="/mes-signalements" routerLinkActive="actif">Mes signalements</a>
+        <a routerLink="/mes-signalements" routerLinkActive="actif" class="lien-secondaire">Mes signalements</a>
       }
       @if (session.gestionnaire()) {
         <a routerLink="/gestion" class="lien-gestion"><ua-icone nom="tableau" [taille]="17" />Gestion</a>
@@ -36,6 +37,7 @@
               <a cdkMenuItem routerLink="/profil" fragment="points"><ua-icone nom="medaille" [taille]="18" />Mes points
                 <span class="menu-points chiffres">{{ u.points }}</span></a>
               <a cdkMenuItem routerLink="/portefeuille"><ua-icone nom="portefeuille" [taille]="18" />Mon portefeuille</a>
+              <a cdkMenuItem routerLink="/certification"><ua-icone nom="bouclier-ok" [taille]="18" />Signaleur certifié</a>
             }
             @if (!u.est_agent) {
               <a cdkMenuItem routerLink="/mes-signalements"><ua-icone nom="liste" [taille]="18" />Mes signalements</a>
@@ -67,6 +69,7 @@
       <a routerLink="/" [routerLinkActiveOptions]="{ exact: true }" routerLinkActive="actif"><ua-icone nom="maison" />Accueil</a>
       <a routerLink="/signalements" routerLinkActive="actif"><ua-icone nom="liste" />Signalements</a>
       <a routerLink="/carte" routerLinkActive="actif"><ua-icone nom="carte" />Carte</a>
+      <a routerLink="/missions" routerLinkActive="actif"><ua-icone nom="cible" />Missions</a>
       <a routerLink="/transparence" routerLinkActive="actif"><ua-icone nom="balance" />Transparence</a>
       <a routerLink="/classement" routerLinkActive="actif"><ua-icone nom="trophee" />Classement</a>
       @if (session.utilisateur(); as u) {
@@ -77,6 +80,7 @@
           @if (u.notifications_non_lues) { <span class="nb-mobile">{{ u.notifications_non_lues }}</span> }</a>
         @if (u.gagne_des_points) {
           <a routerLink="/portefeuille" routerLinkActive="actif"><ua-icone nom="portefeuille" />Mon portefeuille</a>
+          <a routerLink="/certification" routerLinkActive="actif"><ua-icone nom="bouclier-ok" />Signaleur certifié</a>
         }
         <a routerLink="/profil" routerLinkActive="actif"><ua-icone nom="utilisateur" />Mon profil</a>
         @if (u.est_gestionnaire) {
@@ -108,6 +112,7 @@
       }
       <a routerLink="/signalements">Parcourir les signalements</a>
       <a routerLink="/carte">Voir la carte</a>
+      <a routerLink="/missions">Missions de la ville</a>
       <a routerLink="/transparence">Résultats des services</a>
       <a routerLink="/classement">Classement des citoyens</a>
     </nav>

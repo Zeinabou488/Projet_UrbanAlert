@@ -86,7 +86,8 @@ import { DateLonguePipe, TempsRelatifPipe, NomServicePipe } from '../../partage/
     .pictogramme[data-type='nouveau'], .pictogramme[data-type='transfert'] { background: var(--lagune-pale); color: var(--lagune-texte); }
     .pictogramme[data-type='points'] { background: var(--signal-pale); color: var(--ambre-texte); }
     .pictogramme[data-type='remerciement'] { background: var(--mangrove-pale); color: var(--mangrove-texte); }
-    .pictogramme[data-type='reponse'] { background: var(--lagune-pale); color: var(--lagune-texte); }
+    .pictogramme[data-type='reponse'], .pictogramme[data-type='mission'] { background: var(--lagune-pale); color: var(--lagune-texte); }
+    .pictogramme[data-type='certification'], .pictogramme[data-type='paiement'] { background: var(--mangrove-pale); color: var(--mangrove-texte); }
     .texte { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.2rem; }
     .texte a { color: var(--encre); font-weight: 650; text-decoration: none; }
     .texte a:hover { text-decoration: underline; }

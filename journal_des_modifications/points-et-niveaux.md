@@ -16,6 +16,7 @@ historique qui sert de base à la rémunération (lot 4) : chaque ligne y est
 | **Réparation confirmée** (lot 3) : +3 pour une réparation vérifiée avec photo, +10 pour un faux « résolu » démasqué, badge Vérificateur, avantage Sentinelle. Détail : [reparation-confirmee.md](reparation-confirmee.md) | 20 décembre 2026 | `reparation-confirmee` | Fusionnée dans `main` (pull request #10) |
 | **Rémunération simulée** (lot 4) : points en attente ou disponibles, portefeuille, demandes de paiement (crédit, Orange Money, MTN MoMo, cagnotte de quartier), validation par l'administrateur général, relevé PDF. Détail : [remuneration-simulee.md](remuneration-simulee.md) | 21 décembre 2026 | `remuneration-simulee` | Fusionnée dans `main` (pull request #11) |
 | **Signalement décisif** (lot 4 bis) : +10 quand le signalement a permis d'identifier le responsable d'un dégât, avec un remerciement du service. Détail : [degats-et-conduites.md](degats-et-conduites.md) | 22 décembre 2026 | `degats-et-conduites` | Fusionnée dans `main` (pull request #12) |
+| **Missions et signaleur certifié** (lot 5) : bonus de mission (1 à 50 points par signalement validé par l'agent, disponible tout de suite) ; signaleur certifié (Gardien du quartier, fiabilité 95 %, charte, décision de l'administrateur général) : × 1,5 sur les problèmes résolus, sans cumul avec le quartier peu couvert. Détail : [missions-et-certifies.md](missions-et-certifies.md) | 22 décembre 2026 | `missions-et-certifies` | Pull request ouverte, en attente de l'accord d'Ibrahima |
 
 Toutes les règles de la deuxième étape ont été **décidées par Ibrahima** le
 19 décembre 2026 (il a pris mes propositions pour les questions Q1, Q2, Q5,
@@ -69,6 +70,8 @@ l'auteur : il ne peut pas gonfler ses points.
 | **Réparation vérifiée** : réponse « oui, c'est réparé » avec une photo prise sur place (lot 3) | +3 | Quand la réparation est confirmée (7 jours sans contestation, ou tous les invités ont dit oui) |
 | **Faux « résolu » démasqué** : réponse « non », photo à l'appui, et le service confirme la contestation (lot 3) | +10 | Quand le service confirme |
 | **Signalement décisif** : l'auteur a indiqué ce qui a causé le dégât (véhicule, plaque…) et le service confirme que le responsable est identifié (lot 4 bis) | +10, une seule fois, avec un message de remerciement | Quand l'agent coche « Responsable identifié » ; disponible tout de suite (le service a déjà vérifié). Rien n'est versé pour une simple dénonciation |
+| **Bonus de mission** : signalement envoyé pour une mission (dans le cercle, du type demandé) et **validé par l'agent** (lot 5) | +1 à +50, fixé par le service pour chaque mission | À la validation, **disponible tout de suite** |
+| **Signaleur certifié** (lot 5) : signalement envoyé pendant que son auteur est certifié | × 1,5 sur les points de résolution (25 → 38), **sans cumul** avec le quartier peu couvert | Calculé une fois, à l'envoi |
 
 Autres règles :
 
@@ -101,8 +104,8 @@ pour les deux derniers :
 | Habitant | dès l'inscription | — | — | Points à chaque problème résolu |
 | Vigilant | 20 | — | +5 | Niveau affiché à côté du nom |
 | Sentinelle | 40 | — | +10 | **Vérifie n'importe quelle réparation**, même sans l'avoir signalée ni confirmée (fait, lot 3) ; signaler un doublon (à faire) |
-| Gardien du quartier | 80 | 90 % | +25 | **Coche « signaleur vérifié »** à côté du nom (fait) ; ses signalements en tête de la file des services (lot 6) |
-| Pilier de la ville | 150 | 95 % | +50 | Ambassadeur de son quartier ; masquer un commentaire injurieux (à faire) ; missions (lot 5) |
+| Gardien du quartier | 80 | 90 % | +25 | **Coche « signaleur vérifié »** à côté du nom (fait) ; **peut demander la certification** avec une fiabilité de 95 % (fait, lot 5 : missions réservées, × 1,5, attestation, pastille « Certifié ») ; ses signalements en tête de la file des services (lot 6) |
+| Pilier de la ville | 150 | 95 % | +50 | Ambassadeur de son quartier ; masquer un commentaire injurieux (à faire). Les missions passent par la certification, ouverte dès Gardien du quartier (décision du 22 décembre) |
 
 Les avantages pas encore construits sont affichés avec la mention
 « bientôt ». Un bonus de niveau n'est versé qu'une fois : si la fiabilité

@@ -40,6 +40,11 @@ notifications. Faire d'abord une sauvegarde :
 mkdir -p sauvegardes && pg_dump -Fc -U postgres -f sauvegardes/alert-$(date +%F).dump alert
 ```
 
+**Après le `git pull` des missions et signaleurs certifiés** (lot 5),
+`migrate` applique 5 migrations, dont la nouvelle application `missions`
+(voir [missions-et-certifies.md](missions-et-certifies.md)). Rien à
+recalculer ; relancer `npm run build` pour les nouvelles pages.
+
 Le dossier `sauvegardes/` est ignoré par git (il contient des données
 personnelles). Le dossier `UrbanAlert/prive/` (rapports PDF, vidéos des
 signalements) l'est aussi : il est servi seulement par des vues qui vérifient
@@ -109,11 +114,11 @@ DJANGO_PORT=8001 npm start
 ## 5. Tests
 
 ```bash
-cd UrbanAlert && python manage.py test               # 175 tests Django
+cd UrbanAlert && python manage.py test               # 189 tests Django
 ```
 
 ```bash
-cd frontend && npx ng test --watch=false             # 22 tests Angular
+cd frontend && npx ng test --watch=false             # 31 tests Angular
 ```
 
 - Les tests Django créent puis détruisent une base `test_alert`. Si une
@@ -133,7 +138,7 @@ cd frontend && npx ng test --watch=false             # 22 tests Angular
 | `python manage.py nettoyer_donnees` | Simulation du nettoyage des données (voir [base-de-donnees.md](base-de-donnees.md)) |
 | `python manage.py nettoyer_donnees --appliquer` | Appliquer ce nettoyage |
 | `python manage.py check --deploy` | Vérifier les réglages de production |
-| `python manage.py generer_demo` | **Développement seulement :** comptes de test et environ 570 signalements d'août à décembre 2026 (voir [donnees-de-demonstration.md](donnees-de-demonstration.md)) |
+| `python manage.py generer_demo` | **Développement seulement :** comptes de test, environ 600 signalements d'août à décembre 2026 et 6 missions (voir [donnees-de-demonstration.md](donnees-de-demonstration.md)) |
 | `python manage.py generer_demo --supprimer` | Retirer ces données de démonstration |
 
 Les comptes des agents de service **ne se créent pas en ligne de

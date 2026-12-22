@@ -7,7 +7,9 @@
 # Cela vaut aussi pour ses commentaires sur son propre signalement.
 # ==========================================
 
-from points.services import fiabilite, gagne_des_points, niveau_de
+from missions.models import ContributionMission
+from missions.services import est_certifie, etat_mission, peut_gerer_mission, statut_certification
+from points.services import RANG_SIGNALEUR_VERIFIE, fiabilite, gagne_des_points, niveau_de
 from signalements.models import PhotoSignalement, Signalement
 
 LIBELLES_PRIORITE = dict(Signalement.PRIORITE_CHOICES)
@@ -55,7 +57,11 @@ def niveau_public(utilisateur):
     if utilisateur.points <= 0:
         return None
     n = niveau_de(utilisateur)
-    return {'code': n['code'], 'nom': n['nom'], 'verifie': n['verifie']}
+    return {
+        'code': n['code'], 'nom': n['nom'], 'verifie': n['verifie'],
+        # Lot 5 : la certification n'existe qu'à partir de Gardien (requête évitée sinon)
+        'certifie': n['rang'] >= RANG_SIGNALEUR_VERIFIE and est_certifie(utilisateur),
+    }
 
 
 def utilisateur_public(utilisateur):
@@ -92,6 +98,8 @@ def utilisateur_session(utilisateur):
         'gagne_des_points': gagne_des_points(utilisateur),
         'points': utilisateur.points,
         'niveau': niveau_de(utilisateur),
+        # Lot 5 : aucune, demandee, certifie, suspendue, refusee ou retiree
+        'certification': statut_certification(utilisateur) if gagne_des_points(utilisateur) else None,
     }
 
 
@@ -321,6 +329,8 @@ def detail_signalement(s, utilisateur, gestion=False, identite=False):
         'cause': cause_degat(s, utilisateur, gestion),
         'video': video(s, utilisateur, gestion),
         'reponses_service': reponses_service(s, gestion),
+        # Lot 5 : mission pour laquelle il a été envoyé
+        'mission': contribution_mission(s, utilisateur, gestion),
         'historique': [etape_historique(h, gestion) for h in historique],
         'commentaires': [
             commentaire(c, utilisateur, s, gestion, identite) for c in commentaires
@@ -331,6 +341,43 @@ def detail_signalement(s, utilisateur, gestion=False, identite=False):
 # ------------------------------------------
 # Lot 4 bis : dégâts causés par un tiers
 # ------------------------------------------
+
+def contribution_mission(s, utilisateur, gestion=False):
+    """
+    Lot 5 : mission du signalement. Le public ne la voit qu'une fois le
+    signalement validé ; l'auteur et le service voient aussi l'examen en cours
+    ou le refus (avec son motif).
+    """
+    try:
+        c = s.contribution_mission
+    except ContributionMission.DoesNotExist:
+        return None
+    m = c.mission
+    proche = gestion or est_auteur_de(s, utilisateur)
+    if not proche and c.etat != ContributionMission.VALIDEE:
+        return None
+    resultat = {'code': m.code, 'titre': m.titre}
+    if proche:
+        resultat |= {
+            'etat': c.etat,
+            'etat_libelle': c.get_etat_display(),
+            'bonus': c.bonus,
+            'motif_refus': c.motif_refus,
+            'date_decision': date_iso(c.date_decision),
+        }
+    if gestion:
+        validees = m.contributions.filter(etat=ContributionMission.VALIDEE).count()
+        resultat |= {
+            'id': c.pk,
+            'mission_id': m.pk,
+            'decidee_par': c.decidee_par.username if c.decidee_par_id else None,
+            'objectif': m.objectif,
+            'validees': validees,
+            'etat_mission': etat_mission(m, validees),
+            'peut_decider': c.etat == ContributionMission.A_VALIDER and peut_gerer_mission(utilisateur, m),
+        }
+    return resultat
+
 
 def est_auteur_de(s, utilisateur):
     return utilisateur.is_authenticated and s.utilisateur_id == utilisateur.pk

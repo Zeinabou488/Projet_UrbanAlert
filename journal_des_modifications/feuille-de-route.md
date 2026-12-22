@@ -19,7 +19,7 @@ dossier de présentation, pour personne, tant que l'outil n'est pas sûr.
 
 ## Ordre de travail validé
 
-Lots 1 à 4 bis (faits), puis lots 5 à 9.
+Lots 1 à 5 (faits), puis lots 6 à 9.
 
 | Lot | Contenu | État |
 |---|---|---|
@@ -28,7 +28,7 @@ Lots 1 à 4 bis (faits), puis lots 5 à 9.
 | 3 | Réparation confirmée par les habitants, contestation d'un faux « résolu » | ✅ Fusionné dans `main` (pull request #10) |
 | 4 | Rémunération simulée | ✅ Fusionné dans `main` (pull request #11) |
 | 4 bis | Dégâts causés par un tiers et conduites dangereuses : « Je sais ce qui a causé ce dégât », vidéo, suivi « casseur-payeur », réponse du service, signalement décisif, dossier PDF | ✅ Fusionné dans `main` (pull request #12), le 22 décembre 2026. Détail : [degats-et-conduites.md](degats-et-conduites.md) |
-| 5 | Missions et signaleurs certifiés | À faire |
+| 5 | Missions et signaleurs certifiés : missions sur une zone en cercle, code de mission, validation par l'agent, bonus disponible tout de suite, tableau de suivi ; signaleur certifié, × 1,5, attestation PDF | ✅ Fait le 22 décembre 2026 (branche `missions-et-certifies`, pull request ouverte, en attente de l'accord d'Ibrahima). Détail : [missions-et-certifies.md](missions-et-certifies.md) |
 | 6 | Rôles (administrateur de service, agent) et file de travail des agents | À faire |
 | 7 | Citoyens : profil public, alerte de quartier, suivi, recherche, partage, recherche près de soi, position automatique | À faire |
 | 8 | Administration : services, annonces de travaux, carte de chaleur, journal, réglages des points | À faire |
@@ -68,7 +68,7 @@ Fusionné dans `main` (pull request #9) : détail complet dans
 | 12 | ~~Vigilant : 5 photos au lieu de 3~~ : **retiré** | — |
 | 13 | **Sentinelle** : sa vérification d'une réparation compte ; il peut signaler un doublon | ✅ vérifie n'importe quelle réparation (lot 3) ; « signaler un doublon » à faire |
 | 14 | **Gardien du quartier**, fiable à 90 % : badge « signaleur vérifié », ses signalements passent en tête de la file | ✅ coche « signaleur vérifié » ; ⏳ tête de file au lot 6 |
-| 15 | **Pilier de la ville**, fiable à 95 % : ambassadeur de quartier (masque un commentaire injurieux, l'agent tranche), accès aux missions payées | ✅ titre d'ambassadeur ; ⏳ masquer un commentaire, missions (lot 5) |
+| 15 | **Pilier de la ville**, fiable à 95 % : ambassadeur de quartier (masque un commentaire injurieux, l'agent tranche), accès aux missions payées | ✅ titre d'ambassadeur ; ✅ missions (lot 5) : les missions réservées passent par la **certification**, ouverte dès **Gardien du quartier** (décision du 22 décembre) ; ⏳ masquer un commentaire |
 | — | **Seuils baissés** : Vigilant 25 points, Sentinelle 100, Gardien 250, Pilier : Q6. **Nombre de signalements résolus exigé** par niveau (20 pour Vigilant) : Q7. **Bonus à chaque passage de niveau** : Q8 | ✅ niveaux par résolus seulement (Q7) : 20, 40, 80, 150 ; bonus (Q8) |
 | 16 | **Badges** : premier problème résolu, 10 problèmes résolus, œil de lynx (10 exemplaires), toutes les communes, lève-tôt (avant 7 h), pompier (5 urgences résolues), fidèle (12 semaines), vérificateur (20 réparations vérifiées) | ✅ 8 badges (Vérificateur avec le lot 3) |
 | 17-19 | **Classements** : du mois (remis à zéro), de tous les temps, par commune, par quartier, par service | ✅ |
@@ -179,17 +179,31 @@ faciles à changer) :
   avec photo, titre, quartier et statut) reste au **lot 7**, comme prévu ;
   il peut être avancé si Ibrahima le souhaite.
 
-## Lot 5 : missions et signaleurs certifiés
+## Lot 5 : missions et signaleurs certifiés ✅
+
+**Fait le 22 décembre 2026** (branche `missions-et-certifies`) : le
+fonctionnement détaillé est dans [missions-et-certifies.md](missions-et-certifies.md).
 
 - **Missions** publiées par un service ou l'administrateur : zone sur la
-  carte, catégories acceptées, bonus par signalement validé, nombre de
-  places, date limite. Rattachement d'un signalement à une mission : Q16.
-- **Signaleur certifié** : niveau Pilier, fiabilité ≥ 95 %, charte
-  acceptée, validation par l'administrateur. Accès aux missions, barème plus
-  élevé (Q17), attestation d'engagement citoyen en PDF.
+  carte (**un cercle** : centre et rayon), types acceptés, bonus par
+  signalement validé, nombre de places, **objectif** (qui borne le budget),
+  date limite. Rattachement d'un signalement à une mission (Q16) : bouton,
+  proposition dans la zone et code court, les trois sont faits.
+- **Signaleur certifié** : fiabilité ≥ 95 %, charte acceptée, validation par
+  l'administrateur général. Missions réservées, barème × 1,5 sans cumul
+  (Q17), attestation d'engagement citoyen en PDF, pastille « Certifié ».
 - Pas de formulaires personnalisables pour l'instant (idée retirée par
   Ibrahima).
-- Tableau de suivi des missions : progression, carte, clôture, paiement.
+- Tableau de suivi des missions : progression, carte, validation et refus
+  avec motif, clôture avec bilan, paiement (points et GNF simulés).
+
+Trois choix faits par Ibrahima au début du lot (22 décembre 2026) :
+
+| Question | Réponse |
+|---|---|
+| Qui peut participer à une mission ? | **Le service choisit** pour chaque mission : les citoyens fiables (fiabilité ≥ 80 % ou pas encore mesurée) ou les signaleurs certifiés seulement |
+| À partir de quel niveau peut-on être certifié ? | **Gardien du quartier** (80 problèmes résolus), et non plus Pilier de la ville |
+| Quand le bonus de mission est-il gagné ? | Quand **l'agent valide** le signalement pour la mission ; il est disponible tout de suite |
 
 ## Lot 6 : rôles et file de travail
 

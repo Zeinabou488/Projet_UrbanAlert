@@ -25,7 +25,7 @@ import { Avatar, DateLonguePipe, NomServicePipe, TempsRelatifPipe, nomService } 
 import { ICONES_JOURNAL } from './tableau-de-bord';
 import { Traitement } from './traitement';
 
-type Fenetre = 'transfert' | 'doublon' | 'masquage' | 'contestation' | 'reponse' | null;
+type Fenetre = 'transfert' | 'doublon' | 'masquage' | 'contestation' | 'reponse' | 'mission' | null;
 
 const SUIVI_VIDE: SuiviDegat = {
   responsable_identifie: false, vehicule_immobilise: false, reparation_payee: false,
@@ -96,6 +96,7 @@ export class PageGestionSignalement {
         masquage: 'Masquer ce commentaire',
         contestation: 'Trancher la contestation',
         reponse: 'Masquer cette réponse du service',
+        mission: 'Refuser pour la mission',
       })[this.fenetre() ?? 'transfert'],
   );
 
@@ -311,6 +312,7 @@ export class PageGestionSignalement {
     if ((fenetre === 'masquage' || fenetre === 'reponse') && !this.motif().trim()) return this.erreurFenetre.set('Indiquez le motif du masquage.');
     if (fenetre === 'contestation' && !this.decision()) return this.erreurFenetre.set('Choisissez votre décision.');
     if (fenetre === 'contestation' && !this.motif().trim()) return this.erreurFenetre.set('Expliquez votre décision : l’habitant la recevra.');
+    if (fenetre === 'mission' && this.motif().trim().length < 5) return this.erreurFenetre.set('Indiquez le motif du refus (5 caractères au moins).');
 
     this.envoi.set(true);
     try {
@@ -335,6 +337,10 @@ export class PageGestionSignalement {
             ? 'Contestation confirmée : le signalement est rouvert, l’habitant gagne 10 points.'
             : 'Contestation refusée : l’habitant reçoit votre motif.',
         );
+      } else if (fenetre === 'mission') {
+        const r = await firstValueFrom(this.api.deciderContribution(s.mission!.id!, 'refuser', this.motif().trim()));
+        this.notifications.succes(r.message);
+        await this.charger(s.id);
       } else if (fenetre === 'reponse') {
         const r = this.reponseAMasquer();
         if (r) this.miseAJour(await firstValueFrom(this.api.masquerReponse(r.id, true, this.motif().trim())));
@@ -347,6 +353,23 @@ export class PageGestionSignalement {
       this.aMasquer.set(null);
     } catch (e) {
       this.erreurFenetre.set((e as ErreurApi).erreur);
+    } finally {
+      this.envoi.set(false);
+    }
+  }
+
+  // --- Lot 5 : signalement envoyé pour une mission ---
+
+  protected async validerMission() {
+    const s = this.s();
+    if (!s?.mission?.id || this.envoi()) return;
+    this.envoi.set(true);
+    try {
+      const r = await firstValueFrom(this.api.deciderContribution(s.mission.id, 'valider'));
+      this.notifications.succes(r.message);
+      await this.charger(s.id);
+    } catch (e) {
+      this.notifications.erreur((e as ErreurApi).erreur);
     } finally {
       this.envoi.set(false);
     }

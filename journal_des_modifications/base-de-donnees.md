@@ -33,6 +33,17 @@ python manage.py nettoyer_donnees        # simulation : affiche ce qui serait co
   base : une réparation ne peut être payée que par un responsable
   identifié. Rien à recalculer. Détail dans
   [degats-et-conduites.md](degats-et-conduites.md).
+- Les **missions et signaleurs certifiés** (lot 5) ajoutent 5 migrations :
+  `missions/0001` (nouvelle application : tables `Mission`, `Participation`,
+  `ContributionMission`, `Certification`), `signalements/0013`
+  (`auteur_certifie` : l'état de l'auteur à l'envoi, pour le × 1,5),
+  `points/0006` (bonus de mission), `notifications/0006` (mission,
+  certification), `moderation/0008` (action « mission » du journal).
+  Contraintes en base : rayon de 100 m à 5 km, bonus de 1 à 50, au moins
+  une place et un objectif d'au moins 1, **une place par citoyen et par
+  mission**, **une mission au plus par signalement**, **une certification
+  par citoyen**, numéro d'attestation unique. Rien à recalculer. Détail dans
+  [missions-et-certifies.md](missions-et-certifies.md).
 
 ---
 

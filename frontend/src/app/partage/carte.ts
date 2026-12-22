@@ -3,6 +3,8 @@
 // - mode « affichage » : repères des signalements (couleur de catégorie,
 //   onde rouge pour les urgences ouvertes), survol et sélection
 // - mode « choix » : l'utilisateur place un repère (limité à Conakry)
+// - cercles : zones des missions (lot 5) ; rayonChoix trace le cercle
+//   autour du repère placé (création d'une mission)
 // Le contenu des bulles est construit en DOM (jamais de HTML injecté).
 // ==========================================
 
@@ -36,6 +38,19 @@ const LIBELLES_STATUT: Record<string, string> = {
 
 const LIBELLES_PRIORITE: Record<string, string> = { faible: 'faible', moyen: 'moyenne', eleve: 'élevée' };
 const JOUR_MOIS = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' });
+
+/** Zone d'une mission : centre, rayon en mètres, lien vers sa fiche. */
+export interface CercleCarte {
+  lat: number;
+  lng: number;
+  rayon_m: number;
+  couleur: string;
+  titre?: string;
+  /** Adresse ouverte au clic (sinon le cercle laisse passer les clics) */
+  lien?: string;
+  /** Trait plein (mission ouverte) ; pointillé sinon */
+  actif?: boolean;
+}
 
 function couleurSure(couleur: string): string {
   return /^#[0-9a-f]{3,8}$/i.test(couleur) ? couleur : '#0f2a3d';
@@ -89,6 +104,12 @@ export class Carte {
    * le retard et l'échéance ; les repères en retard sont cerclés de rouge.
    */
   readonly espace = input<'public' | 'gestion'>('public');
+  /** Zones des missions (lot 5). */
+  readonly cercles = input<CercleCarte[]>([]);
+  /** Rayon en mètres du cercle tracé autour du repère choisi (null : aucun). */
+  readonly rayonChoix = input<number | null>(null);
+  /** Zone à montrer en entier (mission choisie dans « Signaler ») */
+  readonly cadrer = input<{ lat: number; lng: number; rayon_m: number } | null>(null);
 
   readonly survol = output<number | null>();
   readonly choix = output<Position>();
@@ -108,10 +129,13 @@ export class Carte {
 
   private carte?: L.Map;
   private couche = L.layerGroup();
+  private coucheCercles = L.layerGroup();
+  private cercleChoix?: L.Circle;
   private reperes = new globalThis.Map<number, L.Marker>();
   private repereChoix?: L.Marker;
   private premierAffichage = true;
   private recadrageEnAttente = false;
+  private zoneEnAttente: { lat: number; lng: number; rayon_m: number } | null = null;
 
   constructor() {
     afterNextRender(() => this.creer());
@@ -131,6 +155,33 @@ export class Carte {
       const position = this.position();
       untracked(() => this.placer(position, false));
     });
+
+    effect(() => {
+      const cercles = this.cercles();
+      untracked(() => this.dessinerCercles(cercles));
+    });
+
+    effect(() => {
+      const rayon = this.rayonChoix();
+      untracked(() => this.tracerRayon(rayon, true));
+    });
+
+    effect(() => {
+      const zone = this.cadrer();
+      untracked(() => this.cadrerZone(zone, true));
+    });
+  }
+
+  private cadrerZone(zone: { lat: number; lng: number; rayon_m: number } | null, animer: boolean) {
+    this.zoneEnAttente = null;
+    if (!this.carte || !zone) return;
+    // Carte masquée (étape pas encore affichée) : à faire quand elle apparaît
+    if (this.zone().nativeElement.clientWidth === 0) {
+      this.zoneEnAttente = zone;
+      return;
+    }
+    const cadre = L.latLng(zone.lat, zone.lng).toBounds(zone.rayon_m * 2).pad(0.15);
+    this.carte.fitBounds(cadre, { animate: animer, maxZoom: 16 });
   }
 
   private limites(): L.LatLngBounds | undefined {
@@ -162,6 +213,7 @@ export class Carte {
       referrerPolicy: 'strict-origin-when-cross-origin',
     } as L.TileLayerOptions).addTo(this.carte);
     this.carte.attributionControl.setPrefix(false);
+    this.coucheCercles.addTo(this.carte);
     this.couche.addTo(this.carte);
 
     // Molette active seulement après un clic (évite de « piéger » le défilement)
@@ -190,6 +242,7 @@ export class Carte {
         // Demandé pendant que la carte était masquée : à faire maintenant
         this.recadrer(this.points(), this.groupes(), true);
       }
+      if (this.zoneEnAttente && this.zone().nativeElement.clientWidth > 0) this.cadrerZone(this.zoneEnAttente, false);
     });
     observateur.observe(this.zone().nativeElement);
     this.detruire.onDestroy(() => {
@@ -197,8 +250,54 @@ export class Carte {
       this.carte?.remove();
     });
 
+    this.dessinerCercles(this.cercles());
     this.dessiner(this.points(), this.groupes());
     this.placer(this.position(), true);
+    if (!this.position()) this.cadrerZone(this.cadrer(), false);
+  }
+
+  private dessinerCercles(cercles: CercleCarte[]) {
+    if (!this.carte) return;
+    this.coucheCercles.clearLayers();
+    for (const c of cercles) {
+      const couleur = couleurSure(c.couleur);
+      const cercle = L.circle([c.lat, c.lng], {
+        radius: c.rayon_m,
+        color: couleur,
+        weight: c.actif === false ? 1.5 : 2.5,
+        dashArray: c.actif === false ? '6 6' : undefined,
+        fillColor: couleur,
+        fillOpacity: c.actif === false ? 0.06 : 0.14,
+        interactive: !!c.lien,
+        bubblingMouseEvents: !c.lien,
+      });
+      if (c.titre) cercle.bindTooltip(c.titre, { sticky: true, direction: 'top', className: 'bulle-cercle' });
+      if (c.lien) cercle.on('click', () => this.router.navigateByUrl(c.lien!));
+      cercle.addTo(this.coucheCercles);
+    }
+    if (!this.points().length && !this.groupes().length) this.recadrer([], []);
+  }
+
+  /** Cercle autour du repère choisi ; recadre si le cercle dépasse de la vue. */
+  private tracerRayon(rayon: number | null, recadrer: boolean) {
+    if (!this.carte) return;
+    const position = this.repereChoix?.getLatLng();
+    if (!rayon || !position) {
+      this.cercleChoix?.remove();
+      this.cercleChoix = undefined;
+      return;
+    }
+    const premier = !this.cercleChoix;
+    if (!this.cercleChoix) {
+      this.cercleChoix = L.circle(position, {
+        radius: rayon, color: '#0f2a3d', weight: 2, fillColor: '#ffc21a', fillOpacity: 0.2, interactive: false,
+      }).addTo(this.carte);
+    } else {
+      this.cercleChoix.setLatLng(position).setRadius(rayon);
+    }
+    if (recadrer && (premier || !this.carte.getBounds().contains(this.cercleChoix.getBounds()))) {
+      this.carte.fitBounds(this.cercleChoix.getBounds().pad(0.15), { animate: true, maxZoom: 16 });
+    }
   }
 
   private signalerZone() {
@@ -228,6 +327,7 @@ export class Carte {
     if (!position) {
       this.repereChoix?.remove();
       this.repereChoix = undefined;
+      this.tracerRayon(null, false);
       return;
     }
     const latlng = L.latLng(position.lat, position.lng);
@@ -244,7 +344,15 @@ export class Carte {
     } else {
       this.repereChoix.setLatLng(latlng);
     }
-    if (initial || this.mode() === 'affichage') {
+    const rayon = this.rayonChoix();
+    if (rayon) {
+      const nouveau = !this.cercleChoix;
+      this.tracerRayon(rayon, false);
+      const cadre = this.cercleChoix!.getBounds().pad(0.15);
+      if (initial) this.carte.fitBounds(cadre, { animate: false, maxZoom: 16 });
+      // Premier centre posé : on zoome sur la zone pour voir les rues couvertes
+      else if (nouveau || !this.carte.getBounds().contains(cadre)) this.carte.flyToBounds(cadre, { duration: 0.6, maxZoom: 16 });
+    } else if (initial || this.mode() === 'affichage') {
       this.carte.setView(latlng, Math.max(this.carte.getZoom(), 15), { animate: !initial });
     } else if (!this.carte.getBounds().pad(-0.15).contains(latlng)) {
       this.carte.flyTo(latlng, Math.max(this.carte.getZoom(), 15), { duration: 0.6 });
@@ -307,12 +415,15 @@ export class Carte {
 
   private recadrer(points: PointCarte[], groupes: GroupeCarte[] = [], forcer = false) {
     const positions = [...points, ...groupes].map((p) => [p.lat, p.lng] as L.LatLngTuple);
-    if (!this.carte || !positions.length || (!this.ajuster() && !forcer)) return;
+    const cercles = this.cercles();
+    if (!this.carte || (!positions.length && !cercles.length) || (!this.ajuster() && !forcer)) return;
     if (this.zone().nativeElement.clientWidth === 0) {
       this.recadrageEnAttente = true;
       return;
     }
-    const cadre = L.latLngBounds(positions);
+    const cadre = positions.length ? L.latLngBounds(positions) : L.latLngBounds([]);
+    // Les cercles des missions restent entiers dans la vue
+    for (const c of cercles) cadre.extend(L.latLng(c.lat, c.lng).toBounds(c.rayon_m * 2));
     const [haut, droite, bas, gauche] = this.marges();
     this.carte.fitBounds(cadre.pad(0.1), {
       maxZoom: 15,

@@ -289,3 +289,96 @@ REPONSES_GENERALES = [
     "Bonjour, l'intervention est programmée. Nous vous tiendrons informés de son avancement ici.",
     "Merci de votre patience : le matériel est commandé, les travaux commencent dès sa livraison.",
 ]
+
+
+# ------------------------------------------
+# Lot 5 : missions des services
+# (titre, description, service, types acceptés, commune, centre, rayon en m,
+# bonus, places, objectif, début, date limite, réservée aux certifiés, bilan ;
+# « envois » : signalements prévus dans la zone sur toute la durée)
+# Le début et la date limite sont des (mois, jour) de 2026 ; (1, x) = 2027.
+# ------------------------------------------
+MISSIONS = [
+    {
+        'titre': "Recenser les nids-de-poule de Ratoma avant les pluies",
+        'description': (
+            "Avant les grosses pluies, aidez la voirie à repérer chaque nid-de-poule et chaque "
+            "affaissement de chaussée autour de Hamdallaye et de Bambeto. Une photo par trou, "
+            "le repère bien placé : l'équipe de rebouchage partira de votre carte."
+        ),
+        'service': 'Routes et voirie',
+        'types': ['Nid-de-poule ou chaussée dégradée', 'Affaissement ou effondrement de chaussée',
+                  'Route en terre impraticable (boue, ravines)'],
+        'commune': 'Ratoma', 'centre': (9.5780, -13.6550), 'rayon_m': 1500, 'bonus': 5, 'places': 15, 'objectif': 15, 'envois': 15,
+        'debut': (8, 1), 'limite': (9, 15), 'certifies': False,
+        'bilan': "Merci à tous : les trous recensés ont servi à planifier le rebouchage de septembre.",
+    },
+    {
+        'titre': "Caniveaux bouchés et eau stagnante à Matoto",
+        'description': (
+            "Saison des pluies : signalez les caniveaux bouchés, les canaux obstrués et les flaques "
+            "qui ne sèchent pas autour de Matoto. Ce sont des gîtes à moustiques : chaque signalement "
+            "validé aide l'équipe de curage à passer au bon endroit."
+        ),
+        'service': 'Assainissement et drainage',
+        'types': ['Caniveau bouché', 'Canal de drainage obstrué', 'Eau stagnante (gîte à moustiques)',
+                  'Rue qui reste inondée après la pluie'],
+        'commune': 'Matoto', 'centre': (9.5720, -13.6020), 'rayon_m': 1800, 'bonus': 8, 'places': 20, 'objectif': 20, 'envois': 24,
+        'debut': (8, 10), 'limite': (9, 30), 'certifies': False,
+        'bilan': "Les canaux signalés ont été curés en priorité. Merci aux habitants de Matoto.",
+    },
+    {
+        'titre': "Lampadaires éteints à Kaloum",
+        'description': (
+            "Le service de l'éclairage fait le tour des lampadaires de Kaloum. Signalez ceux qui sont "
+            "éteints, cassés ou volés, et les rues restées sans lumière, de préférence le soir."
+        ),
+        'service': 'Électricité et éclairage public',
+        'types': ['Lampadaire éteint', 'Lampadaire endommagé ou volé', 'Rue sans éclairage public'],
+        'commune': 'Kaloum', 'centre': (9.5150, -13.7060), 'rayon_m': 1300, 'bonus': 4, 'places': 10, 'objectif': 12, 'envois': 11,
+        'debut': (10, 1), 'limite': (11, 30), 'certifies': False,
+        'bilan': "Recensement terminé : la liste des lampadaires à remplacer est transmise à l'EDG.",
+    },
+    {
+        'titre': "Dépôts sauvages d'ordures à Matam",
+        'description': (
+            "Avant les fêtes, la propreté urbaine veut faire disparaître les dépôts sauvages de Matam. "
+            "Signalez les tas d'ordures, les points de collecte qui débordent et les feux d'ordures."
+        ),
+        'service': 'Déchets et salubrité',
+        'types': ["Dépôt sauvage d'ordures", 'Point de collecte plein ou débordant', "Brûlage d'ordures"],
+        'commune': 'Matam', 'centre': (9.5470, -13.6480), 'rayon_m': 1500, 'bonus': 5, 'places': 12, 'objectif': 25, 'envois': 22,
+        'debut': (11, 15), 'limite': (1, 15), 'certifies': False, 'bilan': '',
+    },
+    {
+        'titre': "Trottoirs abîmés par les camions à Dixinn",
+        'description': (
+            "Des camions montent sur les trottoirs pour éviter les embouteillages. Signalez les trottoirs "
+            "cassés : si vous avez vu le véhicule, indiquez-le (« Je sais ce qui a causé ce dégât »)."
+        ),
+        'service': 'Routes et voirie',
+        'types': ['Trottoir dégradé ou absent'],
+        'commune': 'Dixinn', 'centre': (9.5400, -13.6790), 'rayon_m': 1500, 'bonus': 6, 'places': 10, 'objectif': 12, 'envois': 12,
+        'debut': (12, 1), 'limite': (1, 20), 'certifies': False, 'bilan': '',
+    },
+    {
+        'titre': "Fils électriques dangereux à Ratoma",
+        'description': (
+            "Mission réservée aux signaleurs certifiés : repérer les fils tombés, les câbles trop bas et "
+            "les poteaux penchés. Ne touchez à rien et restez à distance : une photo suffit."
+        ),
+        'service': 'Électricité et éclairage public',
+        'types': ['Fils électriques tombés ou à nu', 'Câbles trop bas au-dessus de la rue',
+                  'Poteau penché, cassé ou pourri'],
+        'commune': 'Ratoma', 'centre': (9.5950, -13.6400), 'rayon_m': 2000, 'bonus': 10, 'places': 8, 'objectif': 10, 'envois': 0,
+        'debut': (12, 5), 'limite': (1, 31), 'certifies': True, 'bilan': '',
+    },
+]
+PART_REFUS_MISSION = 0.08
+MOTIFS_REFUS_MISSION = [
+    "Photo trop floue pour vérifier le problème.",
+    "Le problème est déjà réparé sur la photo.",
+    "Ce n'est pas le type de problème recherché par la mission.",
+    "Même endroit qu'un signalement déjà validé pour la mission.",
+]
+MOTIF_REFUS_REJETE = "Le signalement a été rejeté par le service : il ne compte pas pour la mission."

@@ -238,3 +238,36 @@ Détail dans [degats-et-conduites.md](degats-et-conduites.md).
   l'auteur a indiqué une cause.
 - Cause, vidéos et réponses sont en lecture seule dans l'administration
   Django : on agit depuis l'espace de gestion, qui applique les règles.
+
+## 13. Missions et signaleurs certifiés (lot 5)
+
+Détail dans [missions-et-certifies.md](missions-et-certifies.md).
+
+- **Qui fait quoi** : un agent publie, valide et clôture les missions de
+  **son service** seulement (403 pour un autre service, 404 pour un numéro
+  inconnu) ; l'administrateur général agit sur toutes. **Seul
+  l'administrateur général** certifie, refuse ou retire une certification.
+  Les comptes des services ne prennent pas de place et ne sont jamais
+  certifiés.
+- **Pas de points sans contrôle** : le bonus n'est versé qu'après la
+  validation d'un agent, une seule fois par signalement, et jamais pour un
+  signalement rejeté ou retiré. Au-delà de l'objectif, la validation est
+  refusée : le budget d'une mission est borné.
+- **Pas de dépassement à deux clics** : places, validations et décisions de
+  certification verrouillent la ligne en base (`select_for_update`) ; deux
+  agents qui valident en même temps ne dépassent pas l'objectif, deux
+  citoyens ne prennent pas la dernière place ensemble.
+- **Un envoi pour une mission est vérifié sur le serveur** : place prise,
+  mission ouverte, type accepté, repère dans le cercle (distance calculée
+  sur le serveur, pas seulement sur la carte).
+- **Anonymat** : la liste publique et la fiche d'une mission ne disent
+  jamais qui participe. Dans le tableau de suivi, un envoi **anonyme** ne
+  montre pas son auteur à l'agent ; seul l'administrateur général le voit,
+  comme pour les autres signalements.
+- **Attestation PDF** : produite à la demande, pour le citoyen certifié
+  seulement (403 sinon), sans adresse ni téléphone.
+- **Certification suspendue** dès que la fiabilité repasse sous 95 % : les
+  avantages s'arrêtent tout de suite, sans action de l'administration.
+- Missions, places, envois et certifications sont en **lecture seule** dans
+  l'administration Django : on agit depuis l'espace de gestion, qui applique
+  les règles et prévient les citoyens.

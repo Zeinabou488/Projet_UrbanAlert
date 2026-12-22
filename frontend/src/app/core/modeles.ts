@@ -67,6 +67,8 @@ export interface NiveauPublic {
   nom: string;
   /** Gardien du quartier et au-delà : « signaleur vérifié » */
   verifie?: boolean;
+  /** Signaleur certifié (lot 5) : certification validée et fiabilité d'au moins 95 % */
+  certifie?: boolean;
 }
 
 export interface Niveau extends NiveauPublic {
@@ -99,6 +101,11 @@ export interface Bareme {
   faux_resolu: number;
   /** Signalement décisif : le responsable du dégât a été identifié (lot 4 bis) */
   decisif: number;
+  /** Signaleur certifié : × 1,5 sur la résolution, sans cumul avec un quartier peu couvert (lot 5) */
+  certifie: number;
+  /** Bonus d'un signalement de mission validé, fixé par le service */
+  mission_min: number;
+  mission_max: number;
 }
 
 export interface RegleNiveau {
@@ -214,6 +221,8 @@ export interface UtilisateurSession extends Utilisateur {
   gagne_des_points: boolean;
   points: number;
   niveau: Niveau;
+  /** Lot 5 : état de la certification du citoyen (null : compte d'un service) */
+  certification: StatutCertification | null;
 }
 
 export interface UtilisateurGestion extends Utilisateur {
@@ -415,6 +424,8 @@ export interface DetailSignalement extends ResumeSignalement {
   cause: CauseDegat | null;
   video: VideoSignalement | null;
   reponses_service: ReponseService[];
+  /** Lot 5 : mission pour laquelle il a été envoyé (le public : seulement une fois validé) */
+  mission: MissionDuSignalement | null;
 }
 
 export interface DetailPublic extends DetailSignalement {
@@ -674,7 +685,7 @@ export interface NotificationSite {
   id: number;
   type:
     | 'nouveau' | 'statut' | 'rejet' | 'suppression' | 'transfert' | 'doublon' | 'commentaire' | 'retard' | 'points'
-    | 'verification' | 'contestation' | 'paiement' | 'reponse' | 'remerciement';
+    | 'verification' | 'contestation' | 'paiement' | 'reponse' | 'remerciement' | 'mission' | 'certification';
   titre: string;
   message: string;
   lien: string;
@@ -857,4 +868,266 @@ export interface BilanRemuneration {
   citoyens: number;
   par_mois: { mois: string; libelle: string; total: number; dons: number; paiements: number; citoyens: number }[];
   cagnottes: { quartier: string; commune: string; total: number; dons: number }[];
+}
+
+// --- Missions et signaleurs certifiés (lot 5) ---
+
+/** ouverte ; complete : objectif atteint ; terminee : date limite passée ; cloturee : par le service */
+export type EtatMission = 'ouverte' | 'complete' | 'terminee' | 'cloturee';
+export type EtatContribution = 'a_valider' | 'validee' | 'refusee';
+/** suspendue : certifié, mais fiabilité passée sous 95 % (avantages en pause) */
+export type StatutCertification = 'aucune' | 'demandee' | 'certifie' | 'suspendue' | 'refusee' | 'retiree';
+
+/** Cercle sur la carte : centre et rayon en mètres. */
+export interface ZoneMission {
+  lat: number;
+  lng: number;
+  rayon_m: number;
+}
+
+export interface ConditionMission {
+  code: string;
+  rempli: boolean;
+  libelle: string;
+}
+
+export interface ReglesMissions {
+  fiabilite_missions: number;
+  fiabilite_certification: number;
+  bonus_min: number;
+  bonus_max: number;
+  rayon_min_m: number;
+  rayon_max_m: number;
+  places_max: number;
+  objectif_max: number;
+  duree_max_jours: number;
+  description_max: number;
+  /** GNF par point (rémunération simulée) */
+  valeur_point: number;
+}
+
+export interface ResumeMission {
+  id: number;
+  /** Code court à taper dans le formulaire « Signaler » */
+  code: string;
+  titre: string;
+  extrait: string;
+  service: Categorie;
+  zone: ZoneMission;
+  /** Types acceptés (vide : tous ceux du service) */
+  sous_categories: Lieu[];
+  bonus: number;
+  places: number;
+  participants: number;
+  places_restantes: number;
+  /** Signalements validés attendus */
+  objectif: number;
+  validees: number;
+  /** 0 à 100 */
+  progression: number;
+  date_creation: string;
+  date_limite: string;
+  date_cloture: string | null;
+  reservee_certifies: boolean;
+  etat: EtatMission;
+  etat_libelle: string;
+  ma_participation: boolean;
+}
+
+export interface ListeMissions {
+  etat: 'ouvertes' | 'terminees';
+  missions: ResumeMission[];
+  compteurs: { ouvertes: number; terminees: number };
+  regles: ReglesMissions;
+  certification: StatutCertification | null;
+}
+
+export interface EnvoiMission {
+  id: number;
+  titre: string;
+  etat: EtatContribution;
+  etat_libelle: string;
+  bonus: number;
+  motif_refus: string;
+  date: string;
+}
+
+export interface FicheMission {
+  mission: ResumeMission & { description: string; bilan: string; createur: string };
+  conditions: ConditionMission[];
+  peut_participer: boolean;
+  /** Possible tant que le citoyen n'a rien envoyé pour la mission */
+  peut_quitter: boolean;
+  mes_envois: EnvoiMission[];
+  /** Signalements validés pour la mission (publics) */
+  signalements: PointCarte[];
+  regles: ReglesMissions;
+  message?: string;
+}
+
+/** Mission où le citoyen a une place : proposée dans le formulaire « Signaler ». */
+export interface MissionDuCitoyen {
+  id: number;
+  code: string;
+  titre: string;
+  bonus: number;
+  categorie_id: number;
+  service: string;
+  sous_categories: number[];
+  zone: ZoneMission;
+  date_limite: string;
+}
+
+export interface MissionDuSignalement {
+  code: string;
+  titre: string;
+  // --- auteur et service ---
+  etat?: EtatContribution;
+  etat_libelle?: string;
+  bonus?: number;
+  motif_refus?: string;
+  date_decision?: string | null;
+  // --- service ---
+  id?: number;
+  mission_id?: number;
+  decidee_par?: string | null;
+  objectif?: number;
+  validees?: number;
+  etat_mission?: EtatMission;
+  peut_decider?: boolean;
+}
+
+export interface Certification {
+  statut: StatutCertification;
+  conditions: ConditionMission[];
+  peut_demander: boolean;
+  charte: string[];
+  version_charte: number;
+  motivation_max: number;
+  fiabilite: number | null;
+  fiabilite_minimum: number;
+  demande: {
+    date: string;
+    motivation: string;
+    motif: string;
+    date_decision: string | null;
+    numero: string;
+    certifie_le: string | null;
+  } | null;
+  /** Attestation PDF téléchargeable */
+  attestation: boolean;
+  message?: string;
+}
+
+export interface MissionGestion extends ResumeMission {
+  a_valider: number;
+}
+
+export interface ListeMissionsGestion {
+  missions: MissionGestion[];
+  regles: ReglesMissions;
+  /** Administrateur général : choisit le service de la mission */
+  peut_choisir_service: boolean;
+  service: Categorie | null;
+}
+
+export interface NouvelleMission {
+  titre: string;
+  description: string;
+  categorie: number | null;
+  sous_categories: number[];
+  latitude: number;
+  longitude: number;
+  rayon_m: number;
+  bonus: number;
+  places: number;
+  objectif: number;
+  /** AAAA-MM-JJ : la mission se termine ce jour-là à 23 h 59 */
+  date_limite: string;
+  reservee_certifies: boolean;
+}
+
+export interface ParticipantMission extends AuteurPublic {
+  inscrit_le: string;
+  fiabilite: number | null;
+  envoyes: number;
+  validees: number;
+}
+
+export interface ContributionGestion {
+  id: number;
+  etat: EtatContribution;
+  etat_libelle: string;
+  bonus: number;
+  date: string;
+  date_decision: string | null;
+  decidee_par: string | null;
+  motif_refus: string;
+  signalement: {
+    id: number;
+    titre: string;
+    statut: Statut;
+    sous_categorie: string;
+    quartier: string;
+    commune: string;
+    position: Position | null;
+    photo: string | null;
+    retire: boolean;
+    /** null : envoi anonyme (visible de l'administrateur général seulement) */
+    auteur: AuteurPublic | null;
+  };
+}
+
+export interface TableauMission {
+  mission: ResumeMission & {
+    description: string;
+    bilan: string;
+    createur: string | null;
+    cloturee_par: string | null;
+    a_valider: number;
+    refusees: number;
+  };
+  peut_gerer: boolean;
+  participants: ParticipantMission[];
+  contributions: ContributionGestion[];
+  paiement: { points_verses: number; budget_points: number; valeur_point: number; gnf_verses: number; gnf_budget: number };
+  message?: string;
+}
+
+export type FiltreCertifications = 'demandee' | 'certifie' | 'autres';
+
+export interface CertificationGestion {
+  id: number;
+  etat: 'demandee' | 'certifie' | 'refusee' | 'retiree';
+  etat_libelle: string;
+  statut: StatutCertification;
+  numero: string;
+  motivation: string;
+  motif: string;
+  date_demande: string;
+  date_decision: string | null;
+  certifie_le: string | null;
+  decidee_par: string | null;
+  citoyen: {
+    id: number;
+    username: string;
+    initiales: string;
+    photo: string | null;
+    niveau: Niveau;
+    fiabilite: { pourcentage: number | null; resolus: number; juges: number };
+    points: number;
+    email_verifie: boolean;
+    telephone_verifie: boolean;
+    est_actif: boolean;
+    date_creation: string;
+    rejetes: number;
+  };
+}
+
+export interface ListeCertifications {
+  etat: FiltreCertifications;
+  compteurs: Record<FiltreCertifications, number>;
+  certifications: CertificationGestion[];
+  fiabilite_minimum: number;
+  message?: string;
 }

@@ -23,6 +23,7 @@ class MouvementPoints(models.Model):
     VERIFICATION = 'verification'  # réparation vérifiée, photo à l'appui (résolution confirmée)
     FAUX_RESOLU = 'faux_resolu'    # contestation confirmée : le problème n'était pas réglé
     DECISIF = 'decisif'            # le signalement a permis d'identifier le responsable du dégât
+    MISSION = 'mission'            # lot 5 : signalement validé pour une mission (bonus de la mission)
     MOTIFS = [
         (RESOLUTION, 'Problème résolu'),
         (CONFIRMATION, 'Confirmation'),
@@ -35,6 +36,7 @@ class MouvementPoints(models.Model):
         (VERIFICATION, 'Réparation vérifiée'),
         (FAUX_RESOLU, 'Faux « résolu » démasqué'),
         (DECISIF, 'Signalement décisif'),
+        (MISSION, 'Mission'),
     ]
     # --- Nature : quel gain la ligne concerne (un retrait annule une nature précise) ---
     NATURES = [
@@ -46,6 +48,7 @@ class MouvementPoints(models.Model):
         (VERIFICATION, 'Vérification'),
         (FAUX_RESOLU, 'Faux « résolu »'),
         (DECISIF, 'Signalement décisif'),
+        (MISSION, 'Mission'),
     ]
 
     utilisateur = models.ForeignKey(
