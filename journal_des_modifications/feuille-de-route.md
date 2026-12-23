@@ -30,7 +30,7 @@ Lots 1 à 6 bis (faits), puis lots 7 à 9.
 | 4 bis | Dégâts causés par un tiers et conduites dangereuses : « Je sais ce qui a causé ce dégât », vidéo, suivi « casseur-payeur », réponse du service, signalement décisif, dossier PDF | ✅ Fusionné dans `main` (pull request #12), le 22 décembre 2026. Détail : [degats-et-conduites.md](degats-et-conduites.md) |
 | 5 | Missions et signaleurs certifiés : missions sur une zone en cercle, code de mission, validation par l'agent, bonus disponible tout de suite, tableau de suivi ; signaleur certifié, × 1,5, attestation PDF | ✅ Fusionné dans `main` (pull request #13), le 22 décembre 2026. Détail : [missions-et-certifies.md](missions-et-certifies.md) |
 | 6 | Rôles (administrateur de service, agent) et file de travail : « Je m'en occupe », un seul agent par dossier, « Confier à… », « Je suis sur place » à moins de 200 m, contestations tranchées par l'administrateur du service, signaleurs vérifiés en tête de file, Mon équipe et mot de passe provisoire | ✅ Fusionné dans `main` (pull request #14), le 23 décembre 2026. Détail : [roles-et-file.md](roles-et-file.md) |
-| 6 bis | Confort de la file : aperçu à droite de la liste, sélection multiple, feuille de tournée, notes internes, réponses types, export CSV, photo prise avec l'appareil ; l'administrateur du service confie, l'agent accepte ou refuse | ✅ Fait le 23 décembre 2026 (branche `roles-et-file-suite`, pull request #15). Détail : [confort-de-la-file.md](confort-de-la-file.md) |
+| 6 bis | Confort de la file : aperçu à droite de la liste, sélection multiple, feuille de tournée, notes internes, réponses types, export CSV, photo prise avec l'appareil ; l'administrateur du service confie, l'agent accepte ou refuse | ✅ Fusionné dans `main` (pull request #15), le 23 décembre 2026. Détail : [confort-de-la-file.md](confort-de-la-file.md) |
 | 7 | Citoyens : profil public, alerte de quartier, suivi, recherche, partage, recherche près de soi, position automatique | À faire |
 | 8 | Administration : services, annonces de travaux, carte de chaleur, journal, réglages des points | À faire |
 | 9 | Design | À faire |
@@ -235,7 +235,7 @@ avec trois autres choix : accès des agents par **mot de passe provisoire**,
 - ✅ Contestations tranchées par l'administrateur du service (Q4) ;
   signaleurs vérifiés en tête de file (point 14 du lot 2).
 
-**Lot 6 bis (fait le 23 décembre 2026)** : aperçu à droite de la liste,
+**Lot 6 bis (fait, fusionné par la pull request #15 le 23 décembre 2026)** : aperçu à droite de la liste,
 sélection multiple, feuille de tournée (page avec carte et PDF avec QR
 codes), notes internes, réponses types (fournies par service, modifiables
 par l'administrateur du service), export CSV, photo prise avec l'appareil ;
