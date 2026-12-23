@@ -946,7 +946,17 @@ def delai(request, pk):
 @api('GET', acces='responsable')
 def statistiques(request):
     utilisateur = request.user
-    tous = perimetre(utilisateur)
+    # Lot 9 : une période (?date_debut=&date_fin=, jours de création compris)
+    form = FiltreSignalementForm(request.GET)
+    if not form.is_valid():
+        return erreurs_formulaire(form, "La période est invalide.")
+    debut, fin = form.cleaned_data.get('date_debut'), form.cleaned_data.get('date_fin')
+    periode = {}
+    if debut:
+        periode['date_creation__date__gte'] = debut
+    if fin:
+        periode['date_creation__date__lte'] = fin
+    tous = perimetre(utilisateur).filter(**periode)
     compteurs = compteurs_statuts(tous)
     service = service_de(utilisateur)
 
@@ -955,7 +965,10 @@ def statistiques(request):
             {'id': s.pk, 'nom': s.nom, 'couleur': service.couleur, 'icone': service.icone,
              'service': service.service, 'nb': s.nb}
             for s in SousCategorie.objects.filter(categorie=service).annotate(
-                nb=Count('signalements', filter=Q(signalements__date_suppression__isnull=True))
+                nb=Count('signalements', filter=Q(
+                    signalements__date_suppression__isnull=True,
+                    **{f'signalements__{cle}': valeur for cle, valeur in periode.items()},
+                ))
             ).filter(nb__gt=0).order_by('-nb', 'ordre')
         ]
     else:
@@ -964,7 +977,10 @@ def statistiques(request):
             for c in CategorieProbleme.objects.annotate(
                 nb=Count(
                     'sous_categories__signalements',
-                    filter=Q(sous_categories__signalements__date_suppression__isnull=True),
+                    filter=Q(
+                        sous_categories__signalements__date_suppression__isnull=True,
+                        **{f'sous_categories__signalements__{cle}': valeur for cle, valeur in periode.items()},
+                    ),
                 )
             ).order_by('-nb', 'ordre')
         ]
@@ -1001,6 +1017,7 @@ def statistiques(request):
 
     return JsonResponse({
         'service': ser.categorie(service) if service else None,
+        'periode': {'debut': debut.isoformat() if debut else None, 'fin': fin.isoformat() if fin else None},
         'compteurs': {
             **compteurs,
             'taux_resolution': taux_resolution(

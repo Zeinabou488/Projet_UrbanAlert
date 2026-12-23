@@ -102,12 +102,14 @@ Réglé : le titre de l'accueil n'est plus lu deux fois ; les liens du pied
 de page font au moins 28 px de haut ; la page `/signalements` a un titre de
 niveau 2 avant ses fiches ; le formulaire ne demande plus la priorité ; en
 téléphone, l'en-tête tient dans 375 px (le menu ☰ reprend les liens du
-compte).
+compte). Recherche rapide dans l'en-tête (« / », lot 7). Lot 9
+([design.md](design.md)) : photos de démonstration dessinées par type de
+problème, périodes rapides et calendrier aux couleurs du site, file
+Confort / Compact, mini-carte des dossiers ouverts sur le tableau de bord.
 
 Reste à faire :
 
 - Rien n'est prévu pour un réseau coupé (seul le brouillon est conservé).
-- Pas de recherche rapide dans l'en-tête.
 - La direction « plateforme nationale » (`maquettes/`, hors git) attend une
   décision.
 
@@ -118,7 +120,7 @@ Reste à faire :
   pour les photos et HTTPS, taille maximale des envois, sauvegardes
   automatiques de la base, tâche planifiée pour `alerter_retards`.
 - Pas d'intégration continue : rien ne lance les tests à chaque push.
-- Tests de l'interface trop légers (6), aucun test de parcours complet.
+- Tests de l'interface encore légers (52), aucun test de parcours complet.
 - Pas de suivi des erreurs en production (Sentry ou équivalent).
 
 ## 7. Fonctionnalités
@@ -133,10 +135,10 @@ est dans [feuille-de-route.md](feuille-de-route.md).
 | ★★★ | Photo « après » à la résolution (avant / après) | ✅ Fait, obligatoire pour « résolu » |
 | ★★★ | Affectation à un service, délai cible, alerte de retard | ✅ Fait |
 | ★★ | Transparence par commune et par service | ✅ Fait (page publique) |
-| ★★ | Carte : regroupement des points | ✅ Fait ; zones chaudes à venir |
+| ★★ | Carte : regroupement des points | ✅ Fait ; carte de chaleur faite au lot 8 |
 | ★★ | Application installable et envoi hors ligne (PWA) | À faire |
-| ★★ | Suivre un signalement dont on n'est pas l'auteur | En partie : ceux qu'on a soutenus préviennent à la résolution |
-| ★★ | Export CSV pour les services, double authentification pour l'équipe | À faire |
+| ★★ | Suivre un signalement dont on n'est pas l'auteur | ✅ Fait (lot 7) |
+| ★★ | Export CSV pour les services, double authentification pour l'équipe | Export CSV fait (lot 6 bis) ; double authentification à faire |
 | ★ | Signalement par WhatsApp, SMS ou USSD | À faire |
 | ★ | Description vocale, langues nationales (pular, malinké, soussou) | À faire |
 | ★ | Catégorie suggérée à partir de la photo ou du texte | À faire |

@@ -15,7 +15,7 @@ import { Api } from '../../core/api';
 import { CodePriorite, CodeStatut, EtatCarte, GroupeCarte, PointCarte, ZoneCarte } from '../../core/modeles';
 import { ReferentielStore } from '../../core/referentiel';
 import { Session } from '../../core/session';
-import { Carte } from '../../partage/carte';
+import { Carte, lireVue } from '../../partage/carte';
 import { PointChaleur } from '../../partage/chaleur';
 import { Icone } from '../../partage/icone';
 import { NomServicePipe, PlurielPipe } from '../../partage/outils';
@@ -188,7 +188,8 @@ const LISTE_MAX = 80;
       <div class="zone-carte">
         <ua-carte class="carte" espace="gestion" coinZoom="topright" [points]="chaleurActive() ? [] : pointsColores()" [groupes]="chaleurActive() ? [] : groupes()"
           [chaleur]="chaleurActive() ? chaleur() : null"
-          [selection]="selection()" [ajuster]="premierChargement()" (zoneChange)="zone.set($event)" (survol)="survole.set($event)"
+          [selection]="selection()" [ajuster]="premierChargement() && !vueDemandee" [centre]="vueDemandee?.centre ?? null" [zoom]="vueDemandee?.zoom ?? 12"
+          (zoneChange)="zone.set($event)" (survol)="survole.set($event)"
           libelle="Carte des signalements à traiter" />
 
         <div class="legende" aria-label="Légende">
@@ -215,6 +216,8 @@ export class PageCarteGestion {
   protected readonly etats = ETATS;
 
   private readonly parametres = inject(ActivatedRoute).snapshot.queryParamMap;
+  /** Lot 9 : ouverte depuis une pastille de la mini-carte du tableau de bord (?lat=&lng=&zoom=) */
+  protected readonly vueDemandee = lireVue(this.parametres);
   protected readonly etat = signal<EtatCarte>(
     ETATS.some((e) => e.code === this.parametres.get('etat')) ? (this.parametres.get('etat') as EtatCarte) : 'ouverts',
   );

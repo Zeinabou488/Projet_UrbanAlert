@@ -18,7 +18,7 @@ import {
   Truck, Video, HeartHandshake, MessageSquareQuote, FileDown,
   Target, Flag, ScrollText, UserCheck, UserMinus, MapPinCheck, Copy as CopyIcon,
   StickyNote, SquareCheck, FileSpreadsheet, PanelRight, Printer, MessageSquareText, ListChecks, UserRoundX,
-  BellRing, BellOff, Link, Share2,
+  BellRing, BellOff, Link, Share2, Rows2, Rows4,
 } from 'lucide';
 
 type NoeudIcone = [string, Record<string, string | number | undefined>][];
@@ -52,6 +52,8 @@ const ICONES: Record<string, NoeudIcone> = {
   'texte-type': MessageSquareText, tournee: ListChecks, refuser: UserRoundX,
   // Lot 7 : suivre, alertes de quartier, partage
   'cloche-active': BellRing, 'cloche-barree': BellOff, lien: Link, partager: Share2,
+  // Lot 9 : densité de la file
+  confort: Rows2, compact: Rows4,
 };
 
 /** Icône Font Awesome enregistrée en base (catégories) → icône Lucide. */

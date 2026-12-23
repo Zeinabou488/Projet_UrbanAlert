@@ -5,16 +5,17 @@
 
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { ChartConfiguration } from 'chart.js';
 import { firstValueFrom } from 'rxjs';
 
 import { Api } from '../../core/api';
-import { TableauDeBord } from '../../core/modeles';
+import { CarteGestion, CodeStatut, TableauDeBord } from '../../core/modeles';
 import { Session } from '../../core/session';
 import { Apparition, Compteur, Pointeur } from '../../partage/animations';
 import { BadgeStatut, PuceCategorie } from '../../partage/badges';
 import { EtatVide, MessageErreur } from '../../partage/elements';
+import { Carte } from '../../partage/carte';
 import { Graphique } from '../../partage/graphique';
 import { Icone } from '../../partage/icone';
 import { Avatar, PlurielPipe, TempsRelatifPipe, NomServicePipe } from '../../partage/outils';
@@ -27,12 +28,15 @@ export const ICONES_JOURNAL: Record<string, string> = {
   prise_en_charge: 'prendre', sur_place: 'sur-place',
 };
 
+/** Couleurs des statuts ouverts : celles des badges et de la carte de gestion */
+const COULEURS_OUVERTS: Partial<Record<CodeStatut, string>> = { en_attente: '#c58a00', en_cours: '#2563c9' };
+
 @Component({
   selector: 'ua-page-tableau-de-bord',
   imports: [
     NomServicePipe,
     RouterLink, BadgeStatut, PuceCategorie, EtatVide, MessageErreur, Graphique, Icone, TempsRelatifPipe, PlurielPipe,
-    DecimalPipe, Apparition, Compteur, Pointeur, Avatar,
+    DecimalPipe, Apparition, Compteur, Pointeur, Avatar, Carte,
   ],
   templateUrl: './tableau-de-bord.html',
   styleUrl: './gestion.scss',
@@ -59,11 +63,22 @@ export const ICONES_JOURNAL: Record<string, string> = {
     .nom-service small { display: block; color: var(--texte-3); font-weight: 500; font-size: var(--t-xs); }
     .alerte-retard { color: var(--laterite-texte); font-weight: 800; }
     .sans-agent { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--laterite-texte); font-weight: 700; white-space: nowrap; }
+    /* Lot 9 : mini-carte */
+    .fond-mini-carte { height: 250px; margin: 0 1.1rem; border-radius: var(--r-m); overflow: hidden; background: var(--surface-2); }
+    .fond-mini-carte ua-carte { display: block; height: 100%; }
+    .legende-mini { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.9rem; margin: 0; padding: 0.7rem 1.1rem 0.9rem;
+      color: var(--texte-2); font-size: var(--t-xs); font-weight: 600; }
+    .legende-mini span { display: inline-flex; align-items: center; gap: 0.35rem; }
+    .legende-mini i { width: 10px; height: 10px; border-radius: 50%; background: var(--c, var(--encre)); }
+    .legende-mini i.retard { background: var(--surface); box-shadow: inset 0 0 0 2.5px var(--laterite); }
+    .legende-mini i.urgence { background: none; box-shadow: 0 0 0 2px var(--laterite), inset 0 0 0 3px var(--surface), inset 0 0 0 10px var(--laterite); }
+    .total-mini { margin-left: auto; color: var(--texte); }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PageTableauDeBord {
   private readonly api = inject(Api);
+  private readonly router = inject(Router);
   protected readonly session = inject(Session);
   protected readonly d = signal<TableauDeBord | null>(null);
   protected readonly erreur = signal('');
@@ -102,12 +117,35 @@ export class PageTableauDeBord {
 
   protected readonly maxCommune = computed(() => Math.max(1, ...(this.d()?.par_commune ?? []).map((c) => c.nb)));
 
+  /** Lot 9 : mini-carte des dossiers ouverts, en couleur de statut (comme la carte de gestion) */
+  protected readonly carte = signal<CarteGestion | null>(null);
+  protected readonly pointsCarte = computed(() =>
+    (this.carte()?.points ?? []).map((p) => ({ ...p, couleur: COULEURS_OUVERTS[p.statut] ?? p.couleur })),
+  );
+
   constructor() {
     this.charger();
   }
 
+  /** Un repère de la mini-carte : le dossier */
+  protected ouvrirDossier(id: number) {
+    this.router.navigate(['/gestion/signalements', id]);
+  }
+
+  /** Une pastille de la mini-carte : la carte de gestion, au niveau du quartier */
+  protected ouvrirCarte(vue: { lat: number; lng: number; zoom: number }) {
+    this.router.navigate(['/gestion/carte'], {
+      queryParams: { lat: vue.lat.toFixed(5), lng: vue.lng.toFixed(5), zoom: Math.max(vue.zoom, 14) },
+    });
+  }
+
   protected async charger() {
     this.erreur.set('');
+    // La mini-carte se charge à part : le tableau de bord ne l'attend pas
+    firstValueFrom(this.api.carteGestion({ etat: 'ouverts' })).then(
+      (c) => this.carte.set(c),
+      () => this.carte.set(null),
+    );
     try {
       this.d.set(await firstValueFrom(this.api.tableauDeBord()));
     } catch (e) {

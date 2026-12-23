@@ -144,13 +144,13 @@ et le rôle. Voir [roles-et-file.md](roles-et-file.md).
 
 | Adresse | Page |
 |---|---|
-| `/gestion` | Tableau de bord : bouton **« Voir sur la carte »**, panneau **« Résolutions contestées »** quand il y en a, compteurs (dont **en retard**), nouveaux signalements sur 14 jours, urgences, **retards**, répartition par commune, journal des actions ; pour l'administrateur, **tableau des 9 services** (ouverts, retards, résolus, dans les délais, équipe) avec un lien **« Créer son compte »** pour un service sans compte ; **lot 6** : bloc **« Mes dossiers »** pour l'agent (ouverts, en retard, sans personne, liste), bloc **« L'équipe »** pour l'administrateur du service (charge de chaque agent) ; **lot 6 bis** : « N proposés à vous » pour l'agent, bloc **« Répartition des dossiers »** pour l'administrateur (sans personne, en attente de réponse, refusés à réattribuer) |
-| `/gestion/signalements` | **« Mon service / Tous les services »** (agents), **lot 6** : **« Tous les dossiers / Mes dossiers / Non pris en charge »** avec leurs nombres et « Dossiers d'un agent… » (administrateur du service), qui a le dossier **sous le statut** (ou « Personne »), pastille « Vérifié » (signaleur vérifié, en tête de file) ; onglets par statut, filtres, puce « En retard », ligne « N signalements » avec le tri à droite (dont « Échéance la plus proche »), colonne échéance ; menu « Traiter » (avec **« Je m'en occupe »** pour un agent, rejeter et supprimer pour l'administrateur seulement) sur les lignes de son service, œil « lecture seule » sur les autres ; **lot 6 bis** : pastilles **« Proposés à moi » / « Proposés »** et **« Refusés »**, « À accepter », « Proposé à … », « Refusé par … » sous le statut, nombre de notes, **cases à cocher** et **barre d'actions groupées** collée en bas (Je m'en occupe, Accepter, Refuser, Rendre, Confier à…, Remettre dans la file, Feuille de tournée, Export CSV), bouton **« Exporter (CSV) »** pour toute la file filtrée, **aperçu à droite** à partir de 1 280 pixels (`apercu.ts`), colonnes masquées selon la place réelle du tableau (requêtes de conteneur) : plus de débordement à 1 024 pixels |
-| `/gestion/carte` | **Carte de gestion** (voir § 6) : les signalements du service là où ils sont, liste de la zone affichée, filtres d'état (dont **« Contestés »**), de type et de priorité, couleur par statut, priorité ou service |
+| `/gestion` | Tableau de bord : bouton **« Voir sur la carte »**, panneau **« Résolutions contestées »** quand il y en a, compteurs (dont **en retard**), nouveaux signalements sur 14 jours, urgences, **retards**, répartition par commune, journal des actions ; pour l'administrateur, **tableau des 9 services** (ouverts, retards, résolus, dans les délais, équipe) avec un lien **« Créer son compte »** pour un service sans compte ; **lot 6** : bloc **« Mes dossiers »** pour l'agent (ouverts, en retard, sans personne, liste), bloc **« L'équipe »** pour l'administrateur du service (charge de chaque agent) ; **lot 6 bis** : « N proposés à vous » pour l'agent, bloc **« Répartition des dossiers »** pour l'administrateur (sans personne, en attente de réponse, refusés à réattribuer) ; **lot 9** : **mini-carte « Dossiers ouverts »** en tête de la colonne de droite (en attente en ambre, en cours en bleu, urgences et retards marqués, légende et total ; un clic sur un repère ouvre le dossier, sur un groupe la carte de gestion centrée dessus, « Agrandir » ouvre la carte de gestion) |
+| `/gestion/signalements` | **« Mon service / Tous les services »** (agents), **lot 6** : **« Tous les dossiers / Mes dossiers / Non pris en charge »** avec leurs nombres et « Dossiers d'un agent… » (administrateur du service), qui a le dossier **sous le statut** (ou « Personne »), pastille « Vérifié » (signaleur vérifié, en tête de file) ; onglets par statut, filtres, puce « En retard », ligne « N signalements » avec le tri à droite (dont « Échéance la plus proche »), colonne échéance ; menu « Traiter » (avec **« Je m'en occupe »** pour un agent, rejeter et supprimer pour l'administrateur seulement) sur les lignes de son service, œil « lecture seule » sur les autres ; **lot 6 bis** : pastilles **« Proposés à moi » / « Proposés »** et **« Refusés »**, « À accepter », « Proposé à … », « Refusé par … » sous le statut, nombre de notes, **cases à cocher** et **barre d'actions groupées** collée en bas (Je m'en occupe, Accepter, Refuser, Rendre, Confier à…, Remettre dans la file, Feuille de tournée, Export CSV), bouton **« Exporter (CSV) »** pour toute la file filtrée, **aperçu à droite** à partir de 1 280 pixels (`apercu.ts`), colonnes masquées selon la place réelle du tableau (requêtes de conteneur) : plus de débordement à 1 024 pixels ; **lot 9** : menu **« Type de problème / Tous les types »** dans « Mon service », **période** par le calendrier (`ua-periode`), bouton **Confort / Compact** gardé par le navigateur (lignes de 47 pixels, titre sur une ligne avec le détail au survol, dates courtes, priorité en barres) |
+| `/gestion/carte` | **Carte de gestion** (voir § 6) : les signalements du service là où ils sont, liste de la zone affichée, filtres d'état (dont **« Contestés »**), de type et de priorité, couleur par statut, priorité ou service ; **lot 9** : `?lat=…&lng=…&zoom=…` ouvre la carte à cet endroit |
 | `/gestion/signalements/:id` | Fiche (**lot 6** : bloc **« Prise en charge »** en haut à droite avec « Je m'en occupe » (agent), « Confier à un agent… » (**lot 6 bis** : l'agent accepte ou refuse ; encarts « Proposé à … » et « Refusé par … », boutons **Accepter / Refuser** pour l'agent, `proposition.ts`), « Rendre le dossier » / « Remettre dans la file », **« Je suis sur place »** par la position du téléphone, dernière présence ; bandeau « Pris en charge par … » en lecture seule ; les blocs réservés n'apparaissent que pour l'administrateur du service) : traitement (photo « après » exigée pour « résolu »), **priorité et urgence**, **transférer à un autre service**, **marquer comme doublon** (signalements proches proposés), **« Qualité du signalement » : juger exemplaire** (+5 points pour l'auteur, tampon jaune), contact de l'auteur, historique, journal, masquage des commentaires avec motif ; bandeau « lecture seule » pour un autre service ; **« Vérification par les habitants »** (réponses, photos, notes, résolutions précédentes repliées), bandeau « Résolution contestée » et fenêtre **« Trancher la contestation »** (photos côte à côte, deux choix, motif) ; **lot 4 bis** : panneau **Vidéo** (« Valider et publier » / « Retirer du public »), panneau **« Ce qui a causé ce dégât »** (véhicule, plaque, date, récit) avec le formulaire **« Suite donnée »** (interrupteurs responsable identifié, véhicule immobilisé, réparation payée ; procès-verbal, montant, note), panneau **« Réponse du service »** (« Masquer » / « Rétablir » avec motif pour l'administrateur général), lien **« Dossier PDF à transmettre »** ; pour une conduite dangereuse, « résolu » demande une note au lieu d'une photo ; **lot 6 bis** : bloc **« Notes de l'équipe »** (`notes.ts` : ajouter, corriger la sienne, supprimer), liste **« Réponses types… »** au-dessus de la note, du motif et de la réponse du service (`partage/reponses-types.ts`), **« Prendre une photo »** (appareil, caméra arrière) à côté de « Choisir dans la galerie » sur téléphone (`partage/depot-photos.ts`, aussi dans /signaler) |
 | `/gestion/delais` | **Délai cible et priorité de départ** de chaque type de problème ; case « sensible » pour l'administrateur |
 | `/gestion/notifications` | Nouveaux signalements, retards, transferts du service |
-| `/gestion/statistiques` | Évolution mensuelle, catégories (types de problème pour un agent : **les 7 plus fréquents en 7 couleurs distinctes**, vérifiées pour les daltoniens, le reste regroupé en gris « N autres types », détaillé au survol ; chaque libellé porte son nombre), priorités, communes avec retards, **part résolue dans les délais** |
+| `/gestion/statistiques` | Évolution mensuelle, catégories (types de problème pour un agent : **les 7 plus fréquents en 7 couleurs distinctes**, vérifiées pour les daltoniens, le reste regroupé en gris « N autres types », détaillé au survol ; chaque libellé porte son nombre), priorités, communes avec retards, **part résolue dans les délais** ; **lot 9** : **période** en haut à droite (« Depuis le début » par défaut, gardée dans l'adresse) |
 | `/gestion/rapports` | Rapports PDF (limités au service pour un agent) |
 | `/gestion/paiements` | **Paiements (administrateur général, lot 4, simulé)** : budget du mois (reste, versé, demandé) et jauge, onglets À traiter / Payées / Refusées / Annulées / Toutes, chaque demande avec le citoyen, le montant, le moyen, les contrôles, l'**alerte « même agent »** (ambre, non bloquante) et les **blocages** (rouge, « Payer » grisé), boutons **Payer (simulé)** et **Refuser** (motif obligatoire), fenêtre **Réglages** (valeur du point, seuil, budget, fiabilité minimum) |
 | `/gestion/missions` | **Missions** (lot 5) du service (toutes pour l'administrateur) et carte des zones ; « Publier une mission » |
@@ -162,7 +162,7 @@ et le rôle. Voir [roles-et-file.md](roles-et-file.md).
 | `/gestion/equipe` | **Mon équipe (lot 6, administrateur du service ; « Équipes » pour l'administrateur général, avec le choix du service)** : une fiche par agent (charge, téléphone, secteur, dernière connexion, « Première connexion à faire »), « Ses dossiers », modifier, nouveau mot de passe provisoire, désactiver ; « Ajouter un agent » puis fenêtre « Compte créé » avec l'identifiant et le mot de passe provisoire à copier |
 | `/gestion/utilisateurs` | Comptes **(administrateur général)** : **créer un compte** (rôle dont « Administrateur de service », service, mot de passe initial généré et **provisoire**), modifier rôle et service, filtres par rôle et service, état « Mot de passe provisoire » |
 | `/gestion/travaux` | **Lot 8, Travaux annoncés** (administrateur du service ; tous les services pour l'administrateur général) : en cours et à venir, puis terminées et annulées, carte des zones ; fenêtre **Nouvelle annonce** (fenêtre large) : nature, titre, ce qui change, début et fin, repère, zone sur la carte avec le curseur du rayon, quartiers à prévenir par commune, types concernés ; Modifier, Annuler avec un motif |
-| `/gestion/journal` | **Lot 8, Journal** (administrateurs) : résumé de la veille en tête, familles (Modération, Équipe, Administration, Habitants), filtres compte, numéro, du… au… et service (administrateur général) gardés dans l'adresse, fil groupé par jour, « Voir les plus anciens », Exporter en CSV |
+| `/gestion/journal` | **Lot 8, Journal** (administrateurs) : résumé de la veille en tête, familles (Modération, Équipe, Administration, Habitants), filtres compte, numéro, période (**lot 9** : le calendrier `ua-periode`) et service (administrateur général) gardés dans l'adresse, fil groupé par jour, « Voir les plus anciens », Exporter en CSV |
 | `/gestion/services` | **Lot 8, Services (administrateur général)** : une carte par service ; « Gérer » : nom, nom du service, couleur, icône, description, tableau des types (Proposé, Sensible, Sans réparation, délai, priorité), ajouter un type ; **Nouveau service** ; supprimer un service jamais utilisé |
 | `/gestion/reglages` | **Lot 8, Réglages des points (administrateur général)** : les dix montants du barème avec un motif, historique des versions et de ce qui a changé ; réglages de la rémunération |
 
@@ -176,8 +176,10 @@ Même disposition partout (`partage/filtres.ts`) :
    Jamais « trois, puis un seul en dessous » : un menu resté seul prend
    toute la ligne. Sur la liste publique, la puce « Urgences » occupe la
    quatrième case ;
-3. la période (« Du … au … »), les puces « Urgences » / « En retard » et
-   « Effacer les filtres », alignées à gauche (gestion) ;
+3. la période (lot 9 : un bouton qui dit la période en clair et ouvre les
+   périodes rapides et le calendrier, voir [design.md](design.md)), les
+   puces « Urgences » / « En retard » et « Effacer les filtres », alignées
+   à gauche (gestion) ;
 4. le **tri n'est plus dans la barre** : il est sur la ligne du nombre de
    résultats, à droite (composant `ua-tri`). Sur téléphone, « page 1 sur
    N » est masqué sur cette ligne (il reste sous la liste) pour que le tri
@@ -266,6 +268,10 @@ service. La carte de gestion est dans la barre latérale, entre
 - Mêmes règles que la carte publique : chargement par zone, pastilles
   chiffrées au-delà de 300 signalements. Sous 1 100 px, la carte passe
   au-dessus et la liste dessous.
+- **Lot 9** : comme la carte publique, elle s'ouvre à l'endroit donné par
+  l'adresse (`?lat=…&lng=…&zoom=…`, fonction `lireVue()` partagée dans
+  `partage/carte.ts`) ; c'est ce qu'utilise la mini-carte du tableau de
+  bord.
 
 ## 7. Accessibilité et confort
 
@@ -302,6 +308,10 @@ service. La carte de gestion est dans la barre latérale, entre
   un motif, les autres voient « Proposé à … » sans bouton, l'administrateur
   confie sans « Je m'en occupe », l'agent accepte et prend, l'administrateur
   supprime la note d'un agent qui est prévenu, l'auteur corrige la sienne).
+- `frontend/src/app/partage/periode.spec.ts` : 5 tests du lot 9 (périodes
+  rapides dont « le mois dernier » en janvier, texte du bouton, période
+  rapide d'un clic, deux clics dans le désordre donnent une période dans
+  l'ordre, jours à venir fermés).
 - `frontend/src/app/pages/gestion/paiements.spec.ts` : 3 tests de la page
   Paiements (alerte « même agent » sans blocage, blocage qui grise
   « Payer », refus impossible sans motif).
@@ -478,3 +488,23 @@ Détail dans [administration.md](administration.md).
   type choisi ; les types qui ne sont plus proposés n'apparaissent plus.
 - **Transparence** : « Palmarès des quartiers » (trois listes de cinq,
   premier en jaune), selon la période choisie en haut de la page.
+
+## 13. Lot 9 : design (récapitulatif)
+
+Détail dans [design.md](design.md).
+
+- **`partage/periode.ts`** (`ua-periode`) : bouton qui dit la période en
+  clair, périodes rapides, calendrier aux couleurs du site (bornes en bleu
+  encre, jours compris en jaune pâle, aujourd'hui cerclé, jours à venir
+  fermés), clavier complet ; panneau au premier plan (API `popover`) placé
+  sous le bouton ou au-dessus, au centre sur téléphone. Utilisé dans la
+  barre de filtres de la file, le journal et les statistiques.
+- **Barre de filtres** : « Type de problème / Tous les types » pour un
+  membre d'un service dans « Mon service » (`sous_categorie`).
+- **File** : bouton Confort / Compact (`localStorage`, clé
+  `ua-file-densite`) ; en compact, `tempsRelatif(…, court)` et la jauge de
+  priorité sans texte (`compact`).
+- **Tableau de bord** : mini-carte des dossiers ouverts ; le composant
+  carte gagne l'entrée `bulles` (sans bulle, un clic émet `pointChoisi`).
+- **Données de démonstration** : les photos sont des scènes dessinées par
+  type de problème (voir [donnees-de-demonstration.md](donnees-de-demonstration.md)).

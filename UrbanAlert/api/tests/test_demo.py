@@ -5,7 +5,7 @@
 import shutil
 import tempfile
 from datetime import datetime
-from io import StringIO
+from io import BytesIO, StringIO
 from pathlib import Path
 
 from django.core.management import call_command
@@ -337,3 +337,30 @@ class GenererDemoTests(TestCase):
         with self.assertRaises(CommandError):
             self.lancer()
         self.assertEqual(Utilisateur.objects.filter(username='ibravoir').count(), 1)
+
+
+class IllustrationsTests(TestCase):
+    """Lot 9 : une scène dessinée par type de problème, avant et réparée."""
+
+    def test_chaque_type_a_sa_scene(self):
+        from signalements.management.commands._illustrations import MOTIFS
+        from signalements.models import SousCategorie
+
+        noms = SousCategorie.objects.exclude(nom__startswith='Autre').values_list('nom', flat=True)
+        self.assertTrue(noms)
+        self.assertEqual([n for n in noms if n not in MOTIFS], [])
+
+    def test_avant_et_apres_sont_deux_images_differentes(self):
+        from PIL import Image
+        from signalements.management.commands._illustrations import Illustrations
+        from signalements.models import SousCategorie
+
+        illustrations = Illustrations()
+        for sc in SousCategorie.objects.select_related('categorie').order_by('pk')[:3]:
+            avant = illustrations.image(sc, sc.categorie, False)
+            apres = illustrations.image(sc, sc.categorie, True)
+            self.assertNotEqual(avant, apres)
+            # Même type, même image : le cache ne redessine pas
+            self.assertIs(illustrations.image(sc, sc.categorie, False), avant)
+            with Image.open(BytesIO(avant)) as image:
+                self.assertEqual((image.format, image.size), ('JPEG', (640, 480)))

@@ -59,26 +59,28 @@ python manage.py generer_demo --supprimer      # les retire, sans rien recréer
 
 ## 3. Les signalements créés
 
-Résultat de la dernière génération, le 23 décembre 2026 (lot 8), dans
-la base `alert` (résumé affiché par la commande ; 685 signalements en base,
-missions comprises) :
+Résultat de la dernière génération, le 23 décembre 2026 (lot 9), dans
+la base `alert` (résumé affiché par la commande ; 635 signalements en base,
+missions comprises). Les nombres bougent un peu d'une génération à
+l'autre, car les dates partent d'aujourd'hui :
 
 | Service | Signalements | Résolus | En cours | En attente | Rejetés | En retard |
 |---|---|---|---|---|---|---|
-| Voirie | 82 | 41 | 12 | 20 | 9 | 16 |
-| Eau potable | 53 | 31 | 6 | 12 | 4 | 13 |
-| Électricité et éclairage | 77 | 43 | 9 | 15 | 10 | 14 |
-| Assainissement | 90 | 64 | 9 | 10 | 7 | 18 |
-| Propreté urbaine | 85 | 51 | 16 | 12 | 6 | 24 |
-| Urbanisme | 70 | 41 | 18 | 7 | 4 | 14 |
-| Environnement | 74 | 53 | 7 | 9 | 5 | 12 |
-| Santé publique | 71 | 49 | 7 | 9 | 6 | 13 |
-| Sécurité publique | 74 | 45 | 13 | 12 | 4 | 17 |
-| **Total** | **676** | **418 (62 %)** | **97 (14 %)** | **106 (16 %)** | **55 (8 %)** | **141** |
+| Voirie | 82 | 44 | 11 | 21 | 6 | 17 |
+| Eau potable | 70 | 46 | 6 | 13 | 5 | 13 |
+| Électricité et éclairage | 83 | 50 | 7 | 16 | 10 | 16 |
+| Assainissement | 76 | 52 | 3 | 8 | 13 | 9 |
+| Propreté urbaine | 70 | 39 | 13 | 11 | 7 | 20 |
+| Urbanisme | 67 | 33 | 15 | 10 | 9 | 9 |
+| Environnement | 65 | 42 | 8 | 10 | 5 | 15 |
+| Santé publique | 53 | 38 | 4 | 5 | 6 | 7 |
+| Sécurité publique | 60 | 43 | 6 | 7 | 4 | 11 |
+| **Total** | **626** | **387 (62 %)** | **73 (12 %)** | **101 (16 %)** | **65 (10 %)** | **117** |
 
-Avec : 1 646 changements de statut, 1 090 photos, 1 747 soutiens,
-698 commentaires, 7 460 notifications, 1 139 lignes du journal de
-modération (108 des 203 signalements ouverts ont un agent).
+Avec : 1 520 changements de statut, 1 002 photos (des scènes dessinées
+propres à chaque type de problème depuis le lot 9), 1 631 soutiens,
+673 commentaires, 6 803 notifications, 1 076 lignes du journal de
+modération.
 
 **Administration** (lot 8) : **10 annonces de travaux**, une ou deux par
 service, à partir de modèles réalistes (réfection de chaussée avec route
@@ -86,10 +88,10 @@ fermée, coupure d'eau pour une conduite, coupure d'électricité pour un
 transformateur, curage des caniveaux, collecte des encombrants, plantation
 d'arbres…) : 4 en cours, 3 à venir, 2 terminées et 1 annulée avec son
 motif. Elles sont placées de préférence dans des quartiers suivis : à la
-dernière génération, **12 habitants** ont reçu la notification. Une
+dernière génération, **14 habitants** ont reçu la notification. Une
 **deuxième version du barème** entre en vigueur cinq semaines avant la fin
 (le 18 novembre : vérification 3 → 5, série 20 → 25) ; les gains d'avant
-gardent l'ancien barème. **57 lignes d'administration** au journal
+gardent l'ancien barème. **52 lignes d'administration** au journal
 (agents ajoutés par l'administrateur du service, délais réglés, missions
 publiées et clôturées, annonces publiées et annulées) et le **résumé de la
 veille** reçu ce matin par chacun des 9 administrateurs de service. Voir
@@ -124,29 +126,29 @@ confirmations des 5 premiers, séries, bonus de niveau, badges,
 vérifications des réparations, faux « résolus » démasqués, signalements
 décisifs), et date chaque gain, bonus et badge du jour où il a été mérité.
 Soutiens ajoutés par un doublon marqués comme tels. Résultat :
-1 546 mouvements ; `ibrah` (85 résolus) est premier avec 4 365 points,
-`ibraat` deuxième avec 2 474 points. Voir [points-et-niveaux.md](points-et-niveaux.md).
+1 622 mouvements ; `ibrah` (89 résolus) est premier avec 4 531 points,
+`ibraat` deuxième avec 2 421 points. Voir [points-et-niveaux.md](points-et-niveaux.md).
 
-**Citoyens** (lot 7) : 53 **alertes de quartier** (le quartier où
+**Citoyens** (lot 7) : 59 **alertes de quartier** (le quartier où
 l'habitant signale le plus, parfois un ou deux autres), avec les
 notifications « Nouveau dans votre quartier » du dernier mois ;
-57 **signalements suivis** par des habitants qui n'en sont ni l'auteur ni
-un soutien, avec les nouvelles reçues depuis le suivi ; **4 profils
-masqués** (jamais parmi les 5 plus actifs ; à la dernière génération :
-`ibraaa`, `ibrao`, `ibrav`, `ibraag`). Voir
+61 **signalements suivis** par des habitants qui n'en sont ni l'auteur ni
+un soutien, avec les nouvelles reçues depuis le suivi ; **2 profils
+masqués** (jamais parmi les 5 plus actifs). Voir
 [citoyens-et-revue.md](citoyens-et-revue.md).
 
-**« Est-ce vraiment réparé ? »** (lot 3) : 631 réponses d'habitants
-(357 avec photo), notes de l'auteur, 6 faux « résolus » démasqués
+**« Est-ce vraiment réparé ? »** (lot 3) : 621 réponses d'habitants
+(la photo d'un « oui » montre la scène réparée, celle d'un « non » la scène
+du problème), notes de l'auteur, 8 faux « résolus » démasqués
 (résolu trop tôt, contesté photo à l'appui, rouvert, puis vraiment
-réparé), 2 contestations à trancher sur des résolutions récentes.
+réparé), 4 contestations à trancher sur des résolutions récentes.
 Depuis le lot 7, chaque « non » a son **motif** (rien n'a été fait, à
 moitié, revenu, mauvais endroit, avec un texte qui va avec) et sa
-**distance** (photo prise à moins de 200 m). **18 contestations refusées**
+**distance** (photo prise à moins de 200 m). **19 contestations refusées**
 par l'administrateur du service, motif à l'appui (l'habitant reçoit
 « Contestation non retenue »), surtout de trois habitants qui contestent
 souvent ; les règles du site sont rejouées dans l'ordre des dates :
-**2 simples avis** (après 2 refus en 90 jours), aucun « non » pendant une
+**3 simples avis** (après 2 refus en 90 jours), aucun « non » pendant une
 pause de 30 jours (après 3 refus). Depuis
 le lot 6, l'administrateur du service tranche celles qu'un agent a
 résolues ; l'administrateur général tranche celles que l'administrateur
@@ -155,7 +157,7 @@ du service a résolues lui-même. Voir
 
 **Rémunération simulée** (lot 4) : chaque gain de points est daté
 « disponible » comme sur le site (à la confirmation de la réparation).
-40 citoyens ont un téléphone vérifié (numéros de démonstration `62…` pour
+44 citoyens ont un téléphone vérifié (numéros de démonstration `62…` pour
 Orange, `66…` pour MTN, tous différents). Mois après mois, les citoyens
 qui dépassent le seuil de points disponibles demandent parfois un
 paiement, tranché quelques jours plus tard.
@@ -167,19 +169,19 @@ La commande met donc le seuil à **100 points** (1 000 GNF, une petite
 recharge de crédit), **seulement si l'administration n'a jamais modifié
 les réglages** ; un administrateur général peut le remettre à 500 dans
 **Gestion › Paiements › Réglages**. La valeur du point et le budget ne
-changent pas. Résultat : **37 demandes de 24 habitants**, 24 payées
-(93 700 GNF simulés), 3 refusées, **10 à traiter** sur la page
+changent pas. Résultat : **32 demandes**, 19 payées
+(54 700 GNF simulés), 3 refusées, **10 à traiter** sur la page
 **Gestion › Paiements**. `ibraat` est désormais un des habitants les plus
-actifs (2e du classement, 44 résolus, téléphone vérifié) et demande un
-paiement chaque mois où c'est possible : 4 demandes payées. Voir
+actifs (2e du classement, 50 résolus, téléphone vérifié) et demande un
+paiement chaque mois où c'est possible. Voir
 [remuneration-simulee.md](remuneration-simulee.md).
 
 **Dégâts causés par un tiers et conduites dangereuses** (lot 4 bis) :
-53 causes déclarées (trottoir, poteau, lampadaire, panneau, passerelle,
-caniveau…), **30 responsables identifiés** (+10 points et remerciement à
-l'auteur), **13 dégâts réparés aux frais du responsable**, 7 conduites
+66 causes déclarées (trottoir, poteau, lampadaire, panneau, passerelle,
+caniveau…), **32 responsables identifiés** (+10 points et remerciement à
+l'auteur), **12 dégâts réparés aux frais du responsable**, 22 conduites
 dangereuses (Service de la sécurité publique, traitées avec une note, sans
-photo « après »), 22 vidéos dont 10 publiées par le service, 38 réponses
+photo « après »), 30 vidéos dont 11 publiées par le service, 43 réponses
 du service. Les vidéos (6 secondes, un
 rectangle qui traverse l'écran) sont fabriquées par **ffmpeg** s'il est
 installé, et rangées dans `prive/videos/demo/` ; sans ffmpeg, la démo se
@@ -196,9 +198,9 @@ démonstration n'a le niveau Gardien du quartier avec une fiabilité de
 signalements **dans le cercle**, du bon type et pendant la mission ; l'agent
 les valide ou les refuse avec un motif (photo floue, déjà réparé, mauvais
 type, même endroit qu'un envoi validé, signalement rejeté par le
-service). Résultat : 37 places prises, 69 signalements de
-mission, **53 validés** (53 bonus disponibles tout de suite), 13 refusés,
-3 à valider. Les **codes changent
+service). Résultat : 33 places prises, 67 signalements de
+mission, **57 validés** (57 bonus disponibles tout de suite), 6 refusés,
+4 à valider. Les **codes changent
 à chaque génération** : les lire sur la page **Missions**. Voir
 [missions-et-certifies.md](missions-et-certifies.md).
 
@@ -221,8 +223,10 @@ conservés tels quels).
   terme et finit en retard.
 - **Les règles du site sont respectées :** même historique, mêmes
   notifications, même journal que si les agents avaient cliqué :
-  - photo « après » (image blanche) pour **chaque** signalement résolu, et
-    photo « avant » (image unie de la couleur de la catégorie) pour chacun ;
+  - photo « avant » pour chacun et photo « après » pour **chaque**
+    signalement résolu : depuis le lot 9, une **scène dessinée propre au
+    type de problème** (le problème, puis la même scène réparée, mention
+    « Illustration »), voir [design.md](design.md) ;
   - échéance = arrivée chez le service + délai de la sous-catégorie ;
   - alertes de retard à 7 h, le lendemain de l'échéance, comme la commande
     `alerter_retards` ;
@@ -260,5 +264,6 @@ conservés tels quels).
 |---|---|
 | `UrbanAlert/signalements/management/commands/generer_demo.py` | La commande |
 | `UrbanAlert/signalements/management/commands/_textes_demo.py` | Repères GPS des communes, lieux, textes, motifs, commentaires |
-| `UrbanAlert/api/tests/test_demo.py` | 10 tests : refus hors développement, comptes et mots de passe (administrateurs de service, 2 ou 3 agents par service), prises en charge cohérentes (agents seulement, propositions et refus en attente sur des dossiers libres du bon service, notes datées entre la création et aujourd'hui), cohérence (dates, photo « après » sauf pour une conduite dangereuse, historique, doublons, notifications, fichiers), réponses des habitants, portefeuilles (points disponibles datés, aucun solde négatif, numéros vérifiés uniques), dégâts causés par un tiers (véhicule de chaque conduite dangereuse, suivis cohérents, +10 une seule fois, vidéos privées sauf validées, réponses), missions (envois dans le cercle, du bon type, pendant la mission, par un participant ; bonus des seuls validés ; places et objectif respectés), relance / réinitialisation / suppression (y compris un signalement envoyé à la main par un compte de démonstration), vrais comptes protégés |
+| `UrbanAlert/signalements/management/commands/_illustrations.py` | **Lot 9** : les scènes dessinées (Pillow), un décor par service, un motif par type de problème choisi par son nom, avant et réparé, mention « Illustration » |
+| `UrbanAlert/api/tests/test_demo.py` | 13 tests : refus hors développement, comptes et mots de passe (administrateurs de service, 2 ou 3 agents par service), prises en charge cohérentes (agents seulement, propositions et refus en attente sur des dossiers libres du bon service, notes datées entre la création et aujourd'hui), cohérence (dates, photo « après » sauf pour une conduite dangereuse, historique, doublons, notifications, fichiers), réponses des habitants, portefeuilles (points disponibles datés, aucun solde négatif, numéros vérifiés uniques), dégâts causés par un tiers (véhicule de chaque conduite dangereuse, suivis cohérents, +10 une seule fois, vidéos privées sauf validées, réponses), missions (envois dans le cercle, du bon type, pendant la mission, par un participant ; bonus des seuls validés ; places et objectif respectés), relance / réinitialisation / suppression (y compris un signalement envoyé à la main par un compte de démonstration), vrais comptes protégés ; **lot 9** : chaque type du référentiel a sa scène, avant et après sont deux JPEG 640 × 480 différents |
 | `UrbanAlert/media/signalements/demo/` | Photos générées (hors git, comme tout `media/`) |

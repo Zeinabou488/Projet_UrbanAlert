@@ -18,8 +18,9 @@
 #
 # Les données suivent les règles du site : historique des statuts,
 # notifications, échéances, journal de modération, photo de fin de
-# travaux pour chaque signalement résolu. Les photos sont des images
-# unies (couleur pâle de la catégorie avant, blanche après).
+# travaux pour chaque signalement résolu. Les photos sont des scènes
+# dessinées propres à chaque type de problème (_illustrations.py) : le
+# problème avant, la même scène réparée après.
 #
 # Lot 4 bis : dégâts dont l'habitant a vu le véhicule (trottoir, poteau,
 # panneau…), conduites dangereuses, suivi « casseur-payeur », réponses du
@@ -44,7 +45,6 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta
 from decimal import Decimal
-from io import BytesIO
 from pathlib import Path
 
 from django.conf import settings
@@ -54,7 +54,6 @@ from django.core.management.color import no_style
 from django.db import connection, transaction
 from django.db.models import Count, F, Q, Sum
 from django.utils import timezone
-from PIL import Image
 
 from interactions.models import AlerteQuartier, Commentaire, Suivi, Verification, Vote
 from interactions.verifications import (
@@ -96,6 +95,7 @@ from travaux.services import message_publication, motif_publication, titre_publi
 from utilisateurs.models import ROLE_ADMIN_SERVICE, ROLE_ADMINISTRATEUR, ROLE_AGENT, Role, Utilisateur
 
 from . import _textes_demo as textes
+from ._illustrations import Illustrations
 
 
 # Tables remplies par la commande
@@ -866,21 +866,6 @@ def dates_libres(*modeles):
             champ.auto_now, champ.auto_now_add = auto_now, auto_now_add
 
 
-def image_unie(couleur):
-    tampon = BytesIO()
-    Image.new('RGB', (640, 480), couleur).save(tampon, 'JPEG', quality=80)
-    return tampon.getvalue()
-
-
-def couleur_pale(hexa):
-    """Couleur de la catégorie, très éclaircie."""
-    try:
-        rouge, vert, bleu = (int(hexa[i:i + 2], 16) for i in (1, 3, 5))
-    except (TypeError, ValueError):
-        rouge, vert, bleu = 200, 200, 200
-    return tuple(round(c + (255 - c) * 0.7) for c in (rouge, vert, bleu))
-
-
 def heure_ouvree(moment):
     """Les agents travaillent de 8 h à 18 h : une action de nuit passe au matin suivant."""
     local = timezone.localtime(moment)
@@ -1016,8 +1001,8 @@ class Generateur:
 
         # Part des signalements traités dans les délais, propre à chaque service
         self.profils = {c.pk: self.hasard.uniform(0.55, 0.9) for c in self.categories}
-        self.images_avant = {c.pk: image_unie(couleur_pale(c.couleur)) for c in self.categories}
-        self.image_apres = image_unie((255, 255, 255))
+        # Lot 9 : une scène dessinée par type de problème, avant et réparée
+        self.illustrations = Illustrations()
         self.notifications = []
         self.fichiers = []
         # Lot 4 bis
@@ -1890,8 +1875,8 @@ class Generateur:
                 photo = ''
                 if v.pop('photo'):
                     photo = f"{DOSSIER_PHOTOS}/v{signalement.pk}-{rang}.jpg"
-                    # Problème toujours là : la couleur du service ; réparé : blanc
-                    octets = self.image_apres if v['reponse'] == Verification.OUI else self.images_avant[plan.categorie.pk]
+                    # Problème toujours là : la scène du problème ; réparé : la scène réparée
+                    octets = self.illustrations.image(plan.sous_categorie, plan.categorie, v['reponse'] == Verification.OUI)
                     self.fichiers.append((photo, octets))
                 lignes.append(Verification(signalement=signalement, photo=photo, **v))
                 if v['reponse'] == Verification.NON and v.get('simple_avis'):
@@ -1953,7 +1938,7 @@ class Generateur:
 
         # Envoi
         historique(None, STATUT_EN_ATTENTE, None, "Signalement créé", plan.creation)
-        self.photo(photos, signalement, 'avant', self.images_avant[plan.categorie.pk], None, plan.creation)
+        self.photo(photos, signalement, 'avant', self.illustrations.image(plan.sous_categorie, plan.categorie, False), None, plan.creation)
         arrivee = plan.initiale or plan.sous_categorie
         categorie_arrivee = plan.categorie_initiale if plan.transfert else plan.categorie
         echeance_arrivee = plan.creation + timedelta(days=arrivee.delai_jours)
@@ -2084,7 +2069,7 @@ class Generateur:
         if plan.faux_resolu:
             # Marqué résolu trop tôt : un habitant conteste, le service rouvre
             self.photo(
-                photos, signalement, 'apres', self.image_apres, executant,
+                photos, signalement, 'apres', self.illustrations.image(plan.sous_categorie, plan.categorie, True), executant,
                 plan.faux_resolu - timedelta(minutes=2), suffixe='-1',
             )
             historique(precedent, STATUT_RESOLU, executant, plan.note_resolution, plan.faux_resolu)
@@ -2102,7 +2087,7 @@ class Generateur:
         if plan.resolution:
             if not plan.conduite:
                 self.photo(
-                    photos, signalement, 'apres', self.image_apres, executant,
+                    photos, signalement, 'apres', self.illustrations.image(plan.sous_categorie, plan.categorie, True), executant,
                     plan.resolution - timedelta(minutes=2),
                 )
             historique(precedent, STATUT_RESOLU, executant, plan.note_resolution, plan.resolution)

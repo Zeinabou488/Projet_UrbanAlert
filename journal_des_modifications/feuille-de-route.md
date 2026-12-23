@@ -19,7 +19,7 @@ dossier de présentation, pour personne, tant que l'outil n'est pas sûr.
 
 ## Ordre de travail validé
 
-Lots 1 à 8 (faits), puis lot 9.
+Lots 1 à 9 (faits).
 
 | Lot | Contenu | État |
 |---|---|---|
@@ -33,8 +33,7 @@ Lots 1 à 8 (faits), puis lot 9.
 | 6 bis | Confort de la file : aperçu à droite de la liste, sélection multiple, feuille de tournée, notes internes, réponses types, export CSV, photo prise avec l'appareil ; l'administrateur du service confie, l'agent accepte ou refuse | ✅ Fusionné dans `main` (pull request #15), le 23 décembre 2026. Détail : [confort-de-la-file.md](confort-de-la-file.md) |
 | 7 | Citoyens : profil public, alerte de quartier, suivi, recherche, partage, recherche près de soi, position automatique ; revue des droits par rôle et « non » encadré | ✅ Fusionné dans `main` (pull request #16), le 23 décembre 2026. Détail : [citoyens-et-revue.md](citoyens-et-revue.md) |
 | 8 | Administration : page Services (créer un service, types proposés ou non), annonces de travaux, journal complet et résumé de la veille, barème des points daté, carte de chaleur et palmarès des quartiers, export Open311 | ✅ Fusionné dans `main` (pull request #17), le 23 décembre 2026. Détail : [administration.md](administration.md) |
-| 8 | Administration : services, annonces de travaux, carte de chaleur, journal, réglages des points | À faire |
-| 9 | Design | À faire |
+| 9 | Design : illustrations dessinées par type de problème, « Tous les types » pour un agent, périodes rapides et calendrier, file Confort / Compact, mini-carte des dossiers ouverts | ✅ Fait le 23 décembre 2026 sur la branche `design` (pull request #18). Détail : [design.md](design.md) |
 
 ## Règle générale sur les points (décidée par Ibrahima)
 
@@ -283,11 +282,21 @@ filtrable, réglages des points (barème, valeur, budget, paiements),
 **export au format standard Open311** (Q26), pour échanger les
 signalements avec d'autres outils comme « AG Clic » de l'AGEROUTE.
 
-## Lot 9 : design
+## Lot 9 : design ✅
 
-Illustrations de démonstration par type de problème, « Tous les types »
-pour un agent, périodes rapides et calendrier aux couleurs du site, lignes
-compactes dans la file, mini-carte sur le tableau de bord.
+Fait le 23 décembre 2026 ; détail dans [design.md](design.md). Ibrahima a
+pris les quatre propositions :
+
+- **illustrations** : une scène dessinée par type de problème, « avant »
+  le problème, « après » la même scène réparée (données de démonstration) ;
+- **lignes de la file** : bouton Confort / Compact gardé par le navigateur ;
+- **mini-carte** du tableau de bord : les dossiers ouverts du service (toute
+  la ville pour l'administrateur général), un clic ouvre le dossier ou la
+  carte de gestion ;
+- **périodes** : périodes rapides et calendrier aux couleurs du site dans
+  la file, le journal et les statistiques (qui gagnent une période).
+
+En plus : « Tous les types » pour un membre d'un service dans la file.
 
 ## Questions répondues (19 décembre 2026)
 

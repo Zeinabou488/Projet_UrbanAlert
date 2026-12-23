@@ -364,7 +364,10 @@ export class Api {
   changerDelai(id: number, corps: { delai_jours: number; priorite_defaut: string; sensible?: boolean }) {
     return this.post<SousCategorie>(`gestion/delais/${id}/`, corps);
   }
-  statistiques() { return this.get<Statistiques>('gestion/statistiques/'); }
+  /** Lot 9 : sur une période (jours de création compris) */
+  statistiques(periode: { date_debut?: string | null; date_fin?: string | null } = {}) {
+    return this.get<Statistiques>('gestion/statistiques/', parametres(periode));
+  }
   rapports() { return this.get<{ resultats: Rapport[] }>('gestion/rapports/'); }
   genererRapport(type_rapport: string) { return this.post<Rapport>('gestion/rapports/', { type_rapport }); }
   urlRapport(id: number) { return `/api/gestion/rapports/${id}/pdf/`; }

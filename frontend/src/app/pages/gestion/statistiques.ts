@@ -4,7 +4,8 @@
 
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ChartConfiguration } from 'chart.js';
 import { firstValueFrom } from 'rxjs';
 
@@ -16,6 +17,7 @@ import { MessageErreur } from '../../partage/elements';
 import { Graphique } from '../../partage/graphique';
 import { Icone, iconeCategorie } from '../../partage/icone';
 import { PlurielPipe, NomServicePipe } from '../../partage/outils';
+import { ChoixPeriode, Periode } from '../../partage/periode';
 
 /** 7 couleurs distinctes, vérifiées pour les daltoniens (outil de validation de palette). */
 const COULEURS_TYPES = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2'];
@@ -23,7 +25,7 @@ const COULEUR_AUTRES = '#aab4bc';
 
 @Component({
   selector: 'ua-page-statistiques',
-  imports: [NomServicePipe, RouterLink, BadgeStatut, MessageErreur, Graphique, Icone, PlurielPipe, DecimalPipe, Apparition, Compteur],
+  imports: [NomServicePipe, RouterLink, BadgeStatut, MessageErreur, Graphique, Icone, PlurielPipe, DecimalPipe, Apparition, Compteur, ChoixPeriode],
   template: `
     <header class="tete-gestion">
       <div>
@@ -36,6 +38,9 @@ const COULEUR_AUTRES = '#aab4bc';
           }
         </p>
       </div>
+      <!-- Lot 9 : une période, d'un clic ou au calendrier -->
+      <ua-periode etiquette="Période des statistiques" vide="Depuis le début" aligner="fin"
+        [debut]="periode().debut" [fin]="periode().fin" (changer)="changerPeriode($event)" />
     </header>
 
     @if (erreur()) {
@@ -168,7 +173,11 @@ const COULEUR_AUTRES = '#aab4bc';
 })
 export class PageStatistiques {
   private readonly api = inject(Api);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   protected readonly d = signal<Statistiques | null>(null);
+  /** Lot 9 : période dans l'adresse (?date_debut=&date_fin=), comme la file */
+  protected readonly periode = signal<Periode>({ debut: null, fin: null });
   protected readonly erreur = signal('');
   protected readonly iconeCat = iconeCategorie;
   protected readonly couleursPriorite: Record<string, string> = { faible: '#6a7a86', moyen: '#c58a00', eleve: '#d2401e' };
@@ -239,13 +248,21 @@ export class PageStatistiques {
   });
 
   constructor() {
-    this.charger();
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((q) => {
+      this.periode.set({ debut: q.get('date_debut'), fin: q.get('date_fin') });
+      this.charger();
+    });
+  }
+
+  protected changerPeriode(p: Periode) {
+    this.router.navigate([], { relativeTo: this.route, queryParams: { date_debut: p.debut, date_fin: p.fin }, queryParamsHandling: 'merge' });
   }
 
   protected async charger() {
     this.erreur.set('');
     try {
-      this.d.set(await firstValueFrom(this.api.statistiques()));
+      const p = this.periode();
+      this.d.set(await firstValueFrom(this.api.statistiques({ date_debut: p.debut, date_fin: p.fin })));
     } catch (e) {
       this.erreur.set((e as { erreur: string }).erreur);
     }
