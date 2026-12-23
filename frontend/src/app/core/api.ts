@@ -10,6 +10,12 @@ import { Observable, catchError, throwError } from 'rxjs';
 
 import {
   AccesProvisoire,
+  ActionGroupee,
+  ListeReponsesTypes,
+  NoteInterne,
+  ReponseType,
+  ResultatGroupe,
+  Tournee,
   Accueil,
   Carte,
   Certification,
@@ -270,6 +276,39 @@ export class Api {
   surPlace(id: number, latitude: number, longitude: number) {
     return this.post<DetailGestion>(`gestion/signalements/${id}/sur-place/`, { latitude, longitude });
   }
+  // --- Lot 6 bis : proposition, notes, réponses types, actions groupées, export, tournée ---
+  repondreProposition(id: number, decision: 'accepter' | 'refuser', motif = '') {
+    return this.post<DetailGestion>(`gestion/signalements/${id}/proposition/`, { decision, motif });
+  }
+  ajouterNote(id: number, texte: string) {
+    return this.post<{ notes: NoteInterne[] }>(`gestion/signalements/${id}/notes/`, { texte });
+  }
+  modifierNote(note: number, texte: string) { return this.post<{ notes: NoteInterne[] }>(`gestion/notes/${note}/`, { texte }); }
+  supprimerNote(note: number) {
+    return this.http.delete<{ notes: NoteInterne[] }>(`/api/gestion/notes/${note}/`)
+      .pipe(catchError((e) => throwError(() => versErreurApi(e))));
+  }
+  reponsesTypes(service?: number | null) {
+    return this.get<ListeReponsesTypes>('gestion/reponses-types/', parametres({ service }));
+  }
+  enregistrerReponseType(corps: { usage: string; titre: string; texte: string; service?: number }, id?: number) {
+    return this.post<{ reponse: ReponseType }>(id ? `gestion/reponses-types/${id}/` : 'gestion/reponses-types/', corps);
+  }
+  supprimerReponseType(id: number) {
+    return this.http.delete<{ supprime: boolean }>(`/api/gestion/reponses-types/${id}/`)
+      .pipe(catchError((e) => throwError(() => versErreurApi(e))));
+  }
+  actionGroupee(action: ActionGroupee, ids: number[], extra: { membre?: number; motif?: string } = {}) {
+    return this.post<ResultatGroupe>('gestion/signalements/groupe/', { action, ids, ...extra });
+  }
+  /** Export CSV : les dossiers choisis, sinon la file avec ses filtres */
+  urlExport(filtres: Filtres, ids: number[] = []) {
+    const p = ids.length ? parametres({ ids: ids.join(',') }) : parametres({ ...filtres, page: null });
+    return `/api/gestion/signalements/export/?${p.toString()}`;
+  }
+  tournee(ids: number[]) { return this.get<Tournee>('gestion/tournee/', parametres({ ids: ids.join(',') })); }
+  urlTourneePdf(ids: number[]) { return `/api/gestion/tournee/pdf/?ids=${ids.join(',')}`; }
+
   equipe(service?: number | null) { return this.get<Equipe>('gestion/equipe/', parametres({ service })); }
   /** Champs : first_name, last_name, telephone, email, quartier, photo_profil (et service pour l'administrateur général) */
   creerAgent(corps: FormData) { return this.post<AccesProvisoire>('gestion/equipe/', corps); }

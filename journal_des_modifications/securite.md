@@ -289,3 +289,35 @@ Détail dans [missions-et-certifies.md](missions-et-certifies.md).
 - Missions, places, envois et certifications sont en **lecture seule** dans
   l'administration Django : on agit depuis l'espace de gestion, qui applique
   les règles et prévient les citoyens.
+
+## 14. Confort de la file (lot 6 bis)
+
+Détail dans [confort-de-la-file.md](confort-de-la-file.md).
+
+- **Un dossier n'est affecté qu'avec l'accord de l'agent** : l'administrateur
+  propose, l'agent accepte. Pendant une proposition, personne d'autre ne
+  peut agir sur un dossier libre ; après un refus, les agents ne peuvent
+  pas le prendre tant que l'administrateur n'a pas décidé. Le serveur le
+  vérifie (`peut_traiter`, `raison_blocage`), pas seulement l'interface.
+- **Seuls des agents actifs du service** reçoivent une proposition ;
+  l'administrateur du service et l'administrateur général ne prennent plus
+  de dossier (403).
+- **Notes de l'équipe privées** : jamais dans l'API publique ; dans la
+  gestion, `notes: null` pour un autre service ; une note d'un autre service
+  répond 404 (on ne confirme pas qu'elle existe). Seul l'auteur la corrige ;
+  l'administrateur la supprime et l'auteur en est prévenu. 1 000 caractères,
+  200 notes par dossier.
+- **Réponses types** : modifiées seulement par l'administrateur du service
+  (ou général) ; 404 pour celles d'un autre service ; 30 par usage au plus.
+  Les repères sont remplacés dans le navigateur, sans jamais exécuter de
+  code : le texte reste du texte.
+- **Actions groupées** : 50 dossiers au plus ; chaque dossier passe par les
+  mêmes contrôles que l'action seule (un dossier refusé n'arrête pas les
+  autres, il est renvoyé dans `echecs` avec sa raison).
+- **Export CSV** : seulement ce que le compte voit déjà dans la file,
+  5 000 lignes au plus, **sans l'identité ni le contact de l'auteur** ; les
+  textes qui commencent par `=`, `+`, `-`, `@` sont neutralisés contre
+  l'injection de formules dans un tableur.
+- **Feuille de tournée** : 40 arrêts au plus, seulement des dossiers que le
+  compte peut consulter ; le QR code mène à la fiche de gestion, qui exige
+  d'être connecté avec un compte du service.

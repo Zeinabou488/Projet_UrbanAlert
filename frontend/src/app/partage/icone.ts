@@ -17,6 +17,7 @@ import {
   Wallet, Banknote, PiggyBank, Smartphone,
   Truck, Video, HeartHandshake, MessageSquareQuote, FileDown,
   Target, Flag, ScrollText, UserCheck, UserMinus, MapPinCheck, Copy as CopyIcon,
+  StickyNote, SquareCheck, FileSpreadsheet, PanelRight, Printer, MessageSquareText, ListChecks, UserRoundX,
 } from 'lucide';
 
 type NoeudIcone = [string, Record<string, string | number | undefined>][];
@@ -45,6 +46,9 @@ const ICONES: Record<string, NoeudIcone> = {
   cible: Target, drapeau: Flag, charte: ScrollText,
   // Lot 6 : prise en charge, dossier rendu, équipe sur place, copier
   prendre: UserCheck, liberer: UserMinus, 'sur-place': MapPinCheck, copier: CopyIcon,
+  // Lot 6 bis : notes, sélection, export, aperçu, impression, réponses types, tournée, refus
+  note: StickyNote, 'case-cochee': SquareCheck, tableur: FileSpreadsheet, apercu: PanelRight, imprimer: Printer,
+  'texte-type': MessageSquareText, tournee: ListChecks, refuser: UserRoundX,
 };
 
 /** Icône Font Awesome enregistrée en base (catégories) → icône Lucide. */

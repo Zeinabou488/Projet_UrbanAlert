@@ -27,11 +27,11 @@ import * as L from 'leaflet';
 import { GroupeCarte, PointCarte, Position, ZoneCarte } from '../core/modeles';
 import { ReferentielStore } from '../core/referentiel';
 
-const CENTRE_CONAKRY: L.LatLngTuple = [9.6, -13.62];
+export const CENTRE_CONAKRY: L.LatLngTuple = [9.6, -13.62];
 // Tuiles OpenStreetMap : sans clé, mais l'en-tête Referer est obligatoire
 // (d'où SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin' côté Django).
-const FOND = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const ATTRIBUTION = '&copy; les contributeurs d\u2019<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+export const FOND = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+export const ATTRIBUTION = '&copy; les contributeurs d\u2019<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 const LIBELLES_STATUT: Record<string, string> = {
   en_attente: 'En attente', en_cours: 'En cours', resolu: 'Résolu', rejete: 'Rejeté',
 };

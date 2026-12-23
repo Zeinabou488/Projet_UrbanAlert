@@ -86,3 +86,79 @@ class ActionModeration(models.Model):
             f"sur Signalement #{self.signalement_numero} "
             f"par {self.admin}"
         )
+
+
+# ==========================================
+# NOTES INTERNES (lot 6 bis)
+# Petites remarques de l'équipe sur un dossier (« il faut une échelle »,
+# « le gardien ouvre après 10 h »…). Jamais visibles du public ni de
+# l'auteur : seulement du service qui traite le signalement et de
+# l'administration. L'auteur de la note la corrige ou la supprime ;
+# l'administrateur du service peut la supprimer (sans motif), et l'auteur
+# en est prévenu.
+# ==========================================
+
+class NoteInterne(models.Model):
+    TEXTE_MAX = 1000
+
+    signalement = models.ForeignKey(Signalement, on_delete=models.CASCADE, related_name='notes_internes')
+    auteur = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='notes_internes'
+    )
+    texte = models.TextField()
+    date = models.DateTimeField(auto_now_add=True)
+    modifiee_le = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['date', 'id']
+        verbose_name = "note interne"
+        verbose_name_plural = "notes internes"
+
+    def __str__(self):
+        return f"Note sur le n° {self.signalement_id} par {self.auteur}"
+
+
+# ==========================================
+# RÉPONSES TYPES (lot 6 bis)
+# Textes tout prêts pour la note de traitement (en cours, résolu), le motif
+# de rejet et la réponse du service. Le site en fournit pour chaque service
+# (copiés par la migration, `fournie`) ; l'administrateur du service les
+# modifie, en ajoute ou en retire pour son service seulement.
+# Repères remplacés à l'insertion : {numero}, {type}, {quartier},
+# {commune}, {service}.
+# ==========================================
+
+class ReponseType(models.Model):
+    EN_COURS = 'en_cours'
+    RESOLU = 'resolu'
+    REJET = 'rejet'
+    REPONSE = 'reponse'
+    USAGES = [
+        (EN_COURS, 'Note pour « en cours »'),
+        (RESOLU, 'Note pour « résolu »'),
+        (REJET, 'Motif de rejet'),
+        (REPONSE, 'Réponse du service'),
+    ]
+    TITRE_MAX = 80
+    TEXTE_MAX = 1000
+
+    categorie = models.ForeignKey(
+        'signalements.CategorieProbleme', on_delete=models.CASCADE, related_name='reponses_types'
+    )
+    usage = models.CharField(max_length=10, choices=USAGES)
+    titre = models.CharField(max_length=TITRE_MAX)
+    texte = models.TextField()
+    fournie = models.BooleanField(default=False)
+    ordre = models.PositiveSmallIntegerField(default=0)
+    modifiee_le = models.DateTimeField(auto_now=True)
+    modifiee_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+'
+    )
+
+    class Meta:
+        ordering = ['categorie_id', 'usage', 'ordre', 'id']
+        verbose_name = "réponse type"
+        verbose_name_plural = "réponses types"
+
+    def __str__(self):
+        return f"{self.titre} ({self.get_usage_display()})"

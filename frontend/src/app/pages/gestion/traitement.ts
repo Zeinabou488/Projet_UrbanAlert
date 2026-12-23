@@ -6,6 +6,7 @@
 // Compact : menu déroulant (liste) ; sinon : boutons (fiche).
 // Lot 6 : « Je m'en occupe » dans le menu de la liste ; rejeter et
 // supprimer sont réservés à l'administrateur du service (Q18).
+// Lot 6 bis : réponses types au-dessus de la note ou du motif.
 // ==========================================
 
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
@@ -14,11 +15,12 @@ import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 
 import { Api } from '../../core/api';
-import { ActionsPossibles, DetailGestion, ErreurApi, Statut } from '../../core/modeles';
+import { ActionsPossibles, DetailGestion, ErreurApi, ReponseType, ResumeSignalement, Statut, UsageReponse } from '../../core/modeles';
 import { Notifications } from '../../core/notifications';
 import { DepotPhotos } from '../../partage/depot-photos';
 import { Dialogue } from '../../partage/elements';
 import { Icone } from '../../partage/icone';
+import { ChoixReponse } from '../../partage/reponses-types';
 
 type Demande = { type: 'statut'; statut: Statut } | { type: 'rejet' } | { type: 'suppression' };
 
@@ -28,7 +30,7 @@ const ICONES_STATUT: Record<string, string> = {
 
 @Component({
   selector: 'ua-traitement',
-  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, FormsModule, Dialogue, Icone, DepotPhotos],
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, FormsModule, Dialogue, Icone, DepotPhotos, ChoixReponse],
   template: `
     @let a = actions();
     @if (compact()) {
@@ -105,10 +107,17 @@ const ICONES_STATUT: Record<string, string> = {
             </div>
           }
           <div class="champ">
-            <label class="etiquette" for="note-{{ id() }}">
-              {{ d.type === 'statut' ? 'Note' : 'Motif' }}
-              @if (!texteObligatoire()) { <span class="facultatif">(facultatif)</span> } @else { * }
-            </label>
+            <div class="entete-note">
+              <label class="etiquette" for="note-{{ id() }}">
+                {{ d.type === 'statut' ? 'Note' : 'Motif' }}
+                @if (!texteObligatoire()) { <span class="facultatif">(facultatif)</span> } @else { * }
+              </label>
+              @if (usage(); as u) {
+                @if (signalement(); as contexte) {
+                  <ua-choix-reponse [usage]="u" [signalement]="contexte" [reponses]="reponses()" (choisi)="inserer($event)" />
+                }
+              }
+            </div>
             <textarea id="note-{{ id() }}" class="controle" rows="3" maxlength="1000" name="texte" [(ngModel)]="texte"
               [placeholder]="placeholder()" [attr.aria-invalid]="!!erreur()"></textarea>
             @if (erreur()) { <p class="erreur-champ" role="alert">{{ erreur() }}</p> }
@@ -140,6 +149,8 @@ const ICONES_STATUT: Record<string, string> = {
     .menu .prendre { color: var(--mangrove-texte); }
     .menu .vide { max-width: 230px; padding: 0.5rem 0.7rem; color: var(--texte-2); font-size: var(--t-sm); }
     .formulaire-dialogue { display: flex; flex-direction: column; gap: 1rem; }
+    .entete-note { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; flex-wrap: wrap; margin-bottom: 0.35rem; }
+    .entete-note .etiquette { margin: 0; }
     .formulaire-dialogue strong { color: var(--texte); }
     .actions-dialogue { display: flex; justify-content: flex-end; gap: 0.5rem; flex-wrap: wrap; }
   `,
@@ -152,6 +163,9 @@ export class Traitement {
   readonly compact = input(false);
   /** Lot 6 : « Je m'en occupe » proposé dans le menu (liste) */
   readonly peutPrendre = input(false);
+  /** Lot 6 bis : de quoi remplir les réponses types ; réponses déjà connues (fiche) */
+  readonly signalement = input<Pick<ResumeSignalement, 'id' | 'sous_categorie' | 'quartier' | 'commune' | 'categorie'> | null>(null);
+  readonly reponses = input<ReponseType[] | null>(null);
 
   readonly modifie = output<DetailGestion>();
   readonly supprime = output<void>();
@@ -170,6 +184,19 @@ export class Traitement {
     const d = this.demande();
     return !!d && d.type === 'statut' && d.statut.code === 'resolu' && this.actions().photo_apres_requise;
   });
+
+  /** Réponses types proposées : note « en cours » ou « résolu », motif de rejet ou de suppression */
+  protected readonly usage = computed<UsageReponse | null>(() => {
+    const d = this.demande();
+    if (!d) return null;
+    if (d.type !== 'statut') return 'rejet';
+    return d.statut.code === 'en_cours' || d.statut.code === 'resolu' ? d.statut.code : null;
+  });
+
+  protected inserer(texte: string) {
+    this.texte.update((actuel) => (actuel.trim() ? `${actuel.trimEnd()}\n${texte}` : texte));
+    this.erreur.set('');
+  }
 
   protected readonly texteObligatoire = computed(() => {
     const d = this.demande();

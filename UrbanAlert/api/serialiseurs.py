@@ -262,6 +262,49 @@ def prise_en_charge(s):
     return {**membre_service(s.pris_en_charge_par), 'depuis': date_iso(s.pris_en_charge_le)}
 
 
+def proposition(s):
+    """Lot 6 bis : dossier proposé à un agent, qui n'a pas encore répondu."""
+    if s.propose_a_id is None:
+        return None
+    return {
+        **membre_service(s.propose_a),
+        'par': (s.propose_par.get_full_name().strip() or s.propose_par.username) if s.propose_par_id else None,
+        'le': date_iso(s.propose_le),
+    }
+
+
+def refus(s):
+    """Lot 6 bis : dossier libre refusé par un agent, en attente de la décision de l'administrateur."""
+    if s.refuse_par_id is None:
+        return None
+    return {**membre_service(s.refuse_par), 'le': date_iso(s.refuse_le), 'motif': s.motif_refus}
+
+
+def note_interne(n, utilisateur):
+    """Note interne d'un dossier (lot 6 bis), avec ce que ce compte peut en faire."""
+    from moderation.notes import peut_modifier_note, peut_supprimer_note
+    return {
+        'id': n.pk,
+        'auteur': membre_service(n.auteur) if n.auteur_id else None,
+        'texte': n.texte,
+        'date': date_iso(n.date),
+        'modifiee_le': date_iso(n.modifiee_le) if n.modifiee_le else None,
+        'peut_modifier': peut_modifier_note(utilisateur, n),
+        'peut_supprimer': peut_supprimer_note(utilisateur, n),
+    }
+
+
+def reponse_type(r):
+    return {
+        'id': r.pk,
+        'usage': r.usage,
+        'titre': r.titre,
+        'texte': r.texte,
+        'fournie': r.fournie,
+        'ordre': r.ordre,
+    }
+
+
 def auteur_verifie(s):
     """
     Auteur « signaleur vérifié » (Gardien du quartier et au-delà) : son

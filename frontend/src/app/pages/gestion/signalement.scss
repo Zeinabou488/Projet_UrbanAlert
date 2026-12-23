@@ -574,4 +574,27 @@
   .actions-prise .btn-sm { align-self: flex-start; }
   .sur-place { display: flex; flex-direction: column; gap: 0.4rem; padding-top: 0.85rem; border-top: 1px solid var(--trait); }
   .dernier-passage { display: inline-flex; align-items: center; gap: 0.35rem; }
+  .aide { margin: 0; }
+
+}
+
+// Lot 6 bis : notes de l'équipe, réponses types
+.compteur-notes {
+  margin-left: 0.4rem;
+  padding: 0 0.45rem;
+  border-radius: var(--r-rond);
+  background: var(--surface-2);
+  color: var(--texte-2);
+  font-size: var(--t-xs);
+  font-weight: 700;
+}
+
+.entete-reponse {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+
+  .etiquette { margin: 0; }
 }

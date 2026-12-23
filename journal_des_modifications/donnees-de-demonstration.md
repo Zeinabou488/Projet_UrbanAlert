@@ -59,27 +59,36 @@ python manage.py generer_demo --supprimer      # les retire, sans rien recréer
 
 ## 3. Les signalements créés
 
-Résultat de la dernière génération, le 22 décembre 2026, dans la base
-`alert` :
+Résultat de la dernière génération, le 23 décembre 2026 (lot 6 bis), dans
+la base `alert` (résumé affiché par la commande ; 617 signalements en base) :
 
 | Service | Signalements | Résolus | En cours | En attente | Rejetés | En retard |
 |---|---|---|---|---|---|---|
-| Voirie | 82 | 44 | 11 | 21 | 6 | 17 |
-| Eau potable | 70 | 41 | 7 | 18 | 4 | 18 |
-| Électricité et éclairage | 72 | 36 | 12 | 12 | 12 | 15 |
-| Assainissement | 84 | 57 | 6 | 14 | 7 | 18 |
-| Propreté urbaine | 83 | 48 | 14 | 11 | 10 | 17 |
-| Urbanisme | 74 | 38 | 11 | 19 | 6 | 17 |
-| Environnement | 62 | 39 | 7 | 11 | 5 | 14 |
-| Santé publique | 60 | 39 | 12 | 2 | 7 | 6 |
-| Sécurité publique | 52 | 29 | 11 | 7 | 5 | 12 |
-| **Total** | **639** | **371 (58 %)** | **91 (14 %)** | **115 (18 %)** | **62 (10 %)** | **134** |
+| Voirie | 82 | 41 | 11 | 21 | 9 | 16 |
+| Eau potable | 66 | 39 | 7 | 16 | 4 | 17 |
+| Électricité et éclairage | 65 | 37 | 9 | 12 | 7 | 12 |
+| Assainissement | 80 | 54 | 7 | 14 | 5 | 17 |
+| Propreté urbaine | 75 | 44 | 13 | 12 | 6 | 17 |
+| Urbanisme | 68 | 34 | 14 | 13 | 7 | 18 |
+| Environnement | 52 | 38 | 3 | 7 | 4 | 8 |
+| Santé publique | 65 | 41 | 11 | 8 | 5 | 8 |
+| Sécurité publique | 55 | 35 | 8 | 7 | 5 | 10 |
+| **Total** | **608** | **363 (60 %)** | **83 (14 %)** | **110 (18 %)** | **52 (9 %)** | **123** |
 
-Avec : 1 530 changements de statut, 1 014 photos, 1 667 soutiens,
-463 commentaires, 6 545 notifications, 912 lignes du journal de
-modération (dont 426 prises en charge et 202 présences sur place : 102 des
-211 signalements ouverts ont un agent, 323 résolus sur 373 l'ont été par un
-agent).
+Avec : 1 455 changements de statut, 976 photos, 1 500 soutiens,
+386 commentaires, 6 250 notifications, 974 lignes du journal de
+modération (102 des 198 signalements ouverts ont un agent).
+
+**Confort de la file** (lot 6 bis) : l'administrateur du service propose
+les dossiers et l'agent accepte, parfois après le refus d'un collègue
+(lignes « a accepté le dossier » et « a refusé le dossier » au journal,
+notifications « Dossier proposé », « Dossier accepté », « Dossier
+refusé ») ; **8 propositions en attente** de réponse et **5 refus à
+réattribuer** (au moins un de chaque est garanti) ; **203 notes de
+l'équipe sur 154 dossiers**, écrites par des membres du service entre la
+création du dossier et aujourd'hui ; les 153 réponses types fournies viennent
+de la migration, pas de la commande. Voir
+[confort-de-la-file.md](confort-de-la-file.md).
 
 **Points** : la commande attribue aussi leurs points aux citoyens de
 démonstration, avec les mêmes règles que le site (résolutions,
@@ -196,5 +205,5 @@ conservés tels quels).
 |---|---|
 | `UrbanAlert/signalements/management/commands/generer_demo.py` | La commande |
 | `UrbanAlert/signalements/management/commands/_textes_demo.py` | Repères GPS des communes, lieux, textes, motifs, commentaires |
-| `UrbanAlert/api/tests/test_demo.py` | 10 tests : refus hors développement, comptes et mots de passe (administrateurs de service, 2 ou 3 agents par service), prises en charge cohérentes, cohérence (dates, photo « après » sauf pour une conduite dangereuse, historique, doublons, notifications, fichiers), réponses des habitants, portefeuilles (points disponibles datés, aucun solde négatif, numéros vérifiés uniques), dégâts causés par un tiers (véhicule de chaque conduite dangereuse, suivis cohérents, +10 une seule fois, vidéos privées sauf validées, réponses), missions (envois dans le cercle, du bon type, pendant la mission, par un participant ; bonus des seuls validés ; places et objectif respectés), relance / réinitialisation / suppression (y compris un signalement envoyé à la main par un compte de démonstration), vrais comptes protégés |
+| `UrbanAlert/api/tests/test_demo.py` | 10 tests : refus hors développement, comptes et mots de passe (administrateurs de service, 2 ou 3 agents par service), prises en charge cohérentes (agents seulement, propositions et refus en attente sur des dossiers libres du bon service, notes datées entre la création et aujourd'hui), cohérence (dates, photo « après » sauf pour une conduite dangereuse, historique, doublons, notifications, fichiers), réponses des habitants, portefeuilles (points disponibles datés, aucun solde négatif, numéros vérifiés uniques), dégâts causés par un tiers (véhicule de chaque conduite dangereuse, suivis cohérents, +10 une seule fois, vidéos privées sauf validées, réponses), missions (envois dans le cercle, du bon type, pendant la mission, par un participant ; bonus des seuls validés ; places et objectif respectés), relance / réinitialisation / suppression (y compris un signalement envoyé à la main par un compte de démonstration), vrais comptes protégés |
 | `UrbanAlert/media/signalements/demo/` | Photos générées (hors git, comme tout `media/`) |

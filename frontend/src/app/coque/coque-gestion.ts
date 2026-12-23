@@ -43,6 +43,7 @@ import { Avatar } from '../partage/outils';
           <!-- Lot 6, Q18 : réservé à l'administrateur du service (et à l'administration) -->
           @if (session.responsable()) {
             <a routerLink="/gestion/equipe" routerLinkActive="actif"><ua-icone nom="utilisateurs" />{{ session.adminService() ? 'Mon équipe' : 'Équipes' }}</a>
+            <a routerLink="/gestion/reponses-types" routerLinkActive="actif"><ua-icone nom="texte-type" />Réponses types</a>
             <a routerLink="/gestion/statistiques" routerLinkActive="actif"><ua-icone nom="graphique" />Statistiques</a>
             <a routerLink="/gestion/delais" routerLinkActive="actif"><ua-icone nom="echeance" />Délais</a>
             <a routerLink="/gestion/rapports" routerLinkActive="actif"><ua-icone nom="document" />Rapports PDF</a>

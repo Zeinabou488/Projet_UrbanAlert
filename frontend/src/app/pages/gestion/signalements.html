@@ -7,6 +7,7 @@
       @if (session.service(); as service) {
         File de traitement du {{ service | service }}. Les urgences d'abord, puis les signaleurs vérifiés.
         @if (session.agent()) { Prenez un dossier avec « Je m'en occupe ». }
+        @else if (session.adminService()) { Confiez les dossiers à vos agents : chaque agent accepte ou refuse. }
       } @else {
         Tous les signalements des 9 services.
       }
@@ -24,12 +25,26 @@
   <!-- Lot 6 : mes dossiers, ceux que personne n'a pris, ceux d'un agent -->
   <div class="dossiers" role="group" aria-label="Dossiers affichés">
     <button type="button" class="puce" [attr.aria-pressed]="!f.dossier" (click)="changer({ dossier: null, page: 1 })">Tous les dossiers</button>
-    <button type="button" class="puce" [attr.aria-pressed]="f.dossier === 'miens'" (click)="changer({ dossier: 'miens', page: 1 })">
-      <ua-icone nom="prendre" [taille]="15" />Mes dossiers<span class="chiffres">{{ compteurs()?.miens ?? 0 }}</span>
-    </button>
+    <!-- L'administrateur du service ne prend pas de dossier (lot 6 bis) : pastille seulement s'il en garde -->
+    @if (session.agent() || compteurs()?.miens) {
+      <button type="button" class="puce" [attr.aria-pressed]="f.dossier === 'miens'" (click)="changer({ dossier: 'miens', page: 1 })">
+        <ua-icone nom="prendre" [taille]="15" />Mes dossiers<span class="chiffres">{{ compteurs()?.miens ?? 0 }}</span>
+      </button>
+    }
     <button type="button" class="puce" [attr.aria-pressed]="f.dossier === 'libres'" (click)="changer({ dossier: 'libres', page: 1 })">
       Non pris en charge<span class="chiffres">{{ compteurs()?.libres ?? 0 }}</span>
     </button>
+    <!-- Lot 6 bis : proposés à un agent (à moi, pour un agent), refusés à réattribuer -->
+    <button type="button" class="puce" [attr.aria-pressed]="f.dossier === 'proposes'" (click)="changer({ dossier: 'proposes', page: 1 })"
+      [class.a-traiter]="session.agent() && !!compteurs()?.proposes">
+      <ua-icone nom="envoyer" [taille]="15" />{{ session.agent() ? 'Proposés à moi' : 'Proposés' }}<span class="chiffres">{{ compteurs()?.proposes ?? 0 }}</span>
+    </button>
+    @if (session.responsable()) {
+      <button type="button" class="puce" [attr.aria-pressed]="f.dossier === 'refuses'" (click)="changer({ dossier: 'refuses', page: 1 })"
+        [class.a-traiter]="!!compteurs()?.refuses">
+        <ua-icone nom="refuser" [taille]="15" />Refusés<span class="chiffres">{{ compteurs()?.refuses ?? 0 }}</span>
+      </button>
+    }
     @if (membres().length) {
       <label class="lecteur-seul" for="filtre-agent">Dossiers d'un membre du service</label>
       <select id="filtre-agent" class="controle controle-sm" [value]="agentChoisi()" (change)="choisirAgent($event)">
@@ -51,6 +66,7 @@
   }
 </div>
 
+<div class="file" [class.avec-apercu]="large() && !!apercu()">
 <div class="panneau tableau-cadre">
   <div class="barre-outils">
     <ua-filtres [filtres]="f" [gestion]="true" (changer)="changer($event)" />
@@ -64,7 +80,14 @@
         @if (p.pages > 1) { <span class="texte-3 num-page">· page {{ p.page }} sur {{ p.pages }}</span> }
       }
     </p>
-    <ua-tri [tri]="f.tri" [gestion]="true" (changer)="changer({ tri: $event, page: 1 })" />
+    <div class="outils-droite">
+      @if (selectionPossible() && pagination()?.total) {
+        <a class="btn btn-fantome btn-sm" [href]="api.urlExport(f)" download title="Toute la file avec ces filtres (5 000 lignes au maximum)">
+          <ua-icone nom="tableur" [taille]="16" />Exporter (CSV)
+        </a>
+      }
+      <ua-tri [tri]="f.tri" [gestion]="true" (changer)="changer({ tri: $event, page: 1 })" />
+    </div>
   </div>
 
   @if (erreur()) {
@@ -76,21 +99,33 @@
       <table class="tableau">
         <thead>
           <tr>
+            @if (selectionPossible()) {
+              <th scope="col" class="col-case">
+                <input type="checkbox" class="case" [checked]="toutCoche()" [indeterminate]="!toutCoche() && coches().size > 0"
+                  (change)="toutCocher($event)" aria-label="Cocher tous les dossiers de la page" />
+              </th>
+            }
             <th scope="col" class="col-num">N°</th>
             <th scope="col">Signalement</th>
             <th scope="col">Statut</th>
-            <th scope="col" class="col-masquable">Priorité</th>
-            <th scope="col" class="col-num col-masquable" title="Confirmations">
+            <th scope="col" class="col-masquable col-priorite">Priorité</th>
+            <th scope="col" class="col-num col-masquable col-votes" title="Confirmations">
               <ua-icone nom="main" [taille]="15" /><span class="lecteur-seul">Confirmations</span>
             </th>
-            <th scope="col" class="col-masquable">Échéance</th>
-            <th scope="col" class="col-masquable">Signalé</th>
+            <th scope="col" class="col-masquable col-echeance">Échéance</th>
+            <th scope="col" class="col-masquable col-signale">Signalé</th>
             <th scope="col"><span class="lecteur-seul">Actions</span></th>
           </tr>
         </thead>
         <tbody>
           @for (s of resultats(); track s.id) {
-            <tr class="entree-liste" [style.--i]="$index" [class.ligne-urgente]="s.urgence">
+            <tr class="entree-liste" [style.--i]="$index" [class.ligne-urgente]="s.urgence" [class.cochee]="coches().has(s.id)"
+              [class.ouverte]="large() && apercu()?.id === s.id" (click)="clicLigne($event, s)">
+              @if (selectionPossible()) {
+                <td class="col-case">
+                  <input type="checkbox" class="case" [checked]="coches().has(s.id)" (change)="cocher(s)" [attr.aria-label]="'Cocher le N° ' + s.id" />
+                </td>
+              }
               <td class="col-num texte-3 chiffres">{{ s.id }}</td>
               <td class="col-titre">
                 <a [routerLink]="['/gestion/signalements', s.id]" class="titre-lien">{{ s.titre }}</a>
@@ -102,6 +137,9 @@
                   @if (s.auteur_verifie) {
                     <span class="verifie" title="Signaleur vérifié (Gardien du quartier ou plus) : en tête de file"><ua-icone nom="verifie" [taille]="14" />Vérifié</span>
                   }
+                  @if (s.nb_notes) {
+                    <span class="nb-notes" [title]="s.nb_notes + ' note' + (s.nb_notes > 1 ? 's' : '') + ' de l’équipe'"><ua-icone nom="note" [taille]="13" />{{ s.nb_notes }}</span>
+                  }
                 </div>
               </td>
               <td class="col-statut">
@@ -112,13 +150,23 @@
                     <ua-avatar [photo]="p.photo" [initiales]="p.initiales" [taille]="20" />
                     <span>{{ p.id === session.utilisateur()?.id ? 'Vous' : p.nom }}</span>
                   </span>
-                } @else if (s.statut.code === 'en_attente' || s.statut.code === 'en_cours') {
+                }
+                <!-- Lot 6 bis : proposé à un agent, refusé -->
+                @if (s.proposition; as prop) {
+                  <span class="etat-proposition" [class.pour-moi]="s.pour_moi" [title]="'Proposé à ' + prop.nom + ', en attente de réponse'">
+                    <ua-icone nom="envoyer" [taille]="13" /><span>{{ s.pour_moi ? 'À accepter' : 'Proposé à ' + prop.nom }}</span>
+                  </span>
+                } @else if (s.refus; as r) {
+                  <span class="etat-refus" [title]="'Refusé par ' + r.nom + (r.motif ? ' : ' + r.motif : '')">
+                    <ua-icone nom="refuser" [taille]="13" /><span>Refusé par {{ r.nom }}</span>
+                  </span>
+                } @else if (!s.prise_en_charge && (s.statut.code === 'en_attente' || s.statut.code === 'en_cours')) {
                   <span class="libre">Personne</span>
                 }
               </td>
-              <td class="col-masquable"><ua-priorite [priorite]="s.priorite" /></td>
-              <td class="col-num chiffres col-masquable">{{ s.nb_votes }}</td>
-              <td class="col-masquable date" [class.retard]="s.en_retard">
+              <td class="col-masquable col-priorite"><ua-priorite [priorite]="s.priorite" /></td>
+              <td class="col-num chiffres col-masquable col-votes">{{ s.nb_votes }}</td>
+              <td class="col-masquable col-echeance date" [class.retard]="s.en_retard">
                 @if (s.statut.code === 'resolu' || s.statut.code === 'rejete') {
                   <span class="texte-3">–</span>
                 } @else if (s.echeance) {
@@ -126,14 +174,16 @@
                   @if (s.en_retard) { <span class="tres-petit">en retard</span> }
                 }
               </td>
-              <td class="col-masquable texte-2 date">
+              <td class="col-masquable col-signale texte-2 date">
                 <time [attr.datetime]="s.date_creation" [title]="s.date_creation | dateLongue: true">{{ s.date_creation | relatif }}</time>
                 <span class="texte-3 tres-petit">{{ s.auteur ? s.auteur.username : 'Anonyme' }}{{ s.anonyme && s.auteur ? ' (anonyme)' : '' }}</span>
               </td>
               <td class="col-actions">
+                <button type="button" class="bouton-apercu" (click)="ouvrirApercu(s)" [attr.aria-pressed]="apercu()?.id === s.id"
+                  [attr.aria-label]="'Aperçu du N° ' + s.id" title="Aperçu à droite"><ua-icone nom="apercu" [taille]="17" /></button>
                 @if (s.actions; as actions) {
                   <ua-traitement [id]="s.id" [titre]="s.titre" [actions]="actions" [compact]="true" [peutPrendre]="!!s.peut_prendre"
-                    (modifie)="actualiser()" (supprime)="actualiser()" />
+                    [signalement]="s" (modifie)="actualiser()" (supprime)="actualiser()" />
                 } @else {
                   <a [routerLink]="['/gestion/signalements', s.id]" class="lecture-seule" [title]="'Lecture seule, traité par le ' + (s.categorie | service)"
                     [attr.aria-label]="'Consulter le N° ' + s.id + ' en lecture seule'">
@@ -154,3 +204,15 @@
     }
   }
 </div>
+
+@if (large() && apercu(); as a) {
+  <aside class="panneau apercu" aria-label="Aperçu du dossier">
+    <ua-apercu-dossier [resume]="a" (fermer)="apercu.set(null)" (change)="actualiser()" />
+  </aside>
+}
+</div>
+
+@if (coches().size) {
+  <ua-barre-selection [dossiers]="dossiersCoches()" [agents]="agents()" [filtres]="f" (effacer)="decocher()"
+    (fait)="apresGroupe($event)" />
+}

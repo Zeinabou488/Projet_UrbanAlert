@@ -69,7 +69,8 @@ VOTES_MAX_PAR_MINUTE = 30
 def avec_details(signalements):
     """Jointures et compteurs nécessaires à resume_signalement()."""
     return signalements.select_related(
-        'sous_categorie__categorie', 'quartier__commune', 'statut', 'utilisateur', 'pris_en_charge_par'
+        'sous_categorie__categorie', 'quartier__commune', 'statut', 'utilisateur', 'pris_en_charge_par',
+        'propose_a', 'propose_par', 'refuse_par',
     ).prefetch_related('photos').annotate(
         nb_votes=Count('votes', distinct=True),
         nb_commentaires=Count(

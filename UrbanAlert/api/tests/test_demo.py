@@ -79,13 +79,41 @@ class GenererDemoTests(TestCase):
         )
         self.assertTrue(pris.exists())
         for s in pris:
-            self.assertTrue(s.pris_en_charge_par.est_membre_service)
+            # Lot 6 bis : seul un agent a un dossier, jamais l'administrateur du service
+            self.assertTrue(s.pris_en_charge_par.est_agent)
             self.assertEqual(s.pris_en_charge_par.service_id, s.sous_categorie.categorie_id)
             self.assertIsNotNone(s.pris_en_charge_le)
             self.assertGreaterEqual(s.pris_en_charge_le, s.date_creation)
         for s in Signalement.objects.filter(sur_place_le__isnull=False):
             self.assertGreaterEqual(s.sur_place_le, s.date_creation)
         self.assertTrue(ActionModeration.objects.filter(type_action='prise_en_charge').exists())
+
+        # Lot 6 bis : propositions et refus en attente, sur des dossiers en attente et libres
+        from moderation.models import NoteInterne
+
+        proposes = Signalement.objects.filter(propose_a__isnull=False).select_related('propose_a__role', 'propose_par__role')
+        refuses = Signalement.objects.filter(refuse_par__isnull=False).select_related('refuse_par__role')
+        self.assertTrue(proposes.exists())
+        self.assertTrue(refuses.exists())
+        for s in list(proposes) + list(refuses):
+            self.assertEqual(s.statut.code, 'en_attente')
+            self.assertIsNone(s.pris_en_charge_par)
+            self.assertFalse(s.propose_a_id and s.refuse_par_id)
+        for s in proposes:
+            self.assertTrue(s.propose_a.est_agent)
+            self.assertEqual(s.propose_a.service_id, s.sous_categorie.categorie_id)
+            self.assertTrue(s.propose_par.est_admin_service)
+        for s in refuses:
+            self.assertTrue(s.refuse_par.est_agent)
+            self.assertGreaterEqual(s.refuse_le, s.date_creation)
+        self.assertTrue(ActionModeration.objects.filter(motif__contains='a accepté le dossier').exists())
+        self.assertTrue(ActionModeration.objects.filter(motif__contains='a refusé le dossier').exists())
+        notes = NoteInterne.objects.select_related('auteur', 'signalement__sous_categorie')
+        self.assertTrue(notes.exists())
+        for n in notes:
+            self.assertEqual(n.auteur.service_id, n.signalement.sous_categorie.categorie_id)
+            self.assertGreaterEqual(n.date, n.signalement.date_creation)
+            self.assertLessEqual(n.date, timezone.now())
 
     def test_signalements_coherents(self):
         self.lancer()

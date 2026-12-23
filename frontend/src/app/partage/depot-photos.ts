@@ -4,6 +4,8 @@
 // Les photos sont réduites dans le navigateur (1600 px, JPEG) avant
 // l'envoi : moins de données mobiles consommées. Le serveur revérifie
 // et nettoie tout de toute façon.
+// Lot 6 bis : sur un téléphone ou une tablette, « Prendre une photo »
+// ouvre directement l'appareil photo (caméra arrière).
 // ==========================================
 
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, model, signal } from '@angular/core';
@@ -54,15 +56,23 @@ async function reduire(fichier: File): Promise<File> {
             </button>
           </figure>
         }
+        @if (apercus().length < max() && tactile) {
+          <label class="ajouter appareil">
+            <input type="file" accept="image/*" capture="environment" (change)="choisir($event)" class="lecteur-seul" />
+            <ua-icone nom="photo" [taille]="26" [epaisseur]="1.8" />
+            <span class="texte">Prendre une photo</span>
+            <span class="detail">avec l'appareil</span>
+          </label>
+        }
         @if (apercus().length < max()) {
           <label class="ajouter">
             <input type="file" accept="image/jpeg,image/png,image/webp" multiple (change)="choisir($event)" class="lecteur-seul" />
             @if (traitement()) {
               <span class="rouage"></span>
             } @else {
-              <ua-icone nom="photo" [taille]="26" [epaisseur]="1.8" />
+              <ua-icone [nom]="tactile ? 'image' : 'photo'" [taille]="26" [epaisseur]="1.8" />
             }
-            <span class="texte">{{ apercus().length ? 'Ajouter une photo' : 'Ajouter des photos' }}</span>
+            <span class="texte">{{ tactile ? 'Choisir dans la galerie' : apercus().length ? 'Ajouter une photo' : 'Ajouter des photos' }}</span>
             <span class="detail">JPG, PNG ou WebP · {{ max() - apercus().length }} restante{{ max() - apercus().length > 1 ? 's' : '' }}</span>
           </label>
         }
@@ -84,6 +94,9 @@ async function reduire(fichier: File): Promise<File> {
       transition: background-color var(--d-court) var(--ease), color var(--d-court) var(--ease); }
     .ajouter:hover, .ajouter:focus-within { background: var(--signal-pale); color: var(--encre); }
     .ajouter:focus-within { outline: 3px solid var(--lagune); outline-offset: 2px; }
+    .appareil { background: var(--encre); color: #fff; }
+    .appareil .detail { color: rgb(255 255 255 / 0.75); }
+    .appareil:hover, .appareil:focus-within { background: var(--encre-2, #1b3a52); color: #fff; }
     .texte { font-weight: 700; font-size: var(--t-sm); }
     .detail { font-size: var(--t-xs); color: var(--texte-3); }
     .erreur-champ { margin-top: 0.6rem; }
@@ -98,6 +111,8 @@ export class DepotPhotos {
   protected readonly survol = signal(false);
   protected readonly traitement = signal(false);
   protected readonly erreur = signal('');
+  /** Écran tactile (téléphone, tablette) : on propose l'appareil photo */
+  protected readonly tactile = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.apercus().forEach((a) => URL.revokeObjectURL(a.url)));

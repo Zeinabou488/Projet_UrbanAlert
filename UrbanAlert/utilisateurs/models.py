@@ -323,16 +323,17 @@ class Utilisateur(AbstractUser):
     def peut_traiter(self, signalement):
         """
         Faire avancer le signalement (en cours, résolu, photo « après »,
-        « Je suis sur place »). Un agent ne touche pas au dossier qu'un
-        autre agent a pris en charge.
+        « Je suis sur place »). Un agent ne touche qu'à son dossier ou à un
+        dossier libre : pas à celui d'un autre agent, ni à un dossier proposé
+        à un agent ou refusé, qui attend une décision (lot 6 bis).
         """
         if self.responsable_de(signalement):
             return True
-        return (
-            self.est_agent
-            and signalement.sous_categorie.categorie_id == self.service_id
-            and signalement.pris_en_charge_par_id in (None, self.pk)
-        )
+        if not (self.est_agent and signalement.sous_categorie.categorie_id == self.service_id):
+            return False
+        if signalement.pris_en_charge_par_id is not None:
+            return signalement.pris_en_charge_par_id == self.pk
+        return signalement.propose_a_id is None and signalement.refuse_par_id is None
 
 
 # =========================

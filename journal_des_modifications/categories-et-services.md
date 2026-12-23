@@ -266,8 +266,12 @@ Détail du lot 6 : [roles-et-file.md](roles-et-file.md).
 | Voir tous les signalements publics | Oui | Oui | Oui | Oui |
 | Voir les signalements sensibles | Les siens | Ceux de son service | Ceux de son service | Tous |
 | Notifications « nouveau signalement » et « en retard » | — | Sa catégorie ; les retards de ses dossiers | Sa catégorie | Récapitulatif des retards |
-| « Je m'en occupe », « Je suis sur place » | — | Dossiers libres ou les siens | Oui | Oui |
-| Confier un dossier à un agent | — | — | Son service | Tous |
+| « Je m'en occupe » | — | Dossiers libres (ni proposés ni refusés) | **Non** (lot 6 bis) | **Non** |
+| « Je suis sur place » | — | Dossiers libres ou les siens | Oui | Oui |
+| Confier un dossier à un agent (l'agent accepte ou refuse) | — | Accepter ou refuser ce qu'on lui propose | Son service | Tous |
+| Notes de l'équipe sur un dossier | — | Écrire ; corriger et supprimer les siennes | Écrire ; supprimer celles des autres (l'auteur est prévenu) | Pareil, partout |
+| Réponses types | — | S'en servir | Les modifier pour son service | Pour tous les services |
+| Feuille de tournée, export CSV | — | Oui | Oui | Oui |
 | En cours, résolu (photo « après ») | — | Dossiers libres ou les siens | Sa catégorie | Toutes |
 | Remettre en attente, rejet, suppression, priorité, urgence | — | — | Sa catégorie | Toutes |
 | Transférer à un autre service | — | — | Oui, avec un motif | Oui |

@@ -61,7 +61,7 @@ from interactions.verifications import JOURS_VERIFICATION
 from localisation.models import Quartier
 from missions.models import Certification, ContributionMission, Mission, Participation
 from missions.services import dans_la_zone, nouveau_code
-from moderation.models import ActionModeration
+from moderation.models import ActionModeration, NoteInterne
 from notifications.models import Notification
 from notifications.services import lien_signalement
 from points.models import BadgeObtenu, MouvementPoints
@@ -97,7 +97,7 @@ from . import _textes_demo as textes
 MODELES_GENERES = (
     Utilisateur, Signalement, HistoriqueStatut, PhotoSignalement, ActionModeration,
     Vote, Commentaire, Notification, Verification, DemandePaiement,
-    CauseDegat, VideoSignalement, ReponseService,
+    CauseDegat, VideoSignalement, ReponseService, NoteInterne,
     Mission, Participation, ContributionMission, Certification,
 )
 
@@ -672,6 +672,18 @@ class Plan:
     pris_le: datetime = None
     confie: bool = False                  # confié par l'administrateur (sinon « Je m'en occupe »)
     sur_place: datetime = None
+    # Lot 6 bis : proposé par l'administrateur (accepté si confie), un premier
+    # refus éventuel, proposition ou refus encore en attente ; notes internes
+    propose_le: datetime = None
+    refus_avant: Utilisateur = None       # agent qui avait refusé avant que pris_par accepte
+    refus_avant_propose_le: datetime = None
+    refus_avant_le: datetime = None
+    motif_refus_avant: str = ''
+    propose_a: Utilisateur = None         # en attente de la réponse de cet agent
+    refuse_par: Utilisateur = None        # refusé : l'administrateur doit décider
+    refuse_le: datetime = None
+    motif_refus: str = ''
+    notes: list = field(default_factory=list)          # (auteur, date, texte)
     objet: Signalement = None
 
     @property
@@ -733,6 +745,7 @@ class Generateur:
         self.video_demo = fabriquer_video()
         self.videos = []
         self.causes, self.lignes_videos, self.lignes_reponses = [], [], []
+        self.lignes_notes = []
 
     # ------------------------------------------
     # Comptes
@@ -897,7 +910,29 @@ class Generateur:
                 self.planifier_verifications(plan)
                 self.planifier_equipe(plan)
             plans.extend(du_service)
+        self.garantir_propositions(plans)
         return sorted(plans, key=lambda p: p.creation)
+
+    def garantir_propositions(self, plans):
+        """
+        Lot 6 bis : au moins un dossier proposé (sans réponse) et un dossier
+        refusé (en attente de décision), même dans une petite démonstration.
+        """
+        libres = sorted(
+            (p for p in plans if p.statut == STATUT_EN_ATTENTE and not p.rejet and not p.pris_par
+             and not p.propose_a and not p.refuse_par and self.equipes[p.categorie.pk]),
+            key=lambda p: p.depart,
+        )
+        if not any(p.propose_a for p in plans) and libres:
+            plan = libres.pop()
+            plan.propose_a = self.equipes[plan.categorie.pk][0]
+            plan.propose_le = plan.depart + (self.fin - plan.depart) * 0.5
+        if not any(p.refuse_par for p in plans) and libres:
+            plan = libres.pop()
+            plan.refuse_par = self.equipes[plan.categorie.pk][-1]
+            plan.propose_le = plan.depart + (self.fin - plan.depart) * 0.3
+            plan.refuse_le = plan.depart + (self.fin - plan.depart) * 0.6
+            plan.motif_refus = textes.MOTIFS_REFUS[0]
 
     def planifier(self, categorie, envoi=None):
         if envoi:
@@ -1116,23 +1151,72 @@ class Generateur:
             return
         premiere = plan.prise_en_charge or plan.faux_resolu or plan.resolution
         if premiere is None:
-            # Encore en attente : un agent l'a peut-être déjà pris
-            if plan.statut == STATUT_EN_ATTENTE and hasard.random() < textes.PART_EN_ATTENTE_PRIS:
-                moment = heure_ouvree(plan.depart + timedelta(hours=hasard.uniform(1, 30)))
-                if moment < self.fin:
-                    plan.pris_par, plan.pris_le = hasard.choice(equipe), moment
-                    plan.confie = hasard.random() < textes.PART_CONFIES_PAR_L_ADMINISTRATEUR
+            # Encore en attente : un agent l'a peut-être déjà pris, ou on le
+            # lui a proposé (lot 6 bis), ou il l'a refusé
+            if plan.statut != STATUT_EN_ATTENTE:
+                return
+            tirage = hasard.random()
+            moment = heure_ouvree(plan.depart + timedelta(hours=hasard.uniform(1, 30)))
+            if moment >= self.fin - timedelta(minutes=30):
+                return
+            if tirage < textes.PART_EN_ATTENTE_PRIS:
+                plan.pris_par, plan.pris_le = hasard.choice(equipe), moment
+                plan.confie = hasard.random() < textes.PART_CONFIES_PAR_L_ADMINISTRATEUR
+                self.planifier_proposition(plan)
+            elif tirage < textes.PART_EN_ATTENTE_PRIS + textes.PART_EN_ATTENTE_PROPOSES:
+                plan.propose_a, plan.propose_le = hasard.choice(equipe), moment
+            elif tirage < textes.PART_EN_ATTENTE_PRIS + textes.PART_EN_ATTENTE_PROPOSES + textes.PART_EN_ATTENTE_REFUSES:
+                plan.refuse_par, plan.propose_le = hasard.choice(equipe), moment
+                plan.refuse_le = moment + (self.fin - moment) * hasard.uniform(0.05, 0.6)
+                plan.motif_refus = hasard.choice(textes.MOTIFS_REFUS)
+            self.planifier_notes(plan)
             return
         if hasard.random() < textes.PART_TRAITES_PAR_L_ADMINISTRATEUR:
             return
         plan.executant = plan.pris_par = hasard.choice(equipe)
         plan.pris_le = max(plan.depart + timedelta(minutes=5), premiere - timedelta(minutes=hasard.uniform(10, 240)))
         plan.confie = hasard.random() < textes.PART_CONFIES_PAR_L_ADMINISTRATEUR
+        self.planifier_proposition(plan)
         if plan.prise_en_charge and hasard.random() < textes.PART_SUR_PLACE:
             # Sur place pendant que le dossier est en cours
             borne = plan.faux_resolu or plan.resolution or self.fin
             if borne - plan.prise_en_charge > timedelta(hours=2):
                 plan.sur_place = plan.prise_en_charge + (borne - plan.prise_en_charge) * hasard.uniform(0.15, 0.85)
+        self.planifier_notes(plan)
+
+    def planifier_proposition(self, plan):
+        """
+        Lot 6 bis : un dossier confié a d'abord été proposé par
+        l'administrateur, puis accepté par l'agent ; parfois un premier agent
+        l'avait refusé.
+        """
+        if not plan.confie:
+            return
+        hasard = self.hasard
+        debut = max(plan.depart + timedelta(minutes=2), plan.pris_le - timedelta(minutes=hasard.uniform(15, 300)))
+        autres = [a for a in self.equipes[plan.categorie.pk] if a.pk != plan.pris_par.pk]
+        if autres and hasard.random() < textes.PART_REFUS_AVANT_ACCEPTATION:
+            ecart = plan.pris_le - debut
+            plan.refus_avant = hasard.choice(autres)
+            plan.refus_avant_propose_le = debut
+            plan.refus_avant_le = debut + ecart * 0.3
+            plan.motif_refus_avant = hasard.choice(textes.MOTIFS_REFUS)
+            debut = debut + ecart * 0.5
+        plan.propose_le = debut
+
+    def planifier_notes(self, plan):
+        """Lot 6 bis : quelques notes internes de l'équipe sur les dossiers d'un agent."""
+        hasard = self.hasard
+        if hasard.random() >= textes.PART_AVEC_NOTES:
+            return
+        depart = plan.pris_le or plan.propose_le or plan.depart
+        fin = plan.cloture or self.fin
+        if fin - depart < timedelta(hours=1):
+            return
+        auteurs = [plan.pris_par] if plan.pris_par else list(self.equipes[plan.categorie.pk])
+        for texte in hasard.sample(textes.NOTES_INTERNES, hasard.choice((1, 1, 2))):
+            auteur = hasard.choice(auteurs) if hasard.random() < 0.8 else self.agents[plan.categorie.pk]
+            plan.notes.append((auteur, depart + (fin - depart) * hasard.uniform(0.05, 0.9), texte))
 
     def planifier_priorite(self, plan):
         """Le service ajuste la priorité, ou déclare l'urgence, avant la clôture."""
@@ -1344,6 +1428,7 @@ class Generateur:
             evenements = [
                 plan.creation, plan.transfert, plan.prise_en_charge, plan.resolution,
                 plan.rejet, plan.changement_priorite, plan.pris_le, plan.sur_place,
+                plan.propose_le, plan.refuse_le,
             ]
             plan.objet = Signalement(
                 titre=plan.titre, description=plan.description,
@@ -1358,6 +1443,10 @@ class Generateur:
                 date_confirmation=plan.confirmation, conteste=plan.conteste,
                 pris_en_charge_par=plan.pris_par, pris_en_charge_le=plan.pris_le,
                 sur_place_le=plan.sur_place,
+                # Lot 6 bis : proposition ou refus encore en attente
+                propose_a=plan.propose_a, propose_le=plan.propose_le if plan.propose_a else None,
+                propose_par=self.agents[plan.categorie.pk] if plan.propose_a else None,
+                refuse_par=plan.refuse_par, refuse_le=plan.refuse_le, motif_refus=plan.motif_refus,
             )
         # Créés dans l'ordre chronologique : les numéros suivent les dates
         Signalement.objects.bulk_create([p.objet for p in plans], batch_size=500)
@@ -1378,6 +1467,7 @@ class Generateur:
         CauseDegat.objects.bulk_create(self.causes, batch_size=500)
         VideoSignalement.objects.bulk_create(self.lignes_videos, batch_size=500)
         ReponseService.objects.bulk_create(self.lignes_reponses, batch_size=500)
+        NoteInterne.objects.bulk_create(self.lignes_notes, batch_size=500)
         Notification.objects.bulk_create(self.notifications, batch_size=1000)
         return {
             'historiques': len(historiques), 'photos': len(photos), 'actions': len(actions),
@@ -1485,17 +1575,46 @@ class Generateur:
         if plan.changement_priorite:
             journal(agent, 'priorite', plan.journal_priorite, plan.changement_priorite)
 
+        def proposition(a, moment):
+            journal(agent, 'prise_en_charge', f"Proposé à {nom_affiche(a)} par {nom_affiche(agent)}", moment)
+            self.notifier(
+                [a], Notification.ATTRIBUTION, f"Dossier proposé : « {titre} »",
+                f"{nom_affiche(agent)} vous propose le signalement n° {signalement.pk} ({plan.quartier.nom}). "
+                "Acceptez-le ou refusez-le depuis sa fiche.",
+                signalement, moment, gestion=True,
+            )
+
+        def refus(a, moment, motif):
+            journal(a, 'prise_en_charge', f"{nom_affiche(a)} a refusé le dossier" + (f" : {motif}" if motif else ""), moment)
+            self.notifier(
+                [agent], Notification.ATTRIBUTION, f"Dossier refusé : « {titre} »",
+                f"{nom_affiche(a)} n'a pas accepté le signalement n° {signalement.pk}"
+                + (f" : « {motif} »." if motif else ".") + " Proposez-le à un autre agent ou remettez-le dans la file.",
+                signalement, moment, gestion=True,
+            )
+
+        if plan.refus_avant:
+            proposition(plan.refus_avant, plan.refus_avant_propose_le)
+            refus(plan.refus_avant, plan.refus_avant_le, plan.motif_refus_avant)
         if plan.pris_par:
             nom = nom_affiche(plan.pris_par)
             if plan.confie:
-                journal(agent, 'prise_en_charge', f"Confié à {nom} par {nom_affiche(agent)}", plan.pris_le)
+                proposition(plan.pris_par, plan.propose_le)
+                journal(plan.pris_par, 'prise_en_charge', f"{nom} a accepté le dossier", plan.pris_le)
                 self.notifier(
-                    [plan.pris_par], Notification.ATTRIBUTION, f"Dossier confié : « {titre} »",
-                    f"{nom_affiche(agent)} vous confie le signalement n° {signalement.pk}.",
+                    [agent], Notification.ATTRIBUTION, f"Dossier accepté : « {titre} »",
+                    f"{nom} s'occupe maintenant du signalement n° {signalement.pk}.",
                     signalement, plan.pris_le, gestion=True,
                 )
             else:
                 journal(plan.pris_par, 'prise_en_charge', f"Pris en charge par {nom}", plan.pris_le)
+        if plan.propose_a:
+            proposition(plan.propose_a, plan.propose_le)
+        if plan.refuse_par:
+            proposition(plan.refuse_par, plan.propose_le)
+            refus(plan.refuse_par, plan.refuse_le, plan.motif_refus)
+        for auteur_note, moment, texte_note in plan.notes:
+            self.lignes_notes.append(NoteInterne(signalement=signalement, auteur=auteur_note, texte=texte_note, date=moment))
 
         precedent = statut[STATUT_EN_ATTENTE]
         if plan.prise_en_charge:

@@ -479,6 +479,71 @@ export interface PriseEnCharge extends MembreService {
   depuis: string | null;
 }
 
+/** Lot 6 bis : dossier proposé à un agent, qui n'a pas encore répondu */
+export interface Proposition extends MembreService {
+  par: string | null;
+  le: string | null;
+}
+
+/** Lot 6 bis : dossier libre refusé par un agent, en attente de la décision de l'administrateur */
+export interface RefusDossier extends MembreService {
+  le: string | null;
+  motif: string;
+}
+
+/** Lot 6 bis : petite remarque de l'équipe sur un dossier (jamais publique) */
+export interface NoteInterne {
+  id: number;
+  auteur: MembreService | null;
+  texte: string;
+  date: string;
+  modifiee_le: string | null;
+  peut_modifier: boolean;
+  peut_supprimer: boolean;
+}
+
+export type UsageReponse = 'en_cours' | 'resolu' | 'rejet' | 'reponse';
+
+/** Lot 6 bis : texte tout prêt (note de traitement, motif de rejet, réponse du service) */
+export interface ReponseType {
+  id: number;
+  usage: UsageReponse;
+  titre: string;
+  texte: string;
+  fournie: boolean;
+  ordre: number;
+}
+
+export interface ListeReponsesTypes {
+  service: Categorie;
+  peut_modifier: boolean;
+  usages: { code: UsageReponse; libelle: string }[];
+  reponses: ReponseType[];
+}
+
+export type ActionGroupee = 'prendre' | 'rendre' | 'proposer' | 'remettre' | 'accepter' | 'refuser';
+
+export interface ResultatGroupe {
+  reussis: number[];
+  echecs: { id: number; erreur: string }[];
+  message: string;
+}
+
+export interface ArretTournee extends SignalementGestion {
+  rang: number;
+  /** Mètres à vol d'oiseau depuis l'arrêt précédent */
+  distance: number | null;
+}
+
+export interface Tournee {
+  service: string;
+  arrets: ArretTournee[];
+  distance_totale: number;
+  /** Dossiers demandés qui ne relèvent pas de ce compte */
+  ignores: number;
+  arrets_max: number;
+}
+
 /** Lot 6 : fiche d'un membre dans « Mon équipe » */
 export interface MembreEquipe extends MembreService {
   prenom: string;
@@ -545,8 +610,16 @@ export interface DetailGestion extends DetailSignalement {
   peut_liberer: boolean;
   /** « Je suis sur place » */
   peut_sur_place: boolean;
-  /** Membres du service, pour confier le dossier (administrateur du service) */
+  /** Agents du service, à qui proposer le dossier (administrateur du service) */
   membres: MembreService[];
+  /** Lot 6 bis : proposé à un agent / refusé, et ce que ce compte peut faire */
+  proposition: Proposition | null;
+  refus: RefusDossier | null;
+  peut_proposer: boolean;
+  peut_repondre: boolean;
+  /** Notes de l'équipe (null : ce compte ne les voit pas) */
+  notes: NoteInterne[] | null;
+  reponses_types: ReponseType[];
   /** Message à afficher après une action (« Présence enregistrée… ») */
   message?: string;
 }
@@ -722,6 +795,9 @@ export interface CompteursGestion extends CompteursStatuts {
   /** Lot 6 : mes dossiers ouverts, dossiers ouverts que personne n'a pris */
   miens?: number;
   libres?: number;
+  /** Lot 6 bis : proposés (à moi, ou en attente de réponse), refusés à réattribuer */
+  proposes?: number;
+  refuses?: number;
 }
 
 export interface TableauDeBord {
@@ -747,7 +823,9 @@ export interface TableauDeBord {
   /** Administrateur général : les 9 services */
   services?: (Categorie & Indicateurs & { agents: number })[];
   /** Lot 6 : membre d'un service, ses dossiers */
-  mes_dossiers?: { ouverts: number; en_retard: number; libres: number; liste: SignalementGestion[] };
+  mes_dossiers?: {
+    ouverts: number; en_retard: number; libres: number; proposes: number; refuses: number; liste: SignalementGestion[];
+  };
   /** Lot 6 : administrateur de service, son équipe */
   equipe?: MembreEquipe[];
 }
@@ -759,6 +837,12 @@ export interface SignalementGestion extends ResumeSignalement {
   prise_en_charge: PriseEnCharge | null;
   auteur_verifie: boolean;
   peut_prendre?: boolean;
+  /** Lot 6 bis */
+  proposition: Proposition | null;
+  refus: RefusDossier | null;
+  /** Proposé à ce compte */
+  pour_moi: boolean;
+  nb_notes: number;
 }
 
 export interface SousCategorieDelai extends SousCategorie {
@@ -776,7 +860,7 @@ export interface NotificationSite {
   type:
     | 'nouveau' | 'statut' | 'rejet' | 'suppression' | 'transfert' | 'doublon' | 'commentaire' | 'retard' | 'points'
     | 'verification' | 'contestation' | 'paiement' | 'reponse' | 'remerciement' | 'mission' | 'certification'
-    | 'attribution' | 'sur_place';
+    | 'attribution' | 'sur_place' | 'note';
   titre: string;
   message: string;
   lien: string;
@@ -792,6 +876,8 @@ export interface PageGestion extends Page<SignalementGestion> {
   compteurs: CompteursGestion;
   /** Lot 6 : membres du service, pour filtrer par agent (administrateur du service) */
   membres: MembreService[];
+  /** Lot 6 bis : agents à qui proposer des dossiers */
+  agents: MembreService[];
 }
 
 export interface Statistiques {

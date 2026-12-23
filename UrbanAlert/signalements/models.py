@@ -451,6 +451,27 @@ class Signalement(models.Model):
     )
     pris_en_charge_le = models.DateTimeField(null=True, blank=True)
 
+    # Lot 6 bis : l'administrateur du service ne prend pas de dossier, il le
+    # propose à un agent, qui l'accepte (le dossier devient le sien) ou le
+    # refuse. Un dossier libre refusé attend la décision de l'administrateur
+    # (le confier à un autre agent, ou le remettre dans la file).
+    propose_a = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='dossiers_proposes',
+    )
+    propose_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+'
+    )
+    propose_le = models.DateTimeField(null=True, blank=True)
+    refuse_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+'
+    )
+    refuse_le = models.DateTimeField(null=True, blank=True)
+    motif_refus = models.CharField(max_length=300, blank=True, default='')
+
     # Lot 6 : dernière fois qu'une équipe a dit « Je suis sur place »,
     # position vérifiée à moins de 200 m du signalement (question Q19)
     sur_place_le = models.DateTimeField(null=True, blank=True)
@@ -532,6 +553,15 @@ class Signalement(models.Model):
         Le rejet n'y figure pas : il se fait depuis la page de modération.
         """
         return tuple(c for c in self.statuts_suivants() if c != STATUT_REJETE)
+
+    def oublier_proposition(self):
+        """
+        Lot 6 bis : plus de proposition ni de refus en attente (dossier clos,
+        transféré ou remis dans la file). Ne sauvegarde pas.
+        """
+        self.propose_a = self.propose_par = self.propose_le = None
+        self.refuse_par = self.refuse_le = None
+        self.motif_refus = ''
 
     @property
     def note_obligatoire(self):

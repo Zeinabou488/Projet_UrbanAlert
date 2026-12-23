@@ -37,6 +37,7 @@ export const ICONES_NOTIFICATION: Record<NotificationSite['type'], string> = {
   certification: 'verifie',
   attribution: 'prendre',
   sur_place: 'sur-place',
+  note: 'note',
 };
 
 @Component({
