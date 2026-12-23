@@ -27,9 +27,9 @@ class MissionsTests(ApiTestCase):
         super().setUp()
         self.type_voirie = SousCategorie.objects.first()
         self.voirie = self.type_voirie.categorie
-        self.agent_voirie = self.agent()
+        self.agent_voirie = self.admin_service()
         self.autre_service = SousCategorie.objects.exclude(categorie=self.voirie).first().categorie
-        self.agent_autre = self.agent('agent_autre', self.autre_service)
+        self.agent_autre = self.admin_service('agent_autre', self.autre_service)
         self.habitant = self.citoyen('habitant')
 
     # --- outils ---

@@ -18,16 +18,43 @@ export const connecte: CanActivateFn = async (_route, etat) => {
   return utilisateur ? true : router.createUrlTree(['/connexion'], { queryParams: { suite: etat.url } });
 };
 
-/** Espace de gestion : agents des services et administrateur général. */
+/**
+ * Lot 6 : un compte au mot de passe provisoire (donné par un administrateur)
+ * le remplace avant d'aller ailleurs. Posée sur les deux coques.
+ */
+export const motDePasseChoisi: CanActivateFn = async (_route, etat) => {
+  const session = inject(Session);
+  const router = inject(Router);
+  const utilisateur = await session.charger();
+  if (!utilisateur?.mot_de_passe_provisoire || etat.url.startsWith('/compte/premier-mot-de-passe')) return true;
+  return router.createUrlTree(['/compte/premier-mot-de-passe']);
+};
+
+/** Espace de gestion : membres des services et administrateur général. */
 export const gestionnaire: CanActivateFn = async (_route, etat) => {
   const session = inject(Session);
   const router = inject(Router);
   const notifications = inject(Notifications);
   const utilisateur = await session.charger();
   if (!utilisateur) return router.createUrlTree(['/connexion'], { queryParams: { suite: etat.url } });
+  if (utilisateur.mot_de_passe_provisoire) return router.createUrlTree(['/compte/premier-mot-de-passe']);
   if (utilisateur.est_gestionnaire) return true;
   notifications.erreur('Cet espace est réservé aux agents des services et à l’administration.');
   return router.createUrlTree(['/']);
+};
+
+/**
+ * Lot 6 : statistiques, délais, rapports, missions, équipe — administrateur
+ * d'un service ou administrateur général (question Q18).
+ */
+export const responsable: CanActivateFn = async () => {
+  const session = inject(Session);
+  const router = inject(Router);
+  const notifications = inject(Notifications);
+  const utilisateur = await session.charger();
+  if (utilisateur?.est_responsable) return true;
+  notifications.erreur('Cette page est réservée à l’administrateur du service.');
+  return router.createUrlTree(['/gestion']);
 };
 
 export const administrateur: CanActivateFn = async () => {
@@ -49,8 +76,8 @@ export const pasAgent: CanActivateFn = async () => {
   const router = inject(Router);
   const notifications = inject(Notifications);
   const utilisateur = await session.charger();
-  if (!utilisateur?.est_agent) return true;
-  notifications.erreur('Les comptes des services suivent les signalements depuis l’espace de gestion : ils n’en créent pas.');
+  if (!utilisateur?.est_membre_service) return true;
+  notifications.erreur('Les services suivent les signalements depuis l’espace de gestion : ils n’en créent pas.');
   return router.createUrlTree(['/gestion']);
 };
 

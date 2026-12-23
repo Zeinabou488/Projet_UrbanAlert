@@ -19,7 +19,7 @@ class CarteGestionTests(ApiTestCase):
         super().setUp()
         self.voirie = SousCategorie.objects.first()
         self.autre = SousCategorie.objects.exclude(categorie=self.voirie.categorie).first()
-        self.agent_voirie = self.agent('agent_voirie', self.voirie.categorie)
+        self.agent_voirie = self.admin_service('agent_voirie', self.voirie.categorie)
 
     def ids(self, reponse):
         self.assertEqual(reponse.status_code, 200)

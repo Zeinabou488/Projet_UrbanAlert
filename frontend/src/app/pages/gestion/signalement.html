@@ -16,7 +16,13 @@
   @if (!s.peut_agir) {
     <p class="bandeau lecture">
       <ua-icone nom="oeil" [taille]="18" />
-      <span>Ce signalement relève du <strong>{{ s.categorie | service }}</strong> : vous le consultez en lecture seule.</span>
+      @if (duService() && s.prise_en_charge; as p) {
+        <span>Pris en charge par <strong>{{ p.nom }}</strong> : vous le consultez en lecture seule. L'administrateur du service peut vous le confier.</span>
+      } @else if (duService()) {
+        <span>Vous consultez ce signalement en lecture seule.</span>
+      } @else {
+        <span>Ce signalement relève du <strong>{{ s.categorie | service }}</strong> : vous le consultez en lecture seule.</span>
+      }
     </p>
   }
   @if (s.doublon_de; as original) {
@@ -31,9 +37,12 @@
       <span>
         <strong>Résolution contestée.</strong> Un habitant répond que le problème est toujours là, photo à l'appui.
         @if (s.peut_trancher) { Regardez sa photo, puis tranchez. }
-        @else if (s.peut_agir) {
-          Vous avez marqué ce signalement « résolu » : un collègue du service ou l'administrateur général tranche.
+        @else if (s.peut_administrer) {
+          Vous avez marqué ce signalement « résolu » : l'administrateur général tranche.
           Si le problème n'est pas réglé, repassez-le « en cours » : la contestation sera confirmée.
+        } @else if (s.peut_agir) {
+          L'administrateur du service tranche. Si vous l'aviez résolu et que le problème n'est pas réglé,
+          repassez-le « en cours » : la contestation sera confirmée.
         }
       </span>
       @if (s.peut_trancher) {
@@ -173,7 +182,7 @@
         <section class="panneau panneau-pad" aria-labelledby="titre-video">
           <h2 id="titre-video" class="titre-section"><ua-icone nom="video" [taille]="18" />Vidéo de l'habitant</h2>
           <ua-video-signalement [video]="v" [gestion]="true" />
-          @if (s.peut_agir) {
+          @if (s.peut_administrer) {
             <div class="ligne-action">
               <span class="texte-3 petit">
                 @if (v.publique) { Validée le {{ v.date_validation | dateLongue: true }} : visible de tous. }
@@ -209,7 +218,7 @@
             }
           }
 
-          @if (s.peut_agir && s.statut.code !== 'rejete') {
+          @if (s.peut_administrer && s.statut.code !== 'rejete') {
             <form class="suivi-degat" (ngSubmit)="enregistrerSuivi()" novalidate>
               <h3 class="sous-titre">Suite donnée <span class="texte-3 petit">(casseur-payeur : le site n'inflige aucune amende, il garde la trace)</span></h3>
               <label class="interrupteur">
@@ -263,13 +272,13 @@
         </section>
       }
 
-      @if (s.reponses_service.length || s.peut_agir) {
+      @if (s.reponses_service.length || s.peut_administrer) {
         <section class="panneau panneau-pad" aria-labelledby="titre-reponses">
           <h2 id="titre-reponses" class="titre-section"><ua-icone nom="reponse" [taille]="18" />Réponse officielle du service</h2>
           @if (s.reponses_service.length) {
             <ua-reponses-service [reponses]="s.reponses_service" [peutMasquer]="s.peut_masquer_reponses" (masquer)="basculerReponse($event)" />
           }
-          @if (s.peut_agir) {
+          @if (s.peut_administrer) {
             <form class="nouvelle-reponse" (ngSubmit)="publierReponse()" novalidate>
               <label class="etiquette" for="texte-reponse">{{ s.reponses_service.length ? 'Nouvelle réponse' : 'Répondre publiquement' }}</label>
               <textarea id="texte-reponse" class="controle" rows="3" maxlength="1500" name="texte" [(ngModel)]="texteReponse"
@@ -306,7 +315,7 @@
                   </div>
                   <p>{{ c.contenu }}</p>
                 </div>
-                @if (s.peut_agir) {
+                @if (s.peut_administrer) {
                   <button type="button" class="btn btn-fantome btn-sm" (click)="basculerCommentaire(c)" [disabled]="masquage() === c.id">
                     <ua-icone [nom]="c.masque ? 'oeil' : 'oeil-barre'" [taille]="16" />{{ c.masque ? 'Rétablir' : 'Masquer' }}
                   </button>
@@ -321,13 +330,78 @@
     </div>
 
     <aside class="colonne cote">
+      @if (duService() && (s.prise_en_charge || !s.est_clos)) {
+        <!-- Lot 6 : qui s'occupe du dossier, « Je suis sur place » -->
+        <section class="panneau panneau-pad prise-en-charge" aria-labelledby="titre-prise">
+          <h2 id="titre-prise" class="titre-section"><ua-icone nom="prendre" [taille]="18" />Prise en charge</h2>
+          @if (s.prise_en_charge; as p) {
+            <div class="qui" [class.moi]="aMoi()">
+              <ua-avatar [photo]="p.photo" [initiales]="p.initiales" [taille]="40" />
+              <p>
+                <strong>{{ aMoi() ? 'Vous vous en occupez' : p.nom }}</strong>
+                <span class="texte-3 petit">
+                  @if (!aMoi()) { {{ p.est_admin_service ? 'Administrateur du service' : 'Agent du service' }} · }
+                  @if (p.depuis) { depuis {{ p.depuis | relatif }} }
+                </span>
+              </p>
+            </div>
+          } @else {
+            <p class="texte-2 personne">Personne ne s'en occupe encore.</p>
+          }
+          @if (s.peut_prendre || s.peut_liberer || s.membres.length) {
+            <div class="actions-prise">
+              @if (s.peut_prendre) {
+                <button type="button" class="btn btn-bloc" [class.btn-encre]="!s.prise_en_charge" [class.btn-contour]="!!s.prise_en_charge"
+                  [disabled]="envoiPrise()" (click)="attribuer('moi')">
+                  @if (envoiPrise()) { <span class="rouage"></span> } @else { <ua-icone nom="prendre" [taille]="17" /> }
+                  {{ s.prise_en_charge ? 'Je le reprends' : 'Je m’en occupe' }}
+                </button>
+              }
+              @if (s.membres.length) {
+                <label class="lecteur-seul" for="confier">Confier le dossier à un membre du service</label>
+                <select id="confier" class="controle" [disabled]="envoiPrise()" (change)="confier($event)">
+                  <option value="">{{ s.prise_en_charge ? 'Confier à quelqu’un d’autre…' : 'Confier à un agent…' }}</option>
+                  @for (m of s.membres; track m.id) {
+                    @if (m.id !== s.prise_en_charge?.id) {
+                      <option [value]="m.id">{{ m.nom }}{{ m.est_admin_service ? ' (administrateur)' : '' }}</option>
+                    }
+                  }
+                </select>
+              }
+              @if (s.peut_liberer) {
+                <button type="button" class="btn btn-fantome btn-sm" [disabled]="envoiPrise()" (click)="attribuer(null)">
+                  <ua-icone nom="liberer" [taille]="16" />{{ aMoi() ? 'Rendre le dossier' : 'Remettre dans la file' }}
+                </button>
+              }
+            </div>
+          }
+          @if (s.peut_sur_place) {
+            <div class="sur-place">
+              <button type="button" class="btn btn-contour btn-bloc" [disabled]="localisation()" (click)="surPlace()">
+                @if (localisation()) { <span class="rouage"></span> Recherche de votre position… }
+                @else { <ua-icone nom="sur-place" [taille]="17" />Je suis sur place }
+              </button>
+              @if (erreurSurPlace()) { <p class="erreur-champ" role="alert">{{ erreurSurPlace() }}</p> }
+              @else {
+                <p class="aide">
+                  Position vérifiée à moins de 200 m. L'auteur apprend qu'une équipe est là@if (s.statut.code === 'en_attente') {, et le signalement passe en cours}.
+                </p>
+              }
+            </div>
+          }
+          @if (s.sur_place_le) {
+            <p class="texte-3 petit dernier-passage"><ua-icone nom="sur-place" [taille]="14" />Équipe sur place {{ s.sur_place_le | relatif }}</p>
+          }
+        </section>
+      }
+
       @if (s.actions; as actions) {
         <section class="panneau panneau-pad">
           <h2 class="titre-section">Traitement</h2>
           <ua-traitement [id]="s.id" [titre]="s.titre" [actions]="actions" (modifie)="miseAJour($event)" (supprime)="apresSuppression()" />
         </section>
 
-        @if (s.statut.code !== 'rejete') {
+        @if (s.peut_administrer && s.statut.code !== 'rejete') {
           <section class="panneau panneau-pad" aria-labelledby="titre-exemplaire">
             <h2 id="titre-exemplaire" class="titre-section">Qualité du signalement</h2>
             <button type="button" class="tampon" [attr.aria-pressed]="s.est_exemplaire"
@@ -347,7 +421,7 @@
           </section>
         }
 
-        @if (actions.modifiable) {
+        @if (actions.modifiable && s.peut_administrer) {
           <section class="panneau panneau-pad" aria-labelledby="titre-priorite">
             <h2 id="titre-priorite" class="titre-section">Priorité</h2>
             <form class="pile-priorite" (ngSubmit)="enregistrerPriorite()">
@@ -388,10 +462,12 @@
             @if (c.email) { <p><ua-icone nom="mail" [taille]="16" /><a [href]="'mailto:' + c.email">{{ c.email }}</a></p> }
             @if (c.telephone) { <p><ua-icone nom="telephone" [taille]="16" /><a [href]="'tel:' + c.telephone">{{ c.telephone }}</a></p> }
           </div>
-        } @else if (s.anonyme && s.peut_agir) {
-          <p class="texte-2">Publié anonymement : ses coordonnées sont réservées à l'administration générale.</p>
-        } @else if (!s.peut_agir) {
+        } @else if (!duService()) {
           <p class="texte-2">Coordonnées visibles par le service chargé uniquement.</p>
+        } @else if (s.anonyme) {
+          <p class="texte-2">Publié anonymement : ses coordonnées sont réservées à l'administration générale.</p>
+        } @else if (s.auteur) {
+          <p class="texte-2"><strong>{{ s.auteur.username }}</strong>. Ses coordonnées sont visibles par l'agent qui s'occupe du dossier et par l'administrateur du service.</p>
         } @else {
           <p class="texte-2">Visiteur sans compte : aucun contact.</p>
         }
@@ -430,7 +506,7 @@
         </section>
       }
 
-      @if (s.peut_agir) {
+      @if (s.peut_administrer) {
         <a [href]="api.urlDossier(s.id)" class="btn btn-contour btn-bloc" download><ua-icone nom="dossier" [taille]="17" />Dossier PDF à transmettre</a>
       }
       @if (s.statut.code !== 'rejete' && !s.sous_categorie.sensible) {

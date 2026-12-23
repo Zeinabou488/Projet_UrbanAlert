@@ -67,19 +67,37 @@ Le détail (preuves, gravité) est dans [bilan-et-audit.md](bilan-et-audit.md) �
 
 - **Rôles réels** (table `Role`) :
   - **Citoyen** : signaler, soutenir, commenter ;
-  - **Agent de service** (rattaché à une catégorie par `Utilisateur.service`) :
-    espace de gestion limité à son service ; il agit uniquement sur sa
-    catégorie, consulte les autres en lecture seule, et ne voit pas les
-    coordonnées d'un auteur anonyme. Sans service, il n'a pas accès à la
-    gestion. Il **ne peut pas créer de signalement** : le serveur refuse
-    l'envoi (403, code `interdit`) et la garde Angular `pasAgent` le renvoie
-    vers la gestion depuis `/signaler` et `/mes-signalements` ;
+  - **Agent de service** (terrain, lot 6) et **Administrateur de service**,
+    tous deux rattachés à une catégorie par `Utilisateur.service` : espace de
+    gestion limité à leur service ; ils consultent les autres en lecture
+    seule et ne voient pas les coordonnées d'un auteur anonyme. Sans service,
+    pas d'accès à la gestion. Ils **ne peuvent pas créer de signalement** :
+    le serveur refuse l'envoi (403, code `interdit`) et la garde Angular
+    `pasAgent` les renvoie vers la gestion depuis `/signaler` et
+    `/mes-signalements`. L'agent n'agit que sur un dossier **libre ou à
+    lui** (403 « Ce dossier est pris en charge par … ») et seulement pour
+    en cours, résolu, prise en charge et « Je suis sur place » ; tout le
+    reste est réservé à l'administrateur du service (403 « Cette action est
+    réservée à l'administrateur du service. ») ; délais, statistiques,
+    rapports et équipe passent par le niveau d'accès `responsable`. Un
+    administrateur de service ne gère que les agents de son service ;
   - **Administrateur général** (ou superutilisateur) : tous les services,
     création et gestion des comptes. Seul un superutilisateur peut nommer un
     administrateur. Un administrateur ne peut ni modifier ni désactiver un
     superutilisateur, ni se désactiver lui-même.
 - Le rôle « Modérateur » a été remplacé par « Agent de service » (migration
-  `utilisateurs.0004`).
+  `utilisateurs.0004`), puis les comptes de service sont devenus
+  « Administrateur de service » (migration `utilisateurs.0009`, lot 6).
+- **Mot de passe provisoire** (lot 6) : un compte créé par un administrateur
+  (agent, administrateur de service) reçoit un mot de passe fabriqué par le
+  serveur (`secrets`, 3 groupes de 4 caractères), montré une seule fois.
+  Tant qu'il n'est pas remplacé, toute route de l'API qui demande une
+  connexion répond 403 `mot_de_passe_provisoire`, sauf la session, la
+  déconnexion et le changement de mot de passe (paramètre `provisoire=True`
+  du décorateur `@api`). Le nouveau doit être différent du provisoire.
+- **« Je suis sur place »** : la position envoyée est vérifiée par le
+  serveur (moins de 200 m du signalement) ; elle n'est pas enregistrée,
+  seule la distance figure au journal.
 - Toute action hors de son service est refusée par le serveur (403,
   `hors_service`) ; un signalement est verrouillé pendant qu'on change son
   statut, pour que deux agents ne s'écrasent pas.

@@ -25,7 +25,7 @@ import { DateLonguePipe, TempsRelatifPipe, NomServicePipe } from '../../partage/
         <div>
           <h1>Notifications</h1>
           <p class="texte-2">
-            @if (session.agent()) {
+            @if (session.membreService()) {
               Nouveaux signalements, retards et transferts pour le {{ session.service() | service }}.
             } @else {
               Chaque étape de vos signalements : prise en charge, résolution, rejet, commentaires.

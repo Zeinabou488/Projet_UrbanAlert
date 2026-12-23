@@ -26,7 +26,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from notifications.models import Notification
-from notifications.services import administrateurs, agents_du_service, lien_signalement, notifier
+from notifications.services import administrateurs, lien_signalement, notifier, responsables_du_service
 from points.services import (
     CONFIRMATIONS_RECOMPENSEES,
     RANG_VERIFICATEUR,
@@ -148,8 +148,16 @@ def ouvrir_contestation(signalement, utilisateur):
     signalement.conteste = True
     signalement.save(update_fields=['conteste', 'date_modification'])
     categorie = signalement.sous_categorie.categorie
+    # Lot 6 : l'administrateur du service tranche (ou l'administrateur
+    # général) ; celui qui avait marqué « résolu » peut le rouvrir lui-même
+    from moderation.services import resolu_par
+    from utilisateurs.models import Utilisateur
+    destinataires = responsables_du_service(categorie.pk) + list(administrateurs())
+    auteur_resolution = resolu_par(signalement)
+    if auteur_resolution:
+        destinataires += list(Utilisateur.objects.filter(pk=auteur_resolution, is_active=True))
     notifier(
-        agents_du_service(categorie.pk) + list(administrateurs()), Notification.CONTESTATION,
+        destinataires, Notification.CONTESTATION,
         f"Résolution contestée : « {signalement.titre[:80]} »",
         message=(
             f"Un habitant ({utilisateur.username}) répond que le problème est toujours là, "

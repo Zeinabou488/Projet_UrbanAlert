@@ -1,6 +1,6 @@
 <header class="tete-gestion">
   <div>
-    <h1>{{ salutation() }}, {{ session.utilisateur()?.username }}</h1>
+    <h1>{{ salutation() }}, {{ session.utilisateur()?.prenom || session.utilisateur()?.username }}</h1>
     <p class="texte-2">
       @if (session.service(); as service) {
         Signalements du <strong>{{ service | service }}</strong> ({{ service.nom }}).
@@ -80,7 +80,7 @@
               <th scope="col" class="num">En retard</th>
               <th scope="col" class="num">Résolus</th>
               <th scope="col" class="num">Dans les délais</th>
-              <th scope="col">Agents</th>
+              <th scope="col">Équipe</th>
             </tr>
           </thead>
           <tbody>
@@ -98,7 +98,7 @@
                 <td class="num chiffres">{{ s.respect_des_delais === null ? '–' : s.respect_des_delais + ' %' }}</td>
                 <td>
                   @if (s.agents) {
-                    {{ s.agents | pluriel: 'agent' }}
+                    {{ s.agents | pluriel: 'membre' }}
                   } @else {
                     <a routerLink="/gestion/utilisateurs" [queryParams]="{ nouveau: s.id }" class="sans-agent">
                       <ua-icone nom="inscription" [taille]="15" />Créer son compte
@@ -115,6 +115,68 @@
 
   <div class="grille-gestion">
     <div class="colonne">
+      @if (d.mes_dossiers; as m) {
+        <!-- Lot 6 : les dossiers de ce membre du service (l'administrateur du service, seulement s'il en a) -->
+        @if (session.agent() || m.ouverts) {
+        <section class="panneau mes-dossiers" aria-labelledby="titre-mes-dossiers">
+          <div class="panneau-titre">
+            <h2 id="titre-mes-dossiers"><ua-icone nom="prendre" [taille]="18" />Mes dossiers</h2>
+            <a routerLink="/gestion/signalements" [queryParams]="{ dossier: 'miens' }" class="btn btn-fantome btn-sm">Tous</a>
+          </div>
+          <div class="chiffres-dossiers">
+            <p><strong>{{ m.ouverts }}</strong> ouvert{{ m.ouverts > 1 ? 's' : '' }}</p>
+            <p [class.alerte-retard]="m.en_retard > 0"><strong>{{ m.en_retard }}</strong> en retard</p>
+            <a routerLink="/gestion/signalements" [queryParams]="{ dossier: 'libres' }">
+              <strong>{{ m.libres }}</strong> sans personne dans le service
+            </a>
+          </div>
+          @if (m.liste.length) {
+            <ul class="lignes">
+              @for (s of m.liste; track s.id) {
+                <li>
+                  <a [routerLink]="['/gestion/signalements', s.id]" class="ligne" [class.urgente]="s.urgence">
+                    <ua-categorie [categorie]="s.categorie" [compact]="true" />
+                    <span class="ligne-corps">
+                      <strong>{{ s.titre }}</strong>
+                      <span class="texte-3 petit">{{ s.quartier.nom }}@if (s.echeance) { · échéance {{ s.echeance | relatif }} }</span>
+                    </span>
+                    <ua-statut [statut]="s.statut" />
+                  </a>
+                </li>
+              }
+            </ul>
+          } @else {
+            <ua-etat-vide icone="prendre" titre="Aucun dossier pour l'instant"
+              texte="Ouvrez un signalement du service et choisissez « Je m'en occupe »." />
+          }
+        </section>
+        }
+      }
+      @if (d.equipe?.length) {
+        <!-- Lot 6 : l'équipe de l'administrateur du service -->
+        <section class="panneau" aria-labelledby="titre-equipe">
+          <div class="panneau-titre">
+            <h2 id="titre-equipe"><ua-icone nom="utilisateurs" [taille]="18" />L'équipe</h2>
+            <a routerLink="/gestion/equipe" class="btn btn-fantome btn-sm">Gérer</a>
+          </div>
+          <ul class="lignes">
+            @for (m of d.equipe; track m.id) {
+              <li>
+                <a routerLink="/gestion/signalements" [queryParams]="{ dossier: m.id }" class="ligne">
+                  <ua-avatar [photo]="m.photo" [initiales]="m.initiales" [taille]="32" />
+                  <span class="ligne-corps">
+                    <strong>{{ m.nom }}</strong>
+                    <span class="texte-3 petit">{{ m.est_agent ? 'Agent' : 'Administrateur' }} · {{ m.resolus_30_jours ?? 0 }} résolu{{ (m.resolus_30_jours ?? 0) > 1 ? 's' : '' }} en 30 jours</span>
+                  </span>
+                  <span class="charge" [class.alerte-retard]="(m.en_retard ?? 0) > 0">
+                    {{ m.dossiers_ouverts ?? 0 }} dossier{{ (m.dossiers_ouverts ?? 0) > 1 ? 's' : '' }}@if (m.en_retard) { · {{ m.en_retard }} en retard }
+                  </span>
+                </a>
+              </li>
+            }
+          </ul>
+        </section>
+      }
       @if (d.contestations.length) {
         <section class="panneau contestations" aria-labelledby="titre-contestations">
           <div class="panneau-titre">
@@ -122,7 +184,8 @@
             <a routerLink="/gestion/carte" [queryParams]="{ etat: 'contestes' }" class="btn btn-fantome btn-sm">Sur la carte</a>
           </div>
           <p class="explication-contestations texte-3 petit">
-            Un habitant répond « non, c'est toujours là », photo à l'appui. Celui qui a marqué « résolu » laisse trancher un collègue.
+            Un habitant répond « non, c'est toujours là », photo à l'appui. L'administrateur du service tranche ;
+            s'il avait lui-même marqué « résolu », c'est l'administrateur général.
           </p>
           <ul class="lignes">
             @for (s of d.contestations; track s.id) {

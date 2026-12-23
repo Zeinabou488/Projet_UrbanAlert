@@ -62,7 +62,7 @@ urlpatterns = [
     path('certification/', missions.certification, name='api_certification'),
     path('certification/attestation/', missions.attestation, name='api_attestation'),
 
-    # Gestion (agents des services et administrateur général)
+    # Gestion (membres des services et administrateur général)
     path('gestion/tableau-de-bord/', gestion.tableau_de_bord, name='api_tableau_de_bord'),
     path('gestion/signalements/', gestion.signalements, name='api_gestion_signalements'),
     path('gestion/carte/', gestion.carte, name='api_gestion_carte'),
@@ -76,6 +76,8 @@ urlpatterns = [
     path('gestion/signalements/<int:pk>/dossier/', gestion.dossier, name='api_dossier'),
     path('gestion/reponses/<int:pk>/masquage/', gestion.masquage_reponse, name='api_masquage_reponse'),
     path('gestion/signalements/<int:pk>/contestation/', gestion.contestation, name='api_contestation'),
+    path('gestion/signalements/<int:pk>/prise-en-charge/', gestion.prise_en_charge, name='api_prise_en_charge'),
+    path('gestion/signalements/<int:pk>/sur-place/', gestion.presence, name='api_sur_place'),
     path('gestion/signalements/<int:pk>/transfert/', gestion.transfert, name='api_transfert'),
     path('gestion/signalements/<int:pk>/doublon/', gestion.doublon, name='api_doublon'),
     path('gestion/signalements/<int:pk>/moderation/', gestion.moderation, name='api_moderation'),
@@ -88,6 +90,10 @@ urlpatterns = [
     path('gestion/utilisateurs/', gestion.utilisateurs, name='api_utilisateurs'),
     path('gestion/utilisateurs/<int:pk>/', gestion.utilisateur, name='api_utilisateur'),
     path('gestion/utilisateurs/<int:pk>/activation/', gestion.activation_compte, name='api_activation_compte'),
+    path('gestion/equipe/', gestion.equipe, name='api_equipe'),
+    path('gestion/equipe/<int:pk>/', gestion.membre, name='api_membre'),
+    path('gestion/equipe/<int:pk>/activation/', gestion.membre_activation, name='api_membre_activation'),
+    path('gestion/equipe/<int:pk>/mot-de-passe/', gestion.membre_mot_de_passe, name='api_membre_mot_de_passe'),
     path('gestion/paiements/', remuneration.paiements, name='api_paiements'),
     path('gestion/paiements/reglages/', remuneration.reglages_paiements, name='api_reglages_paiements'),
     path('gestion/paiements/<int:pk>/', remuneration.paiement, name='api_paiement'),

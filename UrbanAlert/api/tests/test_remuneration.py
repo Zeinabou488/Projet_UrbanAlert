@@ -148,7 +148,7 @@ class RemunerationTests(ApiTestCase):
 
         self.assertEqual(self.post_json('/api/portefeuille/telephone/code/', {'telephone': '12'}).status_code, 400)
         # Les agents ne vérifient pas de numéro (pas de paiement)
-        self.client.force_login(self.agent())
+        self.client.force_login(self.admin_service())
         self.assertEqual(self.post_json('/api/portefeuille/telephone/code/', {'telephone': NUMERO}).status_code, 403)
 
     # --- Demandes ---
@@ -183,7 +183,7 @@ class RemunerationTests(ApiTestCase):
         self.assertIn('email confirmée', self.demander(autre).json()['erreur'])
 
     def test_les_agents_ne_demandent_pas_de_paiement(self):
-        agent = self.agent()
+        agent = self.admin_service()
         self.donner_points(agent, 800)
         self.assertEqual(self.demander(agent).status_code, 403)
         self.assertFalse(self.portefeuille(agent)['citoyen'])
@@ -210,7 +210,7 @@ class RemunerationTests(ApiTestCase):
         demande = DemandePaiement.objects.get()
 
         # Les agents n'ont pas accès aux paiements
-        self.client.force_login(self.agent())
+        self.client.force_login(self.admin_service())
         self.assertEqual(self.client.get('/api/gestion/paiements/').status_code, 403)
         self.assertEqual(self.post_json(f'/api/gestion/paiements/{demande.pk}/', {'decision': 'valider'}).status_code, 403)
 
@@ -285,7 +285,7 @@ class RemunerationTests(ApiTestCase):
         self.assertIn('fiabilité', reponse.json()['erreur'].lower())
 
     def test_alerte_toujours_le_meme_agent_sans_blocage(self):
-        agent = self.agent('agent_unique')
+        agent = self.admin_service('agent_unique')
         resolu = StatutSignalement.objects.get(code='resolu')
         for _ in range(5):
             s = self.creer_signalement(utilisateur=self.habitant, statut='resolu')
@@ -309,7 +309,7 @@ class RemunerationTests(ApiTestCase):
         self.assertEqual(reponse.json()['reglages']['modifie_par'], 'chef')
         self.assertEqual(self.post_json('/api/gestion/paiements/reglages/', {'seuil_points': 10}).status_code, 400)
         self.assertEqual(self.post_json('/api/gestion/paiements/reglages/', {'valeur_point': 'dix'}).status_code, 400)
-        self.client.force_login(self.agent())
+        self.client.force_login(self.admin_service())
         self.assertEqual(self.post_json('/api/gestion/paiements/reglages/', {'valeur_point': 5}).status_code, 403)
 
         self.citoyen_pret()

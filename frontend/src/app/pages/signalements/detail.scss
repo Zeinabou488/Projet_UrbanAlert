@@ -419,6 +419,21 @@
   font-weight: 700;
 }
 
+// Lot 6 : une équipe du service est venue sur place
+.sur-place {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--r-s);
+  background: var(--lagune-pale);
+  color: var(--lagune-texte);
+  font-weight: 700;
+
+  ua-icone { flex-shrink: 0; }
+}
+
 .chronologie {
   list-style: none;
   margin: 0;

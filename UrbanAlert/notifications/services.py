@@ -87,10 +87,18 @@ def envoyer_emails(destinataires, titre, message, lien):
 # ------------------------------------------
 
 def agents_du_service(categorie_id):
-    """Agents actifs chargés d'une catégorie."""
-    from utilisateurs.models import ROLE_AGENT, Utilisateur
+    """Membres actifs d'un service : son administrateur et ses agents (lot 6)."""
+    from utilisateurs.models import ROLES_SERVICE, Utilisateur
     return list(Utilisateur.objects.filter(
-        service_id=categorie_id, role__nom=ROLE_AGENT, is_active=True
+        service_id=categorie_id, role__nom__in=ROLES_SERVICE, is_active=True
+    ))
+
+
+def responsables_du_service(categorie_id):
+    """Administrateurs actifs d'un service (lot 6)."""
+    from utilisateurs.models import ROLE_ADMIN_SERVICE, Utilisateur
+    return list(Utilisateur.objects.filter(
+        service_id=categorie_id, role__nom=ROLE_ADMIN_SERVICE, is_active=True
     ))
 
 

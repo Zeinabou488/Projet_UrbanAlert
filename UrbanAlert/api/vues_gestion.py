@@ -1,8 +1,13 @@
 # ==========================================
 # API : ESPACE DE GESTION
-# Agents d'un service : tableau de bord, file de traitement, statistiques,
-# rapports et délais de LEUR catégorie ; lecture seule sur les autres.
-# Administrateur général : tout, plus les comptes et les services.
+# Lot 6, question Q18 :
+# - agent d'un service : tableau de bord, file de traitement et carte de
+#   SA catégorie ; prend un dossier, le fait passer en cours ou résolu,
+#   dit « Je suis sur place » ; lecture seule sur les autres services ;
+# - administrateur d'un service : en plus, ses agents, les rejets,
+#   retraits, transferts, doublons, priorités, délais, statistiques,
+#   rapports, missions et contestations ;
+# - administrateur général : tout, plus les comptes et les services.
 # Les règles métier (droits, workflow, notifications) sont dans
 # moderation/services.py.
 # ==========================================
@@ -10,7 +15,7 @@
 from datetime import timedelta
 
 from django.core.files.base import ContentFile
-from django.db.models import Avg, Count, F, Q
+from django.db.models import Avg, Case, Count, F, IntegerField, Q, Value, When
 from django.db.models.functions import TruncDate, TruncMonth
 from django.http import FileResponse, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
@@ -20,6 +25,7 @@ from interactions.models import Commentaire
 from localisation.models import Commune
 from moderation.models import ActionModeration
 from moderation.services import (
+    ActionInterdite,
     ActionRefusee,
     PHOTOS_APRES_MAX,
     changer_statut,
@@ -33,6 +39,9 @@ from moderation.services import (
     trancher_contestation,
 )
 from moderation.degats import enregistrer_suivi, masquer_reponse, publier_video, repondre as repondre_service
+from moderation.prise_en_charge import attribuer, distance_lisible, liberer_dossiers, sur_place
+from moderation.services import STATUTS_AGENT, resolu_par
+from points.services import NIVEAUX_VERIFIES
 from rapports.models import RapportPDF
 from rapports.pdf_generator import generer_pdf_rapport
 from signalements.forms import FiltreSignalementForm, TAILLE_MAX_PHOTO_MO, DIMENSION_MAX_PHOTO
@@ -43,6 +52,7 @@ from signalements.models import (
     STATUT_REJETE,
     STATUT_RESOLU,
     CategorieProbleme,
+    HistoriqueStatut,
     ReponseService,
     Signalement,
     SousCategorie,
@@ -51,8 +61,9 @@ from signalements.models import (
 )
 from signalements.dossier import generer_dossier
 from UrbanAlert.images import valider_et_optimiser_image
-from utilisateurs.forms import CreationCompteForm, ModifierUtilisateurForm
-from utilisateurs.models import ROLE_ADMINISTRATEUR, ROLE_AGENT, Utilisateur
+from utilisateurs.forms import AgentForm, CreationCompteForm, ModifierUtilisateurForm
+from utilisateurs.models import ROLE_ADMIN_SERVICE, ROLE_ADMINISTRATEUR, ROLE_AGENT, ROLES_SERVICE, Role, Utilisateur
+from utilisateurs.services import donner_mot_de_passe_provisoire, identifiant_libre, mot_de_passe_provisoire
 from django.core.exceptions import ValidationError
 from . import serialiseurs as ser
 from .outils import api, booleen, donnees, erreur, erreurs_formulaire, paginer
@@ -80,8 +91,8 @@ def perimetre(utilisateur):
 
 
 def service_de(utilisateur):
-    """Catégorie de l'agent, ou None pour l'administrateur général."""
-    return utilisateur.service if utilisateur.est_agent else None
+    """Catégorie d'un membre de service, ou None pour l'administrateur général."""
+    return utilisateur.service if utilisateur.est_membre_service else None
 
 
 def compteurs_statuts(signalements):
@@ -98,15 +109,30 @@ def compteurs_statuts(signalements):
     )
 
 
-def actions_possibles(signalement):
-    """Ce que le service peut faire sur ce signalement (workflow)."""
+def statuts_permis(signalement, utilisateur):
+    """
+    Statuts proposés à ce compte. Un agent de terrain (lot 6) : en cours et
+    résolu seulement ; il ne rouvre que ce qu'il a lui-même résolu.
+    """
+    codes = list(signalement.statuts_proposes)
+    if utilisateur.responsable_de(signalement):
+        return codes
+    if signalement.statut.code == STATUT_RESOLU and resolu_par(signalement) != utilisateur.pk:
+        return []
+    return [c for c in codes if c in STATUTS_AGENT]
+
+
+def actions_possibles(signalement, utilisateur):
+    """Ce que ce compte peut faire sur ce signalement (workflow et rôle)."""
     statuts = {s.code: s for s in StatutSignalement.objects.all()}
     return {
         'statuts_proposes': [
-            ser.statut(statuts[code]) for code in signalement.statuts_proposes if code in statuts
+            ser.statut(statuts[code]) for code in statuts_permis(signalement, utilisateur) if code in statuts
         ],
         'note_obligatoire': signalement.note_obligatoire,
-        'rejet_possible': signalement.peut_passer_a(STATUT_REJETE),
+        # Rejeter, retirer, transférer, doublon, priorité : administrateur du service (Q18)
+        'rejet_possible': signalement.peut_passer_a(STATUT_REJETE) and utilisateur.responsable_de(signalement),
+        'administrer': utilisateur.responsable_de(signalement),
         # Conduite dangereuse (lot 4 bis) : rien à photographier, une note explique la suite donnée
         'photo_apres_requise': (
             not signalement.sous_categorie.sans_reparation
@@ -141,8 +167,36 @@ def action(a):
 def resume(s, utilisateur):
     return {
         **ser.resume_signalement(s, identite=utilisateur.est_administrateur),
-        'peut_agir': utilisateur.peut_gerer(s),
+        'peut_agir': utilisateur.peut_traiter(s),
+        # Lot 6 : qui s'occupe du dossier ; auteur « signaleur vérifié »
+        'prise_en_charge': ser.prise_en_charge(s),
+        'auteur_verifie': ser.auteur_verifie(s),
     }
+
+
+def avec_tete_de_file(signalements):
+    """
+    Lot 6 : les signalements d'un « signaleur vérifié » (Gardien du
+    quartier et au-delà, jamais anonymes) passent juste après les urgences.
+    """
+    return signalements.annotate(auteur_verifie=Case(
+        When(est_anonyme=False, utilisateur__niveau__in=NIVEAUX_VERIFIES, then=Value(1)),
+        default=Value(0), output_field=IntegerField(),
+    ))
+
+
+def filtrer_dossier(signalements, dossier, utilisateur):
+    """
+    Lot 6 : « Mes dossiers » (miens), « Non pris en charge » (libres, encore
+    ouverts) ou les dossiers d'un membre du service (son numéro).
+    """
+    if dossier == 'miens':
+        return signalements.filter(pris_en_charge_par=utilisateur)
+    if dossier == 'libres':
+        return signalements.ouverts().filter(pris_en_charge_par__isnull=True)
+    if dossier.isdigit():
+        return signalements.filter(pris_en_charge_par_id=int(dossier))
+    return signalements
 
 
 # ==========================================
@@ -220,13 +274,29 @@ def tableau_de_bord(request):
         ),
         'journal': [action(a) for a in journal_visible(utilisateur)[:6]],
     }
+    if utilisateur.est_membre_service:
+        # Lot 6 : les dossiers que ce membre a pris en charge
+        miens = base.ouverts().filter(pris_en_charge_par=utilisateur)
+        reponse['mes_dossiers'] = {
+            'ouverts': miens.count(),
+            'en_retard': miens.filter(date_echeance__lt=maintenant).count(),
+            'libres': base.ouverts().filter(pris_en_charge_par__isnull=True).count(),
+            'liste': [
+                resume(s, utilisateur)
+                for s in avec_details(miens).order_by('-est_urgence', 'date_echeance')[:6]
+            ],
+        }
+    if utilisateur.est_admin_service:
+        # Lot 6 : l'équipe du service, ses dossiers ouverts et ses retards
+        reponse['equipe'] = [fiche_membre(m, avec_charge=True) for m in membres_du_service(utilisateur.service_id)]
     if utilisateur.est_administrateur:
         # Vue d'ensemble des 9 services pour l'administrateur général
         mesures = indicateurs('sous_categorie__categorie', Signalement.objects.exclude(
             statut__code=STATUT_REJETE
         ))
         agents = dict(
-            Utilisateur.objects.filter(role__nom=ROLE_AGENT, is_active=True, service__isnull=False)
+            # Lot 6 : administrateur et agents du service
+            Utilisateur.objects.filter(role__nom__in=ROLES_SERVICE, is_active=True, service__isnull=False)
             .values_list('service').annotate(nb=Count('id')).order_by()
         )
         reponse['services'] = [
@@ -254,23 +324,52 @@ def signalements(request):
         source = Signalement.objects.visibles_par(utilisateur)
     else:
         source = perimetre(utilisateur)
-    resultats = form.filtrer(source)
+    dossier = request.GET.get('dossier', '')
+    resultats = form.filtrer(filtrer_dossier(source, dossier, utilisateur))
     resultats = form.ordonner(
-        avec_details(resultats), par_defaut=('-est_urgence', 'date_echeance', '-date_creation')
+        avec_tete_de_file(avec_details(resultats)),
+        par_defaut=('-est_urgence', '-auteur_verifie', 'date_echeance', '-date_creation'),
     )
     page, pagination = paginer(request, resultats, SIGNALEMENTS_PAR_PAGE)
     return JsonResponse({
         'resultats': [
             {
                 **resume(s, utilisateur),
-                'actions': actions_possibles(s) if utilisateur.peut_gerer(s) else None,
+                'actions': actions_possibles(s, utilisateur) if utilisateur.peut_traiter(s) else None,
+                'peut_prendre': peut_prendre(s, utilisateur),
             }
             for s in page
         ],
         'pagination': pagination,
-        # Compteurs des onglets : sur le périmètre affiché (mon service ou tous)
-        'compteurs': compteurs_statuts(source),
+        # Compteurs des onglets : sur le périmètre affiché (mon service ou
+        # tous) et le choix de dossiers (tous, les miens, les libres)
+        'compteurs': {
+            **compteurs_statuts(filtrer_dossier(source, dossier, utilisateur)),
+            'miens': source.filter(pris_en_charge_par=utilisateur).ouverts().count(),
+            'libres': source.ouverts().filter(pris_en_charge_par__isnull=True).count(),
+        },
+        # L'administrateur du service filtre par agent
+        'membres': (
+            [ser.membre_service(m) for m in membres_du_service(utilisateur.service_id)]
+            if utilisateur.est_admin_service else []
+        ),
     })
+
+
+def membres_du_service(categorie_id):
+    """Membres actifs d'un service : administrateurs puis agents, par nom."""
+    return (
+        Utilisateur.objects.filter(service_id=categorie_id, role__nom__in=ROLES_SERVICE, is_active=True)
+        .select_related('role').order_by('role__nom', 'first_name', 'last_name', 'username')
+    )
+
+
+def peut_prendre(s, utilisateur):
+    """« Je m'en occupe » : un membre du service, sur un dossier ouvert qui n'est pas déjà le sien."""
+    return (
+        utilisateur.est_membre_service and not s.est_clos and utilisateur.peut_traiter(s)
+        and s.pris_en_charge_par_id != utilisateur.pk
+    )
 
 
 # ==========================================
@@ -353,41 +452,63 @@ def charger(request, pk):
 def contact_visible(utilisateur, signalement):
     """
     Coordonnées de l'auteur : jamais celles d'un auteur anonyme pour un
-    agent ; jamais pour un service qui ne traite pas ce signalement.
+    service ; jamais pour un service qui ne traite pas ce signalement. Un
+    agent (lot 6) ne les voit que pour les dossiers qu'il a pris en charge.
     """
-    return (
-        signalement.utilisateur is not None and utilisateur.peut_gerer(signalement)
-        and (utilisateur.est_administrateur or not signalement.est_anonyme)
+    if signalement.utilisateur is None:
+        return False
+    if signalement.est_anonyme and not utilisateur.est_administrateur:
+        return False
+    return utilisateur.responsable_de(signalement) or (
+        utilisateur.du_service(signalement) and signalement.pris_en_charge_par_id == utilisateur.pk
     )
 
 
-def detail_gestion(request, signalement):
+def detail_gestion(request, signalement, **extra):
     utilisateur = request.user
-    peut_gerer = utilisateur.peut_gerer(signalement)
+    du_service = utilisateur.du_service(signalement)
+    peut_agir = utilisateur.peut_traiter(signalement)
+    responsable = utilisateur.responsable_de(signalement)
     identite = utilisateur.est_administrateur
     auteur = signalement.utilisateur
     montrer_contact = contact_visible(utilisateur, signalement)
+    ouvert = not signalement.est_clos
     reponse = {
-        **ser.detail_signalement(signalement, utilisateur, gestion=peut_gerer, identite=identite),
-        'peut_agir': peut_gerer,
+        **ser.detail_signalement(signalement, utilisateur, gestion=du_service, identite=identite),
+        'peut_agir': peut_agir,
+        # Lot 6 : actions réservées à l'administrateur du service (Q18)
+        'peut_administrer': responsable,
         'contact': (
             {'username': auteur.username, 'email': auteur.email, 'telephone': auteur.telephone or ''}
             if montrer_contact else None
         ),
-        'actions': actions_possibles(signalement) if peut_gerer else None,
+        'actions': actions_possibles(signalement, utilisateur) if peut_agir else None,
         'journal': (
             [action(a) for a in ActionModeration.objects.filter(signalement=signalement).select_related('admin')]
-            if peut_gerer else []
+            if du_service else []
         ),
         # Réponses des habitants à « Est-ce vraiment réparé ? » (dernier tour d'abord)
         'verifications': [
             ser.verification_gestion(v, signalement, identite)
             for v in signalement.verifications.select_related('utilisateur', 'decide_par')
             .order_by('-resolution_du', 'date', 'id')
-        ] if peut_gerer else [],
+        ] if du_service else [],
         'peut_trancher': signalement.conteste and peut_trancher(utilisateur, signalement),
         # Lot 4 bis : l'administrateur général masque une réponse du service
         'peut_masquer_reponses': utilisateur.est_administrateur,
+        # Lot 6 : prise en charge et « Je suis sur place »
+        'prise_en_charge': ser.prise_en_charge(signalement),
+        'auteur_verifie': ser.auteur_verifie(signalement),
+        'peut_prendre': peut_prendre(signalement, utilisateur),
+        'peut_liberer': ouvert and signalement.pris_en_charge_par_id is not None and (
+            responsable or signalement.pris_en_charge_par_id == utilisateur.pk
+        ),
+        'peut_sur_place': ouvert and peut_agir,
+        'membres': (
+            [ser.membre_service(m) for m in membres_du_service(signalement.sous_categorie.categorie_id)]
+            if responsable and ouvert else []
+        ),
+        **extra,
     }
     return JsonResponse(reponse)
 
@@ -420,6 +541,43 @@ def statut(request, pk):
         request.user, photos_apres=photos_envoyees(request),
     )
     return detail_gestion(request, charger(request, pk))
+
+
+# ------------------------------------------
+# Lot 6 : prise en charge et « Je suis sur place »
+# ------------------------------------------
+
+@api('POST', acces='gestionnaire')
+def prise_en_charge(request, pk):
+    """
+    {"membre": "moi"} : « Je m'en occupe » ; {"membre": null} : libérer ;
+    {"membre": 12} : l'administrateur du service confie le dossier.
+    """
+    signalement = charger(request, pk)
+    valeur = donnees(request).get('membre')
+    if valeur in (None, ''):
+        membre = None
+    elif valeur == 'moi':
+        membre = request.user
+    else:
+        try:
+            membre = Utilisateur.objects.select_related('role').get(pk=int(valeur))
+        except (Utilisateur.DoesNotExist, TypeError, ValueError):
+            raise ActionRefusee("Membre du service introuvable.")
+    attribuer(signalement, membre, request.user)
+    return detail_gestion(request, charger(request, pk))
+
+
+@api('POST', acces='gestionnaire')
+def presence(request, pk):
+    """« Je suis sur place » : {"latitude": ..., "longitude": ...} du téléphone (moins de 200 m)."""
+    signalement = charger(request, pk)
+    corps = donnees(request)
+    distance = sur_place(signalement, request.user, corps.get('latitude'), corps.get('longitude'))
+    return detail_gestion(
+        request, charger(request, pk),
+        message=f"Présence enregistrée : vous êtes à {distance_lisible(distance)} du signalement.",
+    )
 
 
 @api('POST', acces='gestionnaire')
@@ -491,8 +649,11 @@ def masquage_reponse(request, pk):
 def dossier(request, pk):
     """Dossier PDF du signalement, à transmettre (service concerné et administration)."""
     signalement = charger(request, pk)
-    if not request.user.peut_gerer(signalement):
-        return erreur("Seul le service qui traite ce signalement peut établir son dossier.", 403, 'hors_service')
+    if not request.user.responsable_de(signalement):
+        return erreur(
+            "Seul l'administrateur du service qui traite ce signalement peut établir son dossier.",
+            403, 'hors_service',
+        )
     contenu = generer_dossier(
         signalement, contact_visible(request.user, signalement), request.user.est_administrateur,
     )
@@ -570,7 +731,7 @@ def categories_reglables(utilisateur):
     return categories.filter(pk=utilisateur.service_id)
 
 
-@api('GET', acces='gestionnaire')
+@api('GET', acces='responsable')
 def delais(request):
     ouverts = dict(
         Signalement.objects.ouverts().values_list('sous_categorie').annotate(nb=Count('id')).order_by()
@@ -597,7 +758,7 @@ def delais(request):
     })
 
 
-@api('POST', acces='gestionnaire')
+@api('POST', acces='responsable')
 def delai(request, pk):
     sous_categorie = get_object_or_404(SousCategorie.objects.select_related('categorie'), pk=pk)
     utilisateur = request.user
@@ -627,7 +788,7 @@ def delai(request, pk):
 # STATISTIQUES (du service, ou de toute la ville pour l'administrateur)
 # ==========================================
 
-@api('GET', acces='gestionnaire')
+@api('GET', acces='responsable')
 def statistiques(request):
     utilisateur = request.user
     tous = perimetre(utilisateur)
@@ -741,7 +902,7 @@ def rapports_visibles(utilisateur):
     return liste.filter(categorie_id=utilisateur.service_id)
 
 
-@api('GET', 'POST', acces='gestionnaire')
+@api('GET', 'POST', acces='responsable')
 def rapports(request):
     if request.method == 'GET':
         return JsonResponse({'resultats': [rapport(r) for r in rapports_visibles(request.user)]})
@@ -763,7 +924,7 @@ def rapports(request):
     return JsonResponse(rapport(nouveau), status=201)
 
 
-@api('GET', acces='gestionnaire')
+@api('GET', acces='responsable')
 def telecharger_rapport(request, pk):
     """PDF archivé (stockage privé, jamais servi par /media/)."""
     r = get_object_or_404(rapports_visibles(request.user), pk=pk)
@@ -828,6 +989,7 @@ def utilisateurs(request):
             'total': Utilisateur.objects.count(),
             'actifs': Utilisateur.objects.filter(is_active=True).count(),
             'agents': Utilisateur.objects.filter(role__nom=ROLE_AGENT, is_active=True).count(),
+            'admins_service': Utilisateur.objects.filter(role__nom=ROLE_ADMIN_SERVICE, is_active=True).count(),
             'non_confirmes': Utilisateur.objects.filter(email_verifie=False).count(),
         },
     })
@@ -870,7 +1032,11 @@ def utilisateur(request, pk):
         return erreur(
             "Seul un superutilisateur peut nommer un administrateur.", 403, 'interdit'
         )
-    form.save()
+    ancien_service = Utilisateur.objects.get(pk=pk).service_id
+    modifie = form.save()
+    if modifie.service_id != ancien_service or nom_role not in ROLES_SERVICE:
+        # Lot 6 : ses dossiers ouverts retournent dans la file de l'ancien service
+        liberer_dossiers(modifie, request.user, "changement de service ou de rôle")
     return JsonResponse(ser.utilisateur_gestion(comptes().get(pk=pk)))
 
 
@@ -885,4 +1051,159 @@ def activation_compte(request, pk):
         return erreur("Seul un superutilisateur peut gérer ce compte.", 403, 'interdit')
     cible.is_active = actif
     cible.save(update_fields=['is_active'])
+    if not actif:
+        liberer_dossiers(cible, request.user, "compte désactivé")
     return JsonResponse(ser.utilisateur_gestion(comptes().get(pk=pk)))
+
+
+# ==========================================
+# ÉQUIPE D'UN SERVICE (lot 6)
+# L'administrateur de service crée et gère les agents de son service ;
+# l'administrateur général, ceux de n'importe quel service. Le mot de
+# passe provisoire n'est montré qu'une fois, à la création ou à la
+# demande d'un nouveau mot de passe.
+# ==========================================
+
+def fiche_membre(m, avec_charge=False):
+    """Un membre de l'équipe ; avec_charge : ses dossiers ouverts, retards et résolus du mois."""
+    fiche = {
+        **ser.membre_service(m),
+        'prenom': m.first_name,
+        'nom_famille': m.last_name,
+        'role': ser.role_de(m),
+        'est_agent': m.role_id is not None and m.role.nom == ROLE_AGENT,
+        'telephone': m.telephone or '',
+        'email': m.email or '',
+        'quartier': (
+            {'id': m.quartier_id, 'nom': m.quartier.nom, 'commune': m.quartier.commune.nom}
+            if m.quartier_id else None
+        ),
+        'est_actif': m.is_active,
+        'mot_de_passe_provisoire': m.mot_de_passe_provisoire,
+        'derniere_connexion': ser.date_iso(m.last_login),
+        'date_creation': ser.date_iso(m.date_creation),
+    }
+    if avec_charge:
+        maintenant = timezone.now()
+        ouverts = Signalement.objects.ouverts().filter(pris_en_charge_par=m)
+        fiche.update({
+            'dossiers_ouverts': ouverts.count(),
+            'en_retard': ouverts.filter(date_echeance__lt=maintenant).count(),
+            'resolus_30_jours': HistoriqueStatut.objects.filter(
+                admin=m, nouveau_statut__code=STATUT_RESOLU,
+                date_changement__gte=maintenant - timedelta(days=30),
+            ).count(),
+        })
+    return fiche
+
+
+def service_de_l_equipe(request, valeur=None):
+    """Administrateur de service : le sien. Administrateur général : celui qu'il choisit."""
+    if request.user.est_admin_service:
+        return request.user.service
+    try:
+        return CategorieProbleme.objects.get(pk=int(valeur))
+    except (CategorieProbleme.DoesNotExist, TypeError, ValueError):
+        raise ActionRefusee("Choisissez le service.")
+
+
+def membres_equipe(service):
+    return (
+        Utilisateur.objects.filter(service=service, role__nom__in=ROLES_SERVICE)
+        .select_related('role', 'quartier__commune')
+        .order_by('-is_active', 'role__nom', 'first_name', 'last_name', 'username')
+    )
+
+
+@api('GET', 'POST', acces='responsable')
+def equipe(request):
+    if request.method == 'POST':
+        return creer_agent(request)
+    service = service_de_l_equipe(request, request.GET.get('service'))
+    return JsonResponse({
+        'service': ser.categorie(service),
+        'membres': [fiche_membre(m, avec_charge=True) for m in membres_equipe(service)],
+        'peut_choisir_service': request.user.est_administrateur,
+    })
+
+
+def creer_agent(request):
+    """Nouvel agent : identifiant prénom.nom et mot de passe provisoire fabriqués ici."""
+    service = service_de_l_equipe(request, request.POST.get('service'))
+    form = AgentForm(request.POST, request.FILES)
+    if not form.is_valid():
+        return erreurs_formulaire(form)
+    agent = form.save(commit=False)
+    agent.username = identifiant_libre(agent.first_name, agent.last_name)
+    agent.role = Role.objects.get(nom=ROLE_AGENT)
+    agent.service = service
+    # L'administrateur répond de l'agent : pas de confirmation par email
+    agent.email_verifie = True
+    mot_de_passe = mot_de_passe_provisoire()
+    agent.set_password(mot_de_passe)
+    agent.mot_de_passe_provisoire = True
+    agent.save()
+    return JsonResponse({
+        'membre': fiche_membre(agent, avec_charge=True),
+        'identifiant': agent.username,
+        'mot_de_passe': mot_de_passe,
+    }, status=201)
+
+
+def membre_gere(request, pk):
+    """
+    Agent que ce compte gère : un administrateur de service gère les agents
+    de son service ; l'administrateur général, tous les membres des services.
+    """
+    cible = get_object_or_404(
+        Utilisateur.objects.select_related('role', 'quartier__commune'),
+        pk=pk, role__nom__in=ROLES_SERVICE, service__isnull=False,
+    )
+    if request.user.est_administrateur:
+        return cible
+    if cible.service_id != request.user.service_id or cible.role.nom != ROLE_AGENT:
+        raise ActionInterdite("Vous gérez seulement les agents de votre service.")
+    return cible
+
+
+@api('GET', 'POST', acces='responsable')
+def membre(request, pk):
+    cible = membre_gere(request, pk)
+    if request.method == 'POST':
+        form = AgentForm(request.POST, request.FILES, instance=cible)
+        if not form.is_valid():
+            cible.refresh_from_db()
+            return erreurs_formulaire(form)
+        cible = form.save()
+    return JsonResponse(fiche_membre(membre_gere(request, pk), avec_charge=True))
+
+
+@api('POST', acces='responsable')
+def membre_activation(request, pk):
+    """Désactive (ses dossiers ouverts retournent dans la file) ou réactive un agent."""
+    cible = membre_gere(request, pk)
+    if cible.pk == request.user.pk:
+        return erreur("Vous ne pouvez pas désactiver votre propre compte.", 400, 'soi_meme')
+    actif = booleen(donnees(request).get('actif'), 'actif')
+    cible.is_active = actif
+    cible.save(update_fields=['is_active'])
+    liberes = 0 if actif else liberer_dossiers(cible, request.user, "compte désactivé")
+    return JsonResponse({
+        'membre': fiche_membre(membre_gere(request, pk), avec_charge=True),
+        'dossiers_liberes': liberes,
+    })
+
+
+@api('POST', acces='responsable')
+def membre_mot_de_passe(request, pk):
+    """Nouveau mot de passe provisoire (agent qui a oublié le sien) : montré une seule fois."""
+    cible = membre_gere(request, pk)
+    if cible.pk == request.user.pk:
+        return erreur("Changez votre propre mot de passe depuis votre profil.", 400, 'soi_meme')
+    if not cible.is_active:
+        return erreur("Réactivez d'abord ce compte.", 400, 'inactif')
+    return JsonResponse({
+        'membre': fiche_membre(cible, avec_charge=True),
+        'identifiant': cible.username,
+        'mot_de_passe': donner_mot_de_passe_provisoire(cible),
+    })

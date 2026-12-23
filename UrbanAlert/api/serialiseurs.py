@@ -9,7 +9,7 @@
 
 from missions.models import ContributionMission
 from missions.services import est_certifie, etat_mission, peut_gerer_mission, statut_certification
-from points.services import RANG_SIGNALEUR_VERIFIE, fiabilite, gagne_des_points, niveau_de
+from points.services import NIVEAUX_VERIFIES, RANG_SIGNALEUR_VERIFIE, fiabilite, gagne_des_points, niveau_de
 from signalements.models import PhotoSignalement, Signalement
 
 LIBELLES_PRIORITE = dict(Signalement.PRIORITE_CHOICES)
@@ -88,8 +88,16 @@ def utilisateur_session(utilisateur):
         'role': role_de(utilisateur),
         'est_gestionnaire': utilisateur.est_gestionnaire,
         'est_agent': utilisateur.est_agent,
+        # Lot 6 : administrateur d'un service, membre d'un service (agent ou
+        # administrateur), responsable (administrateur de service ou général)
+        'est_admin_service': utilisateur.est_admin_service,
+        'est_membre_service': utilisateur.est_membre_service,
+        'est_responsable': utilisateur.est_responsable,
         'est_administrateur': utilisateur.est_administrateur,
         'est_superutilisateur': utilisateur.is_superuser,
+        'prenom': utilisateur.first_name,
+        'nom': utilisateur.last_name,
+        'mot_de_passe_provisoire': utilisateur.mot_de_passe_provisoire,
         'service': service_de(utilisateur),
         'recevoir_emails': utilisateur.recevoir_emails,
         'notifications_non_lues': utilisateur.notifications.filter(lue=False).count(),
@@ -117,7 +125,15 @@ def utilisateur_gestion(utilisateur):
         'role_id': utilisateur.role_id,
         'service': service_de(utilisateur),
         'est_agent': utilisateur.est_agent,
+        'est_admin_service': utilisateur.est_admin_service,
         'est_administrateur': utilisateur.est_administrateur,
+        'prenom': utilisateur.first_name,
+        'nom': utilisateur.last_name,
+        'quartier': (
+            {'id': utilisateur.quartier_id, 'nom': utilisateur.quartier.nom}
+            if utilisateur.quartier_id else None
+        ),
+        'mot_de_passe_provisoire': utilisateur.mot_de_passe_provisoire,
         'est_superutilisateur': utilisateur.is_superuser,
         'est_actif': utilisateur.is_active,
         'email_verifie': utilisateur.email_verifie,
@@ -221,7 +237,39 @@ def resume_signalement(s, identite=False):
         # Vérification par les habitants (lot 3)
         'conteste': s.conteste,
         'confirme': s.date_confirmation is not None,
+        # Lot 6 : dernière venue d'une équipe sur place (sans le nom de l'agent)
+        'sur_place_le': date_iso(s.sur_place_le),
     }
+
+
+def membre_service(utilisateur):
+    """Membre d'un service tel que ses collègues le voient (lot 6)."""
+    nom = utilisateur.get_full_name().strip() or utilisateur.username
+    return {
+        'id': utilisateur.pk,
+        'nom': nom,
+        'username': utilisateur.username,
+        'initiales': initiales(nom),
+        'photo': url_fichier(utilisateur.photo_profil),
+        'est_admin_service': utilisateur.est_admin_service,
+    }
+
+
+def prise_en_charge(s):
+    """Qui s'occupe du dossier, et depuis quand (espace de gestion, lot 6)."""
+    if s.pris_en_charge_par_id is None:
+        return None
+    return {**membre_service(s.pris_en_charge_par), 'depuis': date_iso(s.pris_en_charge_le)}
+
+
+def auteur_verifie(s):
+    """
+    Auteur « signaleur vérifié » (Gardien du quartier et au-delà) : son
+    signalement passe en tête de la file (lot 6). Jamais pour un anonyme.
+    """
+    return bool(
+        s.utilisateur_id and not s.est_anonyme and s.utilisateur.niveau in NIVEAUX_VERIFIES
+    )
 
 
 def point_carte(s):
@@ -250,7 +298,7 @@ def point_gestion(s, utilisateur):
         'en_retard': s.en_retard,
         'echeance': date_iso(s.date_echeance),
         'sous_categorie': s.sous_categorie.nom,
-        'peut_agir': utilisateur.peut_gerer(s),
+        'peut_agir': utilisateur.peut_traiter(s),
     }
 
 

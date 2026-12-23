@@ -43,11 +43,11 @@ Quand un habitant répond « non », photo à l'appui :
 - la résolution ne peut pas être confirmée tant que la contestation n'est
   pas tranchée.
 
-**Qui tranche (Q4).** Personne ne juge son propre travail. Celui qui a
-marqué « résolu » ne peut pas trancher : c'est un **autre agent du
-service** ou **l'administrateur général** qui le fait. Le rôle
-d'« administrateur de service » arrivera au lot 6 ; d'ici là, n'importe quel
-autre membre du service peut trancher.
+**Qui tranche (Q4).** Personne ne juge son propre travail. Depuis le
+lot 6, c'est **l'administrateur du service** qui tranche ; s'il avait
+lui-même marqué « résolu », c'est **l'administrateur général**. L'agent qui
+a marqué « résolu » est prévenu de la contestation mais ne tranche pas (voir
+[roles-et-file.md](roles-et-file.md)).
 
 **La décision**, avec un motif obligatoire, envoyé à l'habitant :
 

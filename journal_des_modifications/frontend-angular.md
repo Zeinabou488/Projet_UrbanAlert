@@ -124,23 +124,29 @@ enlevé de l'en-tête et de la barre de gestion).
 | `/missions/:code` | Fiche d'une mission : description, types recherchés, zone et signalements validés sur la carte, conditions cochées ou non, **« Prendre une place »**, **« Signaler pour cette mission »** (`/signaler?mission=CODE`), « Libérer ma place », mes envois, bilan. Un code tapé en minuscules ou avec un tiret est corrigé dans l'adresse ; un visiteur est envoyé vers la connexion puis revient |
 | `/certification` | **Signaleur certifié** (citoyens, menu du compte) : statut, avantages, conditions, charte, demande, attestation PDF. Dans **`/signaler`** : cercles bleus des missions où l'on a une place, carte recadrée sur la mission choisie, proposition quand le repère tombe dans un cercle, champ « J'ai un code de mission », alerte si le repère sort du cercle |
 | `/compte/email/:jeton` | Confirmation d'une nouvelle adresse email |
+| `/compte/premier-mot-de-passe` | **Lot 6** : « Choisissez votre mot de passe ». Un compte créé par un administrateur (mot de passe provisoire) y est envoyé par les gardes `motDePasseChoisi` (site public) et `gestionnaire` tant qu'il n'a pas choisi le sien |
 | `/connexion`, `/inscription` | Comptes ; lien pour renvoyer l'email d'activation si besoin |
 | `/compte/activation/...`, `/mot-de-passe-oublie`, `/compte/mot-de-passe/nouveau/...` | Liens reçus par email |
 | `/mes-signalements`, `/profil` | Suivi de ses signalements (pas pour un agent de service) (onglet « Retirés » avec le motif) ; profil, **section « Mes points »** pour un citoyen (`/profil#points` : total, niveau et ce qu'il manque pour le suivant, bande « problèmes résolus / fiabilité / série », badges obtenus ou en cours, barème, historique), mot de passe, nouvelle adresse « en attente de confirmation », interrupteur des emails de notification |
 
 Les anciennes adresses `/dashboard-admin` redirigent vers `/gestion`.
 
-### Espace de gestion (`/gestion`, agents de service et administrateur général)
+### Espace de gestion (`/gestion`, services et administrateur général)
 
-Chaque agent voit le nom de son service en haut du menu ; tout est limité à
-sa catégorie. L'administrateur général voit les 9 services.
+Chaque membre d'un service voit le nom de son service en haut du menu ; tout
+est limité à sa catégorie. L'administrateur général voit les 9 services.
+Lot 6 : l'**agent de terrain** a un menu réduit (Tableau de bord,
+Signalements, Carte, Notifications) ; Missions, **Mon équipe**,
+Statistiques, Délais et Rapports PDF sont réservés à l'administrateur du
+service (garde `responsable`). Le bas du menu affiche le prénom et le nom
+et le rôle. Voir [roles-et-file.md](roles-et-file.md).
 
 | Adresse | Page |
 |---|---|
-| `/gestion` | Tableau de bord : bouton **« Voir sur la carte »**, panneau **« Résolutions contestées »** quand il y en a, compteurs (dont **en retard**), nouveaux signalements sur 14 jours, urgences, **retards**, répartition par commune, journal des actions ; pour l'administrateur, **tableau des 9 services** (ouverts, retards, résolus, dans les délais, agents) avec un lien **« Créer son compte »** pour un service sans agent |
-| `/gestion/signalements` | **« Mon service / Tous les services »** (agents), onglets par statut, filtres, puce « En retard », ligne « N signalements » avec le tri à droite (dont « Échéance la plus proche »), colonne échéance ; menu « Traiter » sur les lignes de son service, œil « lecture seule » sur les autres |
+| `/gestion` | Tableau de bord : bouton **« Voir sur la carte »**, panneau **« Résolutions contestées »** quand il y en a, compteurs (dont **en retard**), nouveaux signalements sur 14 jours, urgences, **retards**, répartition par commune, journal des actions ; pour l'administrateur, **tableau des 9 services** (ouverts, retards, résolus, dans les délais, équipe) avec un lien **« Créer son compte »** pour un service sans compte ; **lot 6** : bloc **« Mes dossiers »** pour l'agent (ouverts, en retard, sans personne, liste), bloc **« L'équipe »** pour l'administrateur du service (charge de chaque agent) |
+| `/gestion/signalements` | **« Mon service / Tous les services »** (agents), **lot 6** : **« Tous les dossiers / Mes dossiers / Non pris en charge »** avec leurs nombres et « Dossiers d'un agent… » (administrateur du service), qui a le dossier **sous le statut** (ou « Personne »), pastille « Vérifié » (signaleur vérifié, en tête de file) ; onglets par statut, filtres, puce « En retard », ligne « N signalements » avec le tri à droite (dont « Échéance la plus proche »), colonne échéance ; menu « Traiter » (avec **« Je m'en occupe »**, rejeter et supprimer pour l'administrateur seulement) sur les lignes de son service, œil « lecture seule » sur les autres |
 | `/gestion/carte` | **Carte de gestion** (voir § 6) : les signalements du service là où ils sont, liste de la zone affichée, filtres d'état (dont **« Contestés »**), de type et de priorité, couleur par statut, priorité ou service |
-| `/gestion/signalements/:id` | Fiche : traitement (photo « après » exigée pour « résolu »), **priorité et urgence**, **transférer à un autre service**, **marquer comme doublon** (signalements proches proposés), **« Qualité du signalement » : juger exemplaire** (+5 points pour l'auteur, tampon jaune), contact de l'auteur, historique, journal, masquage des commentaires avec motif ; bandeau « lecture seule » pour un autre service ; **« Vérification par les habitants »** (réponses, photos, notes, résolutions précédentes repliées), bandeau « Résolution contestée » et fenêtre **« Trancher la contestation »** (photos côte à côte, deux choix, motif) ; **lot 4 bis** : panneau **Vidéo** (« Valider et publier » / « Retirer du public »), panneau **« Ce qui a causé ce dégât »** (véhicule, plaque, date, récit) avec le formulaire **« Suite donnée »** (interrupteurs responsable identifié, véhicule immobilisé, réparation payée ; procès-verbal, montant, note), panneau **« Réponse du service »** (« Masquer » / « Rétablir » avec motif pour l'administrateur général), lien **« Dossier PDF à transmettre »** ; pour une conduite dangereuse, « résolu » demande une note au lieu d'une photo |
+| `/gestion/signalements/:id` | Fiche (**lot 6** : bloc **« Prise en charge »** en haut à droite avec « Je m'en occupe » / « Je le reprends », « Confier à… », « Rendre le dossier », **« Je suis sur place »** par la position du téléphone, dernière présence ; bandeau « Pris en charge par … » en lecture seule ; les blocs réservés n'apparaissent que pour l'administrateur du service) : traitement (photo « après » exigée pour « résolu »), **priorité et urgence**, **transférer à un autre service**, **marquer comme doublon** (signalements proches proposés), **« Qualité du signalement » : juger exemplaire** (+5 points pour l'auteur, tampon jaune), contact de l'auteur, historique, journal, masquage des commentaires avec motif ; bandeau « lecture seule » pour un autre service ; **« Vérification par les habitants »** (réponses, photos, notes, résolutions précédentes repliées), bandeau « Résolution contestée » et fenêtre **« Trancher la contestation »** (photos côte à côte, deux choix, motif) ; **lot 4 bis** : panneau **Vidéo** (« Valider et publier » / « Retirer du public »), panneau **« Ce qui a causé ce dégât »** (véhicule, plaque, date, récit) avec le formulaire **« Suite donnée »** (interrupteurs responsable identifié, véhicule immobilisé, réparation payée ; procès-verbal, montant, note), panneau **« Réponse du service »** (« Masquer » / « Rétablir » avec motif pour l'administrateur général), lien **« Dossier PDF à transmettre »** ; pour une conduite dangereuse, « résolu » demande une note au lieu d'une photo |
 | `/gestion/delais` | **Délai cible et priorité de départ** de chaque type de problème ; case « sensible » pour l'administrateur |
 | `/gestion/notifications` | Nouveaux signalements, retards, transferts du service |
 | `/gestion/statistiques` | Évolution mensuelle, catégories (types de problème pour un agent : **les 7 plus fréquents en 7 couleurs distinctes**, vérifiées pour les daltoniens, le reste regroupé en gris « N autres types », détaillé au survol ; chaque libellé porte son nombre), priorités, communes avec retards, **part résolue dans les délais** |
@@ -150,7 +156,8 @@ sa catégorie. L'administrateur général voit les 9 services.
 | `/gestion/missions/nouvelle` | Formulaire : titre, description, types, **zone** (clic pour le centre, curseur pour le rayon ; la carte zoome sur le cercle), bonus, places, objectif, date limite, citoyens fiables ou certifiés seulement, budget maximal |
 | `/gestion/missions/:id` | **Tableau de suivi** : indicateurs, envois à valider / validés / refusés, « Valider (+N) » et « Refuser » avec motif, carte coloriée par état avec légende, participants, « Clôturer » avec bilan. La fiche de traitement d'un signalement de mission a le même bandeau Valider / Refuser |
 | `/gestion/certifications` | **Certifications (administrateur général)** : demandes, certifiés, refusés et retirés ; certifier, refuser ou retirer avec motif |
-| `/gestion/utilisateurs` | Comptes **(administrateur général)** : **créer un compte** (rôle, service, mot de passe initial généré), modifier rôle et service, filtres par rôle et service |
+| `/gestion/equipe` | **Mon équipe (lot 6, administrateur du service ; « Équipes » pour l'administrateur général, avec le choix du service)** : une fiche par agent (charge, téléphone, secteur, dernière connexion, « Première connexion à faire »), « Ses dossiers », modifier, nouveau mot de passe provisoire, désactiver ; « Ajouter un agent » puis fenêtre « Compte créé » avec l'identifiant et le mot de passe provisoire à copier |
+| `/gestion/utilisateurs` | Comptes **(administrateur général)** : **créer un compte** (rôle dont « Administrateur de service », service, mot de passe initial généré et **provisoire**), modifier rôle et service, filtres par rôle et service, état « Mot de passe provisoire » |
 
 ### Barre de filtres (liste publique, file de gestion, comptes)
 
@@ -262,8 +269,11 @@ service. La carte de gestion est dans la barre latérale, entre
 
 ## 8. Tests
 
-- `frontend/src/app/core/gardes.spec.ts` : 8 tests des gardes de navigation
+- `frontend/src/app/core/gardes.spec.ts` : 14 tests des gardes de navigation
   (Vitest). Ils échouent si le bug de la page blanche (ci-dessous) revient.
+  Lot 6 : garde du premier mot de passe (redirection, pas de boucle sur sa
+  propre page, visiteurs et comptes ordinaires qui passent) et garde
+  `responsable`.
 - `frontend/src/app/pages/signalements/verification.spec.ts` : 4 tests du
   bloc « Est-ce vraiment réparé ? » (« non » sans photo n'envoie rien,
   étoiles réservées à l'auteur, envoi de la réponse, rappel après la

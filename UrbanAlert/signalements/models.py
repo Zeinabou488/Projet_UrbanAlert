@@ -263,23 +263,23 @@ class SignalementQuerySet(models.QuerySet):
 
     def gerables_par(self, utilisateur):
         """
-        Signalements que ce compte peut traiter :
+        Signalements du périmètre de ce compte :
         - administrateur général : tous
-        - agent d'un service : ceux de sa catégorie
+        - membre d'un service (administrateur ou agent) : ceux de sa catégorie
         - autres : aucun
         """
         if not utilisateur.is_authenticated:
             return self.none()
         if utilisateur.est_administrateur:
             return self
-        if utilisateur.est_agent:
+        if utilisateur.est_membre_service:
             return self.filter(sous_categorie__categorie_id=utilisateur.service_id)
         return self.none()
 
     def visibles_par(self, utilisateur):
         """
         - Administrateur général : tout
-        - Agent d'un service : les publics + tous ceux de sa catégorie
+        - Membre d'un service : les publics + tous ceux de sa catégorie
         - Citoyen connecté : les publics + ses propres signalements
         - Visiteur : les publics
         """
@@ -290,7 +290,7 @@ class SignalementQuerySet(models.QuerySet):
         condition = (
             ~models.Q(statut__code=STATUT_REJETE) & ~models.Q(sous_categorie__sensible=True)
         ) | models.Q(utilisateur=utilisateur)
-        if utilisateur.est_agent:
+        if utilisateur.est_membre_service:
             condition |= models.Q(sous_categorie__categorie_id=utilisateur.service_id)
         return self.filter(condition)
 
@@ -438,6 +438,22 @@ class Signalement(models.Model):
     # Lot 5 : l'auteur était signaleur certifié à l'envoi : points de
     # résolution × 1,5 (sans cumul avec le quartier peu couvert). Fixé une fois.
     auteur_certifie = models.BooleanField(default=False)
+
+    # Lot 6 : membre du service qui s'en occupe (« Je m'en occupe »), un
+    # seul à la fois ; l'administrateur du service peut le réattribuer.
+    # Gardé après la clôture (qui a traité quoi) ; vidé par un transfert.
+    pris_en_charge_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='dossiers',
+    )
+    pris_en_charge_le = models.DateTimeField(null=True, blank=True)
+
+    # Lot 6 : dernière fois qu'une équipe a dit « Je suis sur place »,
+    # position vérifiée à moins de 200 m du signalement (question Q19)
+    sur_place_le = models.DateTimeField(null=True, blank=True)
 
     # Vérification de la réparation par les habitants (lot 3) :
     # - date_confirmation : la résolution est confirmée (7 jours sans

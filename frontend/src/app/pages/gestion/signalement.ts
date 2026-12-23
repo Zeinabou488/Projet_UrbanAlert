@@ -4,6 +4,9 @@
 // résolu), priorité et urgence, transfert, doublon, commentaires ;
 // lot 4 bis : suivi du responsable du dégât, vidéo, réponse officielle,
 // dossier PDF. Les autres services consultent en lecture seule.
+// Lot 6 : prise en charge (« Je m'en occupe », libérer, confier à un
+// agent), « Je suis sur place » (position du téléphone à moins de
+// 200 m) ; un agent ne voit que les actions que la question Q18 lui donne.
 // ==========================================
 
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
@@ -16,6 +19,7 @@ import { Api } from '../../core/api';
 import { CodePriorite, Commentaire, DetailGestion, ErreurApi, ReponseService, SignalementProche, SuiviDegat } from '../../core/modeles';
 import { Notifications } from '../../core/notifications';
 import { ReferentielStore } from '../../core/referentiel';
+import { Session } from '../../core/session';
 import { BadgeStatut, BadgeUrgence, JaugePriorite, PuceCategorie } from '../../partage/badges';
 import { Carte } from '../../partage/carte';
 import { BlocCause, ReponsesDuService, VideoDuSignalement } from '../../partage/degats';
@@ -47,12 +51,24 @@ export class PageGestionSignalement {
   readonly id = input.required<string>();
 
   protected readonly api = inject(Api);
+  protected readonly session = inject(Session);
   private readonly router = inject(Router);
   private readonly notifications = inject(Notifications);
   protected readonly referentiel = inject(ReferentielStore);
   protected readonly iconesJournal = ICONES_JOURNAL;
 
   protected readonly s = signal<DetailGestion | null>(null);
+
+  // --- Lot 6 : prise en charge et « Je suis sur place » ---
+  protected readonly envoiPrise = signal(false);
+  protected readonly localisation = signal(false);
+  protected readonly erreurSurPlace = signal('');
+  /** Le compte fait partie du service qui traite ce signalement (ou l'administration générale). */
+  protected readonly duService = computed(() => {
+    const s = this.s();
+    return !!s && (this.session.administrateur() || this.session.service()?.id === s.categorie.id);
+  });
+  protected readonly aMoi = computed(() => this.s()?.prise_en_charge?.id === this.session.utilisateur()?.id);
   protected readonly erreur = signal<ErreurApi | null>(null);
   protected readonly photo = signal(0);
 
@@ -131,6 +147,70 @@ export class PageGestionSignalement {
 
   protected async apresSuppression() {
     await this.router.navigate(['/gestion/signalements']);
+  }
+
+  // --- Lot 6 : prise en charge ---
+
+  /** membre : 'moi' (« Je m'en occupe »), null (libérer) ou un membre du service (confier). */
+  protected async attribuer(membre: 'moi' | number | null) {
+    const s = this.s();
+    if (!s || this.envoiPrise()) return;
+    this.envoiPrise.set(true);
+    try {
+      const r = await firstValueFrom(this.api.priseEnCharge(s.id, membre));
+      this.miseAJour(r);
+      const p = r.prise_en_charge;
+      this.notifications.succes(
+        !p ? 'Dossier remis dans la file du service.'
+          : membre === 'moi' ? 'C’est noté : vous vous occupez de ce signalement.'
+            : `Dossier confié à ${p.nom}, qui reçoit une notification.`,
+      );
+    } catch (e) {
+      this.notifications.erreur((e as ErreurApi).erreur);
+    } finally {
+      this.envoiPrise.set(false);
+    }
+  }
+
+  protected confier(evenement: Event) {
+    const select = evenement.target as HTMLSelectElement;
+    const valeur = select.value;
+    select.value = '';
+    if (valeur) void this.attribuer(Number(valeur));
+  }
+
+  /** « Je suis sur place » : la position du téléphone est vérifiée par le serveur (moins de 200 m). */
+  protected surPlace() {
+    const s = this.s();
+    if (!s || this.localisation()) return;
+    this.erreurSurPlace.set('');
+    if (!('geolocation' in navigator)) {
+      this.erreurSurPlace.set('Ce navigateur ne donne pas la position : ouvrez la fiche sur votre téléphone.');
+      return;
+    }
+    this.localisation.set(true);
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        try {
+          const r = await firstValueFrom(this.api.surPlace(s.id, position.coords.latitude, position.coords.longitude));
+          this.miseAJour(r);
+          this.notifications.succes(r.message ?? 'Présence enregistrée.');
+        } catch (e) {
+          this.erreurSurPlace.set((e as ErreurApi).erreur);
+        } finally {
+          this.localisation.set(false);
+        }
+      },
+      (erreur) => {
+        this.localisation.set(false);
+        this.erreurSurPlace.set(
+          erreur.code === erreur.PERMISSION_DENIED
+            ? 'Autorisez la localisation pour ce site dans les réglages du téléphone, puis réessayez.'
+            : 'Position introuvable. Sortez à découvert ou activez le GPS, puis réessayez.',
+        );
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 },
+    );
   }
 
   // --- Priorité ---

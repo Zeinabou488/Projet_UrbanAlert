@@ -382,3 +382,24 @@ MOTIFS_REFUS_MISSION = [
     "Même endroit qu'un signalement déjà validé pour la mission.",
 ]
 MOTIF_REFUS_REJETE = "Le signalement a été rejeté par le service : il ne compte pas pour la mission."
+
+
+# ------------------------------------------
+# Lot 6 : agents de terrain des services (noms fictifs)
+# ------------------------------------------
+
+PRENOMS_AGENTS = [
+    "Mamadou", "Alpha", "Ibrahima", "Ousmane", "Abdoulaye", "Sékou", "Mohamed", "Thierno",
+    "Lansana", "Moussa", "Boubacar", "Amadou", "Fatoumata", "Mariama", "Aïssatou", "Kadiatou",
+    "Hawa", "Fanta", "Mariam", "Djénabou", "Aminata", "Oumou", "Saran", "Nènè",
+]
+NOMS_AGENTS = [
+    "Diallo", "Barry", "Bah", "Camara", "Sylla", "Soumah", "Condé", "Keïta", "Touré", "Kouyaté",
+    "Baldé", "Sow", "Cissé", "Doumbouya", "Kaba", "Fofana", "Bangoura", "Traoré", "Konaté", "Kanté",
+]
+# « Je m'en occupe » : les agents prennent eux-mêmes la plupart des dossiers ;
+# l'administrateur du service en confie certains, et en traite lui-même quelques-uns
+PART_TRAITES_PAR_L_ADMINISTRATEUR = 0.15
+PART_CONFIES_PAR_L_ADMINISTRATEUR = 0.25
+PART_EN_ATTENTE_PRIS = 0.3     # signalements en attente déjà pris par un agent
+PART_SUR_PLACE = 0.55          # dossiers d'un agent où il a dit « Je suis sur place »

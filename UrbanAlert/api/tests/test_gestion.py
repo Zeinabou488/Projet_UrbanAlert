@@ -22,7 +22,7 @@ class RolesTests(ApiTestCase):
         self.assertEqual(reponse.json()['code'], 'interdit')
 
     def test_agent_gere_son_service_mais_pas_les_comptes(self):
-        self.client.force_login(self.agent())
+        self.client.force_login(self.admin_service())
         self.assertEqual(self.client.get('/api/gestion/tableau-de-bord/').status_code, 200)
         self.assertEqual(self.client.get('/api/gestion/statistiques/').status_code, 200)
         self.assertEqual(self.client.get('/api/gestion/utilisateurs/').status_code, 403)
@@ -57,7 +57,7 @@ class WorkflowStatutTests(ApiTestCase):
 
     def setUp(self):
         super().setUp()
-        self.client.force_login(self.agent())
+        self.client.force_login(self.admin_service())
 
     def changer(self, signalement, statut, note=''):
         return self.post_json(
@@ -107,7 +107,7 @@ class ModerationTests(ApiTestCase):
 
     def setUp(self):
         super().setUp()
-        self.client.force_login(self.agent())
+        self.client.force_login(self.admin_service())
         self.signalement = self.creer_signalement()
         self.url = f'/api/gestion/signalements/{self.signalement.pk}/moderation/'
 
@@ -152,7 +152,7 @@ class RapportsTests(ApiTestCase):
             rapport.fichier_pdf.delete(save=False)
 
     def test_generation_stockee_hors_de_media(self):
-        self.client.force_login(self.agent())
+        self.client.force_login(self.admin_service())
         reponse = self.post_json('/api/gestion/rapports/', {'type_rapport': 'hebdomadaire'})
         self.assertEqual(reponse.status_code, 201)
         rapport = RapportPDF.objects.get()
@@ -163,7 +163,7 @@ class RapportsTests(ApiTestCase):
         self.assertTrue(b''.join(telechargement.streaming_content).startswith(b'%PDF'))
 
     def test_telechargement_refuse_aux_citoyens(self):
-        self.client.force_login(self.agent())
+        self.client.force_login(self.admin_service())
         rapport_id = self.post_json('/api/gestion/rapports/', {'type_rapport': 'mensuel'}).json()['id']
         self.client.logout()
         self.assertEqual(self.client.get(f'/api/gestion/rapports/{rapport_id}/pdf/').status_code, 401)

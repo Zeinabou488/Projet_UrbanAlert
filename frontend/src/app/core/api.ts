@@ -9,6 +9,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, throwError } from 'rxjs';
 
 import {
+  AccesProvisoire,
   Accueil,
   Carte,
   Certification,
@@ -54,6 +55,8 @@ import {
   UtilisateurSession,
   VerificationPublique,
   ZoneCarte,
+  Equipe,
+  MembreEquipe,
 } from './modeles';
 
 /** Réponse à un nouveau signalement. */
@@ -258,6 +261,23 @@ export class Api {
     return this.post<DetailGestion>(`gestion/reponses/${reponse}/masquage/`, { masquee, motif });
   }
   urlDossier(id: number) { return `/api/gestion/signalements/${id}/dossier/`; }
+
+  // --- Lot 6 : prise en charge, « Je suis sur place », équipe ---
+  /** membre : 'moi' (« Je m'en occupe »), null (libérer) ou un membre du service */
+  priseEnCharge(id: number, membre: 'moi' | number | null) {
+    return this.post<DetailGestion>(`gestion/signalements/${id}/prise-en-charge/`, { membre });
+  }
+  surPlace(id: number, latitude: number, longitude: number) {
+    return this.post<DetailGestion>(`gestion/signalements/${id}/sur-place/`, { latitude, longitude });
+  }
+  equipe(service?: number | null) { return this.get<Equipe>('gestion/equipe/', parametres({ service })); }
+  /** Champs : first_name, last_name, telephone, email, quartier, photo_profil (et service pour l'administrateur général) */
+  creerAgent(corps: FormData) { return this.post<AccesProvisoire>('gestion/equipe/', corps); }
+  modifierAgent(id: number, corps: FormData) { return this.post<MembreEquipe>(`gestion/equipe/${id}/`, corps); }
+  activerAgent(id: number, actif: boolean) {
+    return this.post<{ membre: MembreEquipe; dossiers_liberes: number }>(`gestion/equipe/${id}/activation/`, { actif });
+  }
+  nouveauMotDePasse(id: number) { return this.post<AccesProvisoire>(`gestion/equipe/${id}/mot-de-passe/`, {}); }
   transferer(id: number, sous_categorie: number, motif: string) {
     return this.post<DetailGestion | { transfere: true }>(`gestion/signalements/${id}/transfert/`, { sous_categorie, motif });
   }

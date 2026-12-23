@@ -96,6 +96,8 @@ AVANTAGES = {
     ],
 }
 RANG_SIGNALEUR_VERIFIE = 4  # Gardien du quartier et au-delà
+# Codes des niveaux « signaleur vérifié » (lot 6 : en tête de la file des services)
+NIVEAUX_VERIFIES = tuple(n[2] for n in NIVEAUX[RANG_SIGNALEUR_VERIFIE - 1:])
 RANG_VERIFICATEUR = 3       # Sentinelle et au-delà : vérifie toute réparation
 
 # --- Classement ---

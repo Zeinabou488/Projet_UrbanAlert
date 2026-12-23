@@ -54,7 +54,9 @@ Toutes les erreurs ont la même forme :
   d'accueil.
 - Exemples de `code` : `formulaire` (champs à corriger), `email_non_verifie`
   (compte pas encore activé), `trop_de_tentatives` et `limite` (429, anti-spam),
-  `auteur` (vote sur son propre signalement), `non_connecte`, `interdit`.
+  `auteur` (vote sur son propre signalement), `non_connecte`, `interdit`,
+  `mot_de_passe_provisoire` (403 : le compte doit d'abord remplacer le mot de
+  passe donné par son administrateur, lot 6).
 
 ## Routes
 
@@ -109,21 +111,30 @@ Toutes les erreurs ont la même forme :
 | POST | `/api/compte/mot-de-passe/oublie/` | Demander un lien de réinitialisation |
 | POST | `/api/compte/mot-de-passe/reinitialiser/` | Choisir un nouveau mot de passe |
 
-### Gestion (agents de service et administrateur général)
+### Gestion (services et administrateur général)
 
-Un agent voit tout ce qui est visible, mais n'agit que sur sa catégorie :
-ailleurs, les actions répondent 403 avec le code `hors_service`. Chaque
-élément renvoyé porte `peut_agir` et `actions` (`null` en lecture seule).
+Un membre d'un service voit tout ce qui est visible, mais n'agit que sur sa
+catégorie : ailleurs, les actions répondent 403 avec le code `hors_service`.
+Depuis le lot 6, un **agent** n'agit que sur un dossier libre ou à lui, et
+seulement pour en cours, résolu, prise en charge et « Je suis sur place » ;
+le reste répond 403 « Cette action est réservée à l'administrateur du
+service. ». Chaque élément renvoyé porte `peut_agir` et `actions` (`null` en
+lecture seule) ; `actions.administrer` dit si le compte peut rejeter et
+supprimer. La fiche porte aussi `prise_en_charge`, `peut_prendre`,
+`peut_liberer`, `peut_sur_place`, `peut_administrer`, `membres` (pour
+confier) et `auteur_verifie`. Détail : [roles-et-file.md](roles-et-file.md).
 
 | Méthode | Route | Rôle |
 |---|---|---|
 | GET | `/api/gestion/tableau-de-bord/` | Compteurs (dont `en_retard` et `contestations`), résolutions contestées, urgences, retards, derniers signalements, par commune, journal ; pour l'administrateur : les 9 services et leurs agents |
-| GET | `/api/gestion/signalements/` | File de traitement du service (`?perimetre=tous` : tous les services, en lecture seule ailleurs) ; filtres `retard`, `sous_categorie`, tri `echeance` ; compteurs du périmètre affiché |
+| GET | `/api/gestion/signalements/` | File de traitement du service (`?perimetre=tous` : tous les services, en lecture seule ailleurs) ; filtres `retard`, `sous_categorie`, tri `echeance` ; compteurs du périmètre affiché. Lot 6 : tri par défaut urgences, puis **signaleurs vérifiés**, puis échéance ; `?dossier=miens\|libres\|<id du membre>` ; compteurs `miens` et `libres` ; `membres` pour l'administrateur du service ; chaque ligne porte `prise_en_charge`, `auteur_verifie`, `peut_prendre` |
+| POST | `/api/gestion/signalements/<id>/prise-en-charge/` | **Lot 6** : `{"membre": "moi"}` (je m'en occupe), `null` (libérer), un numéro de membre (confier, administrateur du service) ; notifications « Dossier confié » / « Dossier retiré » |
+| POST | `/api/gestion/signalements/<id>/sur-place/` | **Lot 6** : `{"latitude", "longitude"}` du téléphone ; refusé au-delà de 200 m (400, avec la distance) ; en attente → en cours ; renvoie la fiche et `message` |
 | GET | `/api/gestion/carte/` | **Carte de gestion** : signalements de la zone affichée (`?sud=&ouest=&nord=&est=&zoom=`), `?etat=ouverts` (défaut) / `en_attente` / `en_cours` / `retard` / `urgences` / `contestes` / `resolu` / `rejete` / `tous`, `?perimetre=tous`, filtres de la file (`sous_categorie`, `categorie`, `priorite`…), `?categories=` ; chaque point a en plus `priorite`, `en_retard`, `echeance`, `sous_categorie`, `peut_agir` ; `compteurs` de chaque état dans la zone. Regroupement partagé avec la carte publique |
 | GET | `/api/gestion/signalements/<id>/` | Détail avec contact de l'auteur (sauf anonyme pour un agent), historique, journal, réponses des habitants à « Est-ce vraiment réparé ? » (`verifications`, photos comprises) et `peut_trancher` |
 | POST | `/api/gestion/signalements/<id>/statut/` | Changer le statut (étapes autorisées) ; multipart `photos` exigé pour « résolu » sans photo « après » |
 | POST | `/api/gestion/signalements/<id>/priorite/` | Priorité et urgence |
-| POST | `/api/gestion/signalements/<id>/contestation/` | `{"decision": "confirmer" \| "refuser", "motif": "…"}` : trancher la contestation d'un « résolu ». Confirmer rouvre le signalement (+10 pour chaque habitant qui l'a contesté) ; refuser ne retire rien. 403 pour celui qui a marqué « résolu » (un autre agent du service ou l'administrateur général tranche) |
+| POST | `/api/gestion/signalements/<id>/contestation/` | `{"decision": "confirmer" \| "refuser", "motif": "…"}` : trancher la contestation d'un « résolu ». Confirmer rouvre le signalement (+10 pour chaque habitant qui l'a contesté) ; refuser ne retire rien. Réservé à l'administrateur du service ; 403 pour celui qui a marqué « résolu » (l'administrateur général tranche alors) |
 | POST | `/api/gestion/signalements/<id>/exemplaire/` | `{"exemplaire": true}` : signalement jugé exemplaire, +5 points pour l'auteur à la résolution ; ne peut plus être retiré une fois le problème résolu (400) ; refusé pour un signalement rejeté |
 | POST | `/api/gestion/signalements/<id>/transfert/` | Changer de sous-catégorie, donc de service (motif obligatoire) ; `{transfere: true}` si le signalement n'est plus visible |
 | POST | `/api/gestion/signalements/<id>/doublon/` | Marquer comme doublon d'un autre (`original`) |
@@ -134,7 +145,11 @@ ailleurs, les actions répondent 403 avec le code `hors_service`. Chaque
 | POST | `/api/gestion/signalements/<id>/reponses/` | `{"texte"}` : réponse officielle du service, publique ; l'auteur et ses soutiens sont prévenus |
 | POST | `/api/gestion/reponses/<id>/masquage/` | Administrateur général : `{"masquee", "motif"}` (motif obligatoire pour masquer) |
 | GET | `/api/gestion/signalements/<id>/dossier/` | Dossier PDF du signalement, pour le service qui le traite et l'administration (403 pour un autre service) |
-| GET | `/api/gestion/delais/` | Délais et priorités de départ des sous-catégories |
+| GET / POST | `/api/gestion/equipe/` | **Lot 6, administrateur du service** (ou général avec `?service=`) : membres et leur charge / créer un agent (`first_name`, `last_name`, `telephone`, `email`, `quartier`, `photo_profil`) ; renvoie 201 `{membre, identifiant, mot_de_passe}` (montré une fois) |
+| GET / POST | `/api/gestion/equipe/<id>/` | Fiche d'un agent / modification (403 pour un agent d'un autre service ou un administrateur) |
+| POST | `/api/gestion/equipe/<id>/activation/` | `{"actif"}` ; renvoie `dossiers_liberes` (dossiers ouverts remis dans la file) |
+| POST | `/api/gestion/equipe/<id>/mot-de-passe/` | Nouveau mot de passe provisoire (montré une fois) |
+| GET | `/api/gestion/delais/` | Délais et priorités de départ des sous-catégories (administrateur du service ou général, comme statistiques et rapports) |
 | POST | `/api/gestion/delais/<id>/` | Changer un délai (1 à 365 jours), une priorité de départ ; `sensible` réservé à l'administrateur |
 | GET | `/api/gestion/statistiques/` | Statistiques (par sous-catégorie pour un agent), respect des délais |
 | GET / POST | `/api/gestion/rapports/` | Liste / génération d'un rapport PDF (limité à sa catégorie pour un agent) |
@@ -164,18 +179,19 @@ ailleurs, les actions répondent 403 avec le code `hors_service`. Chaque
 - Les fichiers d'Angular (polices, images) sont dans `/ressources/` et non
   `/media/`, pour ne pas se mélanger avec les photos des signalements.
 
-## Tests (189)
+## Tests (225)
 
 | Fichier | Nombre | Ce qui est vérifié |
 |---|---|---|
 | `api/tests/test_public.py` | 33 | Référentiel, filtres et recherche (400 si filtre invalide), liste à nombre de requêtes constant, carte, rejetés et corbeille invisibles au public (sauf le rejet pour son auteur), auteur anonyme jamais envoyé, commentaires masqués absents, soumission avec photos allégées, 5 photos refusées, honeypot, faux fichier image, limite anti-spam, position hors Conakry refusée, votes (pas d'auto-vote, retrait possible), commentaires (longueur, limite, suppression par l'auteur), CSRF refusé en JSON, 404 JSON pour `/api/` inconnu, pages Angular servies par Django |
 | `api/tests/test_gestion.py` | 19 | Accès par rôle (visiteur, citoyen, agent de service, administrateur), superutilisateur protégé, impossible de se désactiver soi-même, désactivation puis réactivation, workflow des statuts (réouverture avec note, rejet seulement par la modération), actions proposées selon le workflow, motif obligatoire, rejet journalisé, corbeille avec journal conservé, PDF stockés hors de `/media/` et refusés aux citoyens |
 | `api/tests/test_services.py` | 34 | File limitée au service et compteurs du périmètre affiché, lecture seule ailleurs (`hors_service`), administrateur qui agit partout, tableaux de bord (service et général), agent sans service refusé, priorité et urgence décidées par le service, transfert, masquage journalisé, booléens stricts, photo « après » obligatoire, notifications à l'auteur et aux soutiens, image piégée refusée sans être décodée, le citoyen ne choisit ni priorité ni urgence, description limitée à 3 000 caractères, sous-catégorie sensible non publiée, signalements proches, doublons, anonymat préservé dans les commentaires, notification lue seulement quand on l'ouvre (pas celle d'un autre compte, plus de « tout lire »), agent de service qui ne peut pas signaler, lien de la notification de retrait, confirmation d'une nouvelle adresse (jeton falsifié refusé), préférence emails, création d'un agent par l'administrateur, seul un superutilisateur nomme un administrateur, délais réglés par le service, alerte des retards une seule fois, transparence |
-| `api/tests/test_demo.py` | 9 | Commande `generer_demo` : refusée si `DEBUG=False`, comptes des services et des citoyens avec leurs mots de passe, signalements cohérents (dates, photo « après » pour chaque résolu, historique, doublons, notifications, fichiers), réponses des habitants cohérentes (photo pour chaque « non », notes de l'auteur seulement, contestés jamais confirmés), portefeuilles cohérents (points disponibles datés, aucun solde négatif, numéros vérifiés uniques), dégâts causés par un tiers (véhicule de chaque conduite dangereuse, +10 décisifs, vidéos privées), missions (envois dans la zone, bonus des seuls validés, places et objectif respectés), relance refusée puis réinitialisation et suppression, vrais comptes jamais touchés |
+| `api/tests/test_demo.py` | 10 | Commande `generer_demo` : refusée si `DEBUG=False`, comptes des services (administrateurs et 2 ou 3 agents par service) et des citoyens avec leurs mots de passe, prises en charge cohérentes, signalements cohérents (dates, photo « après » pour chaque résolu, historique, doublons, notifications, fichiers), réponses des habitants cohérentes (photo pour chaque « non », notes de l'auteur seulement, contestés jamais confirmés), portefeuilles cohérents (points disponibles datés, aucun solde négatif, numéros vérifiés uniques), dégâts causés par un tiers (véhicule de chaque conduite dangereuse, +10 décisifs, vidéos privées), missions (envois dans la zone, bonus des seuls validés, places et objectif respectés), relance refusée puis réinitialisation et suppression, vrais comptes jamais touchés |
 | `api/tests/test_verifications.py` | 12 | Réparation confirmée par les habitants : invitations, Sentinelle, une seule réponse, confirmation (tous oui ou 7 jours, commande `confirmer_resolutions`), note de l'auteur publiée, « non » sans photo refusé, contestation au tableau de bord et sur la carte, celui qui a résolu ne tranche pas, contestation confirmée (+10, rouvert) ou refusée (rien retiré), réouverture qui confirme, retrait du site, barème et badge |
 | `api/tests/test_remuneration.py` | 16 | Rémunération simulée : points en attente puis disponibles, reprise, vérification du téléphone (essais comptés, un numéro par compte, jamais de code hors développement), conditions, agents exclus, annulation, validation par l'administrateur général, refus motivé, budget du mois, fiabilité, alerte « même agent » non bloquante, réglages, relevé PDF, Transparence |
 | `api/tests/test_degats.py` | 13 | Dégâts causés par un tiers et conduites dangereuses : cause et vidéo à l'envoi (GPS effacé), refus (cause incomplète, date future, plaque, vidéo trop longue, trop lourde ou fausse), plaque cachée au public, vidéo privée puis publique (lecture par morceaux), sensible jamais publiée, suivi et +10 décisif une seule fois, réponse du service et masquage, conduite traitée sans photo ni vérification, dossier PDF, Transparence |
 | `api/tests/test_missions.py` | 13 | Missions et signaleurs certifiés : publication et ses erreurs, conditions pour participer, mission réservée, envoi pour une mission (place, code corrigé, zone, type, repère), validation (bonus disponible, notification, journal) et refus motivé, objectif atteint, clôture, date limite, ce que voient le public, l'auteur et le service, anonymat, certification (demande, décision, attestation numérotée, suspension, retrait), × 1,5 sans cumul |
+| `api/tests/test_equipe.py` | 35 | Lot 6 : droits de l'agent, prise en charge et attribution, « Je suis sur place » (200 m, en attente → en cours, auteur prévenu une fois par 12 h), contestations tranchées par l'administrateur du service, tête de file et filtres, tableau de bord, coordonnées de l'auteur, équipe (création, identifiant, limites, désactivation), mot de passe provisoire |
 | `api/tests/test_points.py` | 23 | Points des citoyens, deuxième étape : barème, quartier peu couvert, une seule fois par signalement, aucune pénalité (retrait, rejet, doublon) et anciennes pénalités rendues, fiabilité, 5 premiers qui confirment, exemplaire, niveaux par résolus, bonus de niveau, séries, badges, « Mes points », classements par période et par zone, signaleur vérifié, recalcul |
 | `api/tests/test_carte_gestion.py` | 7 | Carte de gestion : refusée au visiteur et au citoyen, ouverts du service par défaut (rejetés du service visibles), « tous les services » en lecture seule sans les rejets des autres, retards, urgences et compteurs, filtres par type et par zone, administrateur, carte publique inchangée |
 | `api/tests/test_compte.py` | 10 | Inscription puis activation par le lien, email en double, téléphone invalide, connexion, blocage après 5 échecs, déconnexion en POST uniquement, mot de passe oublié (même réponse pour une adresse inconnue), changement de mot de passe sans déconnexion, profil |

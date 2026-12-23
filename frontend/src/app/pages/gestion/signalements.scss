@@ -229,3 +229,53 @@
 
   &:hover { background: var(--surface-2); color: var(--encre); }
 }
+
+// --- Lot 6 : dossiers, prise en charge, signaleur vérifié ---
+
+.dossiers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.75rem;
+
+  .puce { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .chiffres { padding: 0 0.45rem; border-radius: var(--r-rond); background: var(--surface-2); font-size: var(--t-xs); }
+  [aria-pressed='true'] .chiffres { background: rgb(255 255 255 / 0.22); }
+  select { width: auto; min-width: 12rem; }
+}
+
+.col-statut .prise, .col-statut .libre { margin-top: 0.4rem; }
+
+.prise {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 10rem;
+  color: var(--texte-2);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  white-space: nowrap;
+
+  span:last-child { overflow: hidden; text-overflow: ellipsis; }
+  &.moi { color: var(--mangrove-texte); }
+}
+
+.libre {
+  display: table;
+  padding: 0.1rem 0.5rem;
+  border: 1px dashed var(--trait-fort, var(--trait));
+  border-radius: var(--r-rond);
+  color: var(--texte-2);
+  font-size: var(--t-xs);
+  font-weight: 700;
+}
+
+.verifie {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  color: var(--mangrove-texte);
+  font-size: var(--t-xs);
+  font-weight: 700;
+}

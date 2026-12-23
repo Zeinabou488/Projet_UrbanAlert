@@ -69,7 +69,7 @@ VOTES_MAX_PAR_MINUTE = 30
 def avec_details(signalements):
     """Jointures et compteurs nécessaires à resume_signalement()."""
     return signalements.select_related(
-        'sous_categorie__categorie', 'quartier__commune', 'statut', 'utilisateur'
+        'sous_categorie__categorie', 'quartier__commune', 'statut', 'utilisateur', 'pris_en_charge_par'
     ).prefetch_related('photos').annotate(
         nb_votes=Count('votes', distinct=True),
         nb_commentaires=Count(
@@ -211,9 +211,9 @@ def signalements(request):
 
 def soumettre(request):
     """Nouveau signalement (citoyen connecté ou visiteur anonyme)."""
-    # Les agents suivent et traitent les signalements de leur service :
-    # ils n'en créent pas (l'administrateur général, lui, le peut)
-    if request.user.is_authenticated and request.user.est_agent:
+    # Les membres des services suivent et traitent les signalements de leur
+    # service : ils n'en créent pas (l'administrateur général, lui, le peut)
+    if request.user.is_authenticated and request.user.est_membre_service:
         return erreur(
             "Les comptes des services suivent et traitent les signalements : "
             "ils n'en créent pas.", 403, 'interdit',
@@ -403,7 +403,7 @@ def detail(request, pk):
     a_vote = utilisateur.is_authenticated and Vote.objects.filter(
         utilisateur=utilisateur, signalement=signalement
     ).exists()
-    peut_gerer = utilisateur.is_authenticated and utilisateur.peut_gerer(signalement)
+    peut_gerer = utilisateur.is_authenticated and utilisateur.du_service(signalement)
     return JsonResponse({
         **ser.detail_signalement(
             signalement, utilisateur, gestion=peut_gerer, identite=voit_identites(utilisateur)
@@ -433,7 +433,7 @@ def video(request, pk):
     fichier = get_object_or_404(VideoSignalement, signalement=signalement)
     autorise = fichier.publique or (
         utilisateur.is_authenticated
-        and (signalement.utilisateur_id == utilisateur.pk or utilisateur.peut_gerer(signalement))
+        and (signalement.utilisateur_id == utilisateur.pk or utilisateur.du_service(signalement))
     )
     if not autorise:
         raise Http404

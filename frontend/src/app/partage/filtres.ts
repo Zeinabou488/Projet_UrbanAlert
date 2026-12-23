@@ -12,7 +12,7 @@ import { ReferentielStore } from '../core/referentiel';
 import { Icone } from './icone';
 
 const CLES = [
-  'commune', 'categorie', 'statut', 'priorite', 'urgence', 'retard', 'perimetre', 'date_debut', 'date_fin', 'recherche', 'tri', 'page',
+  'commune', 'categorie', 'statut', 'priorite', 'urgence', 'retard', 'perimetre', 'dossier', 'date_debut', 'date_fin', 'recherche', 'tri', 'page',
 ] as const;
 
 /** Lit les filtres depuis les paramètres de l'adresse. */

@@ -44,18 +44,48 @@ class GenererDemoTests(TestCase):
     def test_comptes_des_services_et_des_citoyens(self):
         self.lancer()
         voirie = Utilisateur.objects.get(username='ibravoir')
-        self.assertTrue(voirie.est_agent)
+        self.assertTrue(voirie.est_admin_service)
         self.assertEqual(voirie.service.service, 'Service de la voirie')
         self.assertTrue(voirie.check_password('123456789'))
         self.assertEqual(
             Utilisateur.objects.get(username='ibraeaup').service.nom, 'Eau potable'
         )
-        self.assertEqual(Utilisateur.objects.filter(role__nom='Agent de service').count(), 9)
+        self.assertEqual(Utilisateur.objects.filter(role__nom='Administrateur de service').count(), 9)
+
+        # Lot 6 : 2 ou 3 agents de terrain par service, même mot de passe
+        agent = Utilisateur.objects.get(username='ibravoir1')
+        self.assertTrue(agent.est_agent)
+        self.assertEqual(agent.service_id, voirie.service_id)
+        self.assertTrue(agent.first_name and agent.last_name and agent.telephone)
+        self.assertTrue(agent.check_password('123456789'))
+        self.assertFalse(agent.mot_de_passe_provisoire)
+        nb_agents = Utilisateur.objects.filter(role__nom='Agent de service').count()
+        self.assertTrue(18 <= nb_agents <= 27, nb_agents)
+        for categorie in CategorieProbleme.objects.all():
+            self.assertIn(Utilisateur.objects.filter(role__nom='Agent de service', service=categorie).count(), (2, 3))
 
         citoyens = Utilisateur.objects.filter(username__in=['ibraa', 'ibraz', 'ibraaa', 'ibraaz'])
         self.assertEqual(citoyens.count(), 4)
         self.assertTrue(citoyens.first().check_password('1234'))
-        self.assertEqual(Utilisateur.objects.filter(email__endswith=DEMO).count(), 9 + 52)
+        self.assertEqual(Utilisateur.objects.filter(email__endswith=DEMO).count(), 9 + nb_agents + 52)
+
+    def test_prises_en_charge_coherentes(self):
+        """Lot 6 : chaque dossier pris l'est par un membre du service, après sa création."""
+        from moderation.models import ActionModeration
+
+        self.lancer()
+        pris = Signalement.objects.filter(pris_en_charge_par__isnull=False).select_related(
+            'pris_en_charge_par__role', 'sous_categorie'
+        )
+        self.assertTrue(pris.exists())
+        for s in pris:
+            self.assertTrue(s.pris_en_charge_par.est_membre_service)
+            self.assertEqual(s.pris_en_charge_par.service_id, s.sous_categorie.categorie_id)
+            self.assertIsNotNone(s.pris_en_charge_le)
+            self.assertGreaterEqual(s.pris_en_charge_le, s.date_creation)
+        for s in Signalement.objects.filter(sur_place_le__isnull=False):
+            self.assertGreaterEqual(s.sur_place_le, s.date_creation)
+        self.assertTrue(ActionModeration.objects.filter(type_action='prise_en_charge').exists())
 
     def test_signalements_coherents(self):
         self.lancer()

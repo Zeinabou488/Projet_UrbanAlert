@@ -27,7 +27,7 @@ class PointsTests(ApiTestCase):
     def setUp(self):
         super().setUp()
         self.auteur = self.citoyen('auteur')
-        self.agent_voirie = self.agent()
+        self.agent_voirie = self.admin_service()
 
     def resoudre(self, signalement):
         self.client.force_login(self.agent_voirie)
@@ -171,7 +171,7 @@ class PointsTests(ApiTestCase):
     def test_les_comptes_des_services_ne_gagnent_rien(self):
         administrateur = creer_utilisateur('chef', ROLE_ADMINISTRATEUR)
         signalement = self.creer_signalement(utilisateur=administrateur, statut='en_cours')
-        Vote.objects.create(utilisateur=self.agent(nom='agent2'), signalement=signalement)
+        Vote.objects.create(utilisateur=self.admin_service(nom='agent2'), signalement=signalement)
         self.resoudre(signalement)
         self.assertEqual(self.points_de(administrateur), 0)
         self.assertFalse(MouvementPoints.objects.exists())

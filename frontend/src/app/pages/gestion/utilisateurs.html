@@ -3,7 +3,8 @@
     <h1>Comptes</h1>
     <p class="texte-2">
       @if (compteurs(); as c) {
-        {{ c.total | pluriel: 'compte' }}, dont {{ c.agents | pluriel: 'agent' }} de service et {{ c.non_confirmes }} en attente de confirmation d'email.
+        {{ c.total | pluriel: 'compte' }}, dont {{ c.admins_service | pluriel: 'administrateur' }} de service, {{ c.agents | pluriel: 'agent' }}
+        et {{ c.non_confirmes }} en attente de confirmation d'email.
       } @else {
         Rôles et accès des utilisateurs.
       }
@@ -24,6 +25,7 @@
         <option value="">Tous les rôles</option>
         <option value="Citoyen">Citoyens</option>
         <option value="Agent de service">Agents de service</option>
+        <option value="Administrateur de service">Administrateurs de service</option>
         <option value="Administrateur">Administrateurs</option>
       </select>
       <select class="controle controle-sm" aria-label="Service" (change)="filtrer('service', $any($event.target).value)">
@@ -63,7 +65,7 @@
                   <ua-avatar [photo]="u.photo" [initiales]="u.initiales" [taille]="36" />
                   <div>
                     <strong>{{ u.username }}@if (u.id === session.utilisateur()?.id) { <span class="vous">vous</span> }</strong>
-                    <span class="texte-3 petit">{{ u.email }}</span>
+                    <span class="texte-3 petit">@if (u.prenom || u.nom) { {{ u.prenom }} {{ u.nom }}@if (u.email) { · } }{{ u.email }}</span>
                   </div>
                 </div>
               </td>
@@ -74,6 +76,8 @@
               <td class="col-etat">
                 @if (!u.est_actif) {
                   <span class="badge statut-rejete">Désactivé</span>
+                } @else if (u.mot_de_passe_provisoire) {
+                  <span class="badge statut-en_attente" title="À changer à la première connexion">Mot de passe provisoire</span>
                 } @else if (!u.email_verifie) {
                   <span class="badge statut-en_attente">Email non confirmé</span>
                 } @else {
@@ -124,9 +128,10 @@
         @for (r of roles(); track r.id) { <option [value]="r.id" [selected]="r.id + '' === eRole()">{{ r.nom }}</option> }
       </select>
       @if (erreursEdition.champ('role')) { <p class="erreur-champ">{{ erreursEdition.champ('role') }}</p> }
-      <p class="aide">Agent de service : traite les signalements de son service. Administrateur : voit tout et gère les comptes.</p>
+      <p class="aide">Agent : traite les dossiers de son service sur le terrain. Administrateur de service : dirige le service et son équipe.
+        Administrateur : voit tout et gère les comptes.</p>
     </div>
-    @if (eRole() === idAgent()) {
+    @if (avecService(eRole())) {
       <div class="champ">
         <label class="etiquette" for="e-service">Service *</label>
         <select id="e-service" class="controle" (change)="eService.set($any($event.target).value)" [attr.aria-invalid]="!!erreursEdition.champ('service')">
@@ -170,7 +175,7 @@
           @for (r of rolesAttribuables(); track r.id) { <option [value]="r.id" [selected]="r.id + '' === cRole()">{{ r.nom }}</option> }
         </select>
       </div>
-      @if (cRole() === idAgent()) {
+      @if (avecService(cRole())) {
         <div class="champ">
           <label class="etiquette" for="c-service">Service *</label>
           <select id="c-service" class="controle" (change)="cService.set($any($event.target).value)" [attr.aria-invalid]="!!erreursCreation.champ('service')">
@@ -213,7 +218,7 @@
       <input id="c-mdp2" [type]="mdpVisible() ? 'text' : 'password'" class="controle" name="password2" autocomplete="new-password" [(ngModel)]="cMdp2"
         [attr.aria-invalid]="!!erreursCreation.champ('password2')" />
       @if (erreursCreation.champ('password2')) { <p class="erreur-champ">{{ erreursCreation.champ('password2') }}</p> }
-      <p class="aide">Transmettez-le à l'agent en main propre ; il pourra le changer depuis son profil.</p>
+      <p class="aide">Transmettez-le en main propre : il servira une seule fois, la personne choisira le sien à la première connexion.</p>
     </div>
     <div class="actions-dialogue">
       <button type="button" class="btn btn-fantome" (click)="creation.set(false)">Annuler</button>
@@ -225,8 +230,8 @@
 <ua-dialogue titre="Compte créé" [ouvert]="!!cree()" (ouvertChange)="!$event && cree.set(null)">
   @if (cree(); as c) {
     <p class="texte-2">
-      Le compte <strong>{{ c.username }}</strong> ({{ c.service }}) est prêt. L'agent se connecte avec ce nom et le mot de passe initial,
-      et arrive directement sur le tableau de bord de son service.
+      Le compte <strong>{{ c.username }}</strong> ({{ c.service }}) est prêt. La personne se connecte avec ce nom et le mot de passe initial,
+      choisit aussitôt le sien, puis arrive sur le tableau de bord de son service.
     </p>
     <div class="actions-dialogue">
       <button type="button" class="btn btn-encre" (click)="cree.set(null)">Fermer</button>

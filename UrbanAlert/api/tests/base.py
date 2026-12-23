@@ -13,7 +13,7 @@ from PIL import Image
 
 from localisation.models import Quartier
 from signalements.models import CategorieProbleme, Signalement, SousCategorie, StatutSignalement
-from utilisateurs.models import Role, Utilisateur, ROLE_ADMINISTRATEUR, ROLE_AGENT
+from utilisateurs.models import Role, Utilisateur, ROLE_ADMIN_SERVICE, ROLE_ADMINISTRATEUR, ROLE_AGENT
 
 MOT_DE_PASSE = 'MotDePasse-Test-123'
 DOSSIER_MEDIA_TEST = tempfile.mkdtemp(prefix='urbanalert-tests-')
@@ -61,10 +61,19 @@ class ApiTestCase(TestCase):
     def citoyen(self, nom='citoyen'):
         return creer_utilisateur(nom)
 
-    def agent(self, nom='agent', categorie=None):
-        """Agent du service de `categorie` (par défaut : Routes et voirie)."""
+    def admin_service(self, nom='agent', categorie=None):
+        """
+        Administrateur du service de `categorie` (par défaut : Routes et
+        voirie) : le compte qui gère un service (lot 6).
+        """
         return creer_utilisateur(
-            nom, ROLE_AGENT, service=categorie or SousCategorie.objects.first().categorie
+            nom, ROLE_ADMIN_SERVICE, service=categorie or SousCategorie.objects.first().categorie
+        )
+
+    def agent(self, nom='agent_terrain', categorie=None, **champs):
+        """Agent de terrain du service de `categorie` (lot 6)."""
+        return creer_utilisateur(
+            nom, ROLE_AGENT, service=categorie or SousCategorie.objects.first().categorie, **champs
         )
 
     def categorie(self, nom):
