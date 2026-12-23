@@ -6,6 +6,7 @@ from django.urls import path, re_path
 
 from . import vues_compte as compte
 from . import vues_gestion as gestion
+from . import vues_file as file
 from . import vues_missions as missions
 from . import vues_publiques as public
 from . import vues_remuneration as remuneration
@@ -78,6 +79,17 @@ urlpatterns = [
     path('gestion/signalements/<int:pk>/contestation/', gestion.contestation, name='api_contestation'),
     path('gestion/signalements/<int:pk>/prise-en-charge/', gestion.prise_en_charge, name='api_prise_en_charge'),
     path('gestion/signalements/<int:pk>/sur-place/', gestion.presence, name='api_sur_place'),
+    # Lot 6 bis : proposition à un agent, notes internes, réponses types,
+    # actions groupées, export CSV, feuille de tournée
+    path('gestion/signalements/<int:pk>/proposition/', gestion.proposition, name='api_proposition'),
+    path('gestion/signalements/<int:pk>/notes/', file.notes, name='api_notes'),
+    path('gestion/notes/<int:pk>/', file.note, name='api_note'),
+    path('gestion/reponses-types/', file.reponses_types, name='api_reponses_types'),
+    path('gestion/reponses-types/<int:pk>/', file.reponse_type, name='api_reponse_type'),
+    path('gestion/signalements/groupe/', file.groupe, name='api_groupe'),
+    path('gestion/signalements/export/', file.export_csv, name='api_export_csv'),
+    path('gestion/tournee/', file.tournee, name='api_tournee'),
+    path('gestion/tournee/pdf/', file.tournee_pdf, name='api_tournee_pdf'),
     path('gestion/signalements/<int:pk>/transfert/', gestion.transfert, name='api_transfert'),
     path('gestion/signalements/<int:pk>/doublon/', gestion.doublon, name='api_doublon'),
     path('gestion/signalements/<int:pk>/moderation/', gestion.moderation, name='api_moderation'),

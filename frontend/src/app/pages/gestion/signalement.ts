@@ -7,6 +7,9 @@
 // Lot 6 : prise en charge (« Je m'en occupe », libérer, confier à un
 // agent), « Je suis sur place » (position du téléphone à moins de
 // 200 m) ; un agent ne voit que les actions que la question Q18 lui donne.
+// Lot 6 bis : l'administrateur du service ne prend pas de dossier, il le
+// propose à un agent qui accepte ou refuse ; notes de l'équipe ; réponses
+// types (traitement, réponse du service).
 // ==========================================
 
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
@@ -16,7 +19,7 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { Api } from '../../core/api';
-import { CodePriorite, Commentaire, DetailGestion, ErreurApi, ReponseService, SignalementProche, SuiviDegat } from '../../core/modeles';
+import { CodePriorite, Commentaire, DetailGestion, ErreurApi, NoteInterne, ReponseService, SignalementProche, SuiviDegat } from '../../core/modeles';
 import { Notifications } from '../../core/notifications';
 import { ReferentielStore } from '../../core/referentiel';
 import { Session } from '../../core/session';
@@ -26,6 +29,9 @@ import { BlocCause, ReponsesDuService, VideoDuSignalement } from '../../partage/
 import { Dialogue, EtatVide, MessageErreur } from '../../partage/elements';
 import { Icone } from '../../partage/icone';
 import { Avatar, DateLonguePipe, NomServicePipe, TempsRelatifPipe, nomService } from '../../partage/outils';
+import { ChoixReponse } from '../../partage/reponses-types';
+import { NotesDossier } from './notes';
+import { PropositionDossier } from './proposition';
 import { ICONES_JOURNAL } from './tableau-de-bord';
 import { Traitement } from './traitement';
 
@@ -41,7 +47,7 @@ const SUIVI_VIDE: SuiviDegat = {
   imports: [
     RouterLink, FormsModule, BadgeStatut, BadgeUrgence, JaugePriorite, PuceCategorie, Carte, Dialogue, EtatVide, MessageErreur,
     Icone, Avatar, DateLonguePipe, NomServicePipe, TempsRelatifPipe, Traitement, NgTemplateOutlet,
-    BlocCause, VideoDuSignalement, ReponsesDuService,
+    BlocCause, VideoDuSignalement, ReponsesDuService, NotesDossier, ChoixReponse, PropositionDossier,
   ],
   templateUrl: './signalement.html',
   styleUrls: ['./gestion.scss', './signalement.scss'],
@@ -161,15 +167,21 @@ export class PageGestionSignalement {
       this.miseAJour(r);
       const p = r.prise_en_charge;
       this.notifications.succes(
-        !p ? 'Dossier remis dans la file du service.'
-          : membre === 'moi' ? 'C’est noté : vous vous occupez de ce signalement.'
-            : `Dossier confié à ${p.nom}, qui reçoit une notification.`,
+        r.message ?? (
+          membre === null ? (p ? 'Dossier rendu.' : 'Dossier remis dans la file du service.')
+            : membre === 'moi' ? 'C’est noté : vous vous occupez de ce signalement.'
+              : `Dossier proposé à ${r.proposition?.nom ?? 'l’agent'}, qui doit l’accepter.`
+        ),
       );
     } catch (e) {
       this.notifications.erreur((e as ErreurApi).erreur);
     } finally {
       this.envoiPrise.set(false);
     }
+  }
+
+  protected notesModifiees(notes: NoteInterne[]) {
+    this.s.update((s) => (s ? { ...s, notes } : s));
   }
 
   protected confier(evenement: Event) {

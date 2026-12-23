@@ -16,8 +16,14 @@
   @if (!s.peut_agir) {
     <p class="bandeau lecture">
       <ua-icone nom="oeil" [taille]="18" />
-      @if (duService() && s.prise_en_charge; as p) {
+      @if (s.peut_repondre) {
+        <span>Ce dossier vous est proposé : acceptez-le pour le traiter, ou refusez-le (panneau « Prise en charge »).</span>
+      } @else if (duService() && s.prise_en_charge; as p) {
         <span>Pris en charge par <strong>{{ p.nom }}</strong> : vous le consultez en lecture seule. L'administrateur du service peut vous le confier.</span>
+      } @else if (duService() && s.proposition; as prop) {
+        <span>Proposé à <strong>{{ prop.nom }}</strong>, qui doit encore répondre : vous le consultez en lecture seule.</span>
+      } @else if (duService() && s.refus) {
+        <span>Ce dossier attend une décision de l'administrateur du service : vous le consultez en lecture seule.</span>
       } @else if (duService()) {
         <span>Vous consultez ce signalement en lecture seule.</span>
       } @else {
@@ -280,7 +286,10 @@
           }
           @if (s.peut_administrer) {
             <form class="nouvelle-reponse" (ngSubmit)="publierReponse()" novalidate>
-              <label class="etiquette" for="texte-reponse">{{ s.reponses_service.length ? 'Nouvelle réponse' : 'Répondre publiquement' }}</label>
+              <div class="entete-reponse">
+                <label class="etiquette" for="texte-reponse">{{ s.reponses_service.length ? 'Nouvelle réponse' : 'Répondre publiquement' }}</label>
+                <ua-choix-reponse usage="reponse" [signalement]="s" [reponses]="s.reponses_types" (choisi)="texteReponse.set($event)" />
+              </div>
               <textarea id="texte-reponse" class="controle" rows="3" maxlength="1500" name="texte" [(ngModel)]="texteReponse"
                 placeholder="Ex. : merci pour ce signalement. Le camion a été identifié ; la réfection du trottoir est prévue lundi."
                 [attr.aria-invalid]="!!erreurReponse()"></textarea>
@@ -348,25 +357,28 @@
           } @else {
             <p class="texte-2 personne">Personne ne s'en occupe encore.</p>
           }
-          @if (s.peut_prendre || s.peut_liberer || s.membres.length) {
+          @if (s.proposition || s.refus) {
+            <ua-proposition-dossier [dossier]="s" (modifie)="miseAJour($event)" />
+          }
+          @if (s.peut_prendre || s.peut_liberer || (s.peut_proposer && s.membres.length)) {
             <div class="actions-prise">
               @if (s.peut_prendre) {
-                <button type="button" class="btn btn-bloc" [class.btn-encre]="!s.prise_en_charge" [class.btn-contour]="!!s.prise_en_charge"
-                  [disabled]="envoiPrise()" (click)="attribuer('moi')">
+                <button type="button" class="btn btn-bloc btn-encre" [disabled]="envoiPrise()" (click)="attribuer('moi')">
                   @if (envoiPrise()) { <span class="rouage"></span> } @else { <ua-icone nom="prendre" [taille]="17" /> }
-                  {{ s.prise_en_charge ? 'Je le reprends' : 'Je m’en occupe' }}
+                  Je m’en occupe
                 </button>
               }
-              @if (s.membres.length) {
-                <label class="lecteur-seul" for="confier">Confier le dossier à un membre du service</label>
+              @if (s.peut_proposer && s.membres.length) {
+                <label class="lecteur-seul" for="confier">Confier le dossier à un agent du service (l'agent doit accepter)</label>
                 <select id="confier" class="controle" [disabled]="envoiPrise()" (change)="confier($event)">
-                  <option value="">{{ s.prise_en_charge ? 'Confier à quelqu’un d’autre…' : 'Confier à un agent…' }}</option>
+                  <option value="">{{ s.prise_en_charge || s.proposition ? 'Confier à un autre agent…' : 'Confier à un agent…' }}</option>
                   @for (m of s.membres; track m.id) {
-                    @if (m.id !== s.prise_en_charge?.id) {
-                      <option [value]="m.id">{{ m.nom }}{{ m.est_admin_service ? ' (administrateur)' : '' }}</option>
+                    @if (m.id !== s.prise_en_charge?.id && m.id !== s.proposition?.id) {
+                      <option [value]="m.id">{{ m.nom }}</option>
                     }
                   }
                 </select>
+                <p class="aide">L'agent reçoit une notification et accepte ou refuse le dossier.</p>
               }
               @if (s.peut_liberer) {
                 <button type="button" class="btn btn-fantome btn-sm" [disabled]="envoiPrise()" (click)="attribuer(null)">
@@ -395,10 +407,22 @@
         </section>
       }
 
+      @if (s.notes; as notes) {
+        <!-- Lot 6 bis : remarques de l'équipe, jamais publiques -->
+        <section class="panneau panneau-pad" aria-labelledby="titre-notes">
+          <h2 id="titre-notes" class="titre-section">
+            <ua-icone nom="note" [taille]="18" />Notes de l'équipe
+            @if (notes.length) { <span class="compteur-notes">{{ notes.length }}</span> }
+          </h2>
+          <ua-notes-dossier [signalement]="s.id" [notes]="notes" (change)="notesModifiees($event)" />
+        </section>
+      }
+
       @if (s.actions; as actions) {
         <section class="panneau panneau-pad">
           <h2 class="titre-section">Traitement</h2>
-          <ua-traitement [id]="s.id" [titre]="s.titre" [actions]="actions" (modifie)="miseAJour($event)" (supprime)="apresSuppression()" />
+          <ua-traitement [id]="s.id" [titre]="s.titre" [actions]="actions" [signalement]="s" [reponses]="s.reponses_types"
+            (modifie)="miseAJour($event)" (supprime)="apresSuppression()" />
         </section>
 
         @if (s.peut_administrer && s.statut.code !== 'rejete') {

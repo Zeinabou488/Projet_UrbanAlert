@@ -117,15 +117,28 @@
     <div class="colonne">
       @if (d.mes_dossiers; as m) {
         <!-- Lot 6 : les dossiers de ce membre du service (l'administrateur du service, seulement s'il en a) -->
-        @if (session.agent() || m.ouverts) {
+        @if (session.agent() || m.ouverts || m.proposes || m.refuses) {
         <section class="panneau mes-dossiers" aria-labelledby="titre-mes-dossiers">
           <div class="panneau-titre">
-            <h2 id="titre-mes-dossiers"><ua-icone nom="prendre" [taille]="18" />Mes dossiers</h2>
+            <h2 id="titre-mes-dossiers"><ua-icone nom="prendre" [taille]="18" />{{ session.agent() ? 'Mes dossiers' : 'Répartition des dossiers' }}</h2>
             <a routerLink="/gestion/signalements" [queryParams]="{ dossier: 'miens' }" class="btn btn-fantome btn-sm">Tous</a>
           </div>
           <div class="chiffres-dossiers">
-            <p><strong>{{ m.ouverts }}</strong> ouvert{{ m.ouverts > 1 ? 's' : '' }}</p>
-            <p [class.alerte-retard]="m.en_retard > 0"><strong>{{ m.en_retard }}</strong> en retard</p>
+            @if (session.agent() || m.ouverts) {
+              <p><strong>{{ m.ouverts }}</strong> ouvert{{ m.ouverts > 1 ? 's' : '' }}</p>
+              <p [class.alerte-retard]="m.en_retard > 0"><strong>{{ m.en_retard }}</strong> en retard</p>
+            }
+            <!-- Lot 6 bis : proposés (à accepter pour un agent), refusés à réattribuer -->
+            @if (m.proposes || !session.agent()) {
+              <a routerLink="/gestion/signalements" [queryParams]="{ dossier: 'proposes' }" [class.alerte-retard]="session.agent() && m.proposes > 0">
+                <strong>{{ m.proposes }}</strong> {{ session.agent() ? 'proposé' + (m.proposes > 1 ? 's' : '') + ' à vous' : 'en attente de réponse' }}
+              </a>
+            }
+            @if (!session.agent()) {
+              <a routerLink="/gestion/signalements" [queryParams]="{ dossier: 'refuses' }" [class.alerte-retard]="m.refuses > 0">
+                <strong>{{ m.refuses }}</strong> refusé{{ m.refuses > 1 ? 's' : '' }} à réattribuer
+              </a>
+            }
             <a routerLink="/gestion/signalements" [queryParams]="{ dossier: 'libres' }">
               <strong>{{ m.libres }}</strong> sans personne dans le service
             </a>

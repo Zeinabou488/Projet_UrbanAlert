@@ -39,8 +39,10 @@ from moderation.services import (
     trancher_contestation,
 )
 from moderation.degats import enregistrer_suivi, masquer_reponse, publier_video, repondre as repondre_service
-from moderation.prise_en_charge import attribuer, distance_lisible, liberer_dossiers, sur_place
-from moderation.services import STATUTS_AGENT, resolu_par
+from moderation.notes import peut_voir_notes
+from moderation.models import ReponseType
+from moderation.prise_en_charge import attribuer, distance_lisible, liberer_dossiers, proposer, repondre, sur_place
+from moderation.services import STATUTS_AGENT, nom_affiche, resolu_par
 from points.services import NIVEAUX_VERIFIES
 from rapports.models import RapportPDF
 from rapports.pdf_generator import generer_pdf_rapport
@@ -171,6 +173,11 @@ def resume(s, utilisateur):
         # Lot 6 : qui s'occupe du dossier ; auteur « signaleur vérifié »
         'prise_en_charge': ser.prise_en_charge(s),
         'auteur_verifie': ser.auteur_verifie(s),
+        # Lot 6 bis : proposé à un agent, refusé ; notes de l'équipe
+        'proposition': ser.proposition(s),
+        'refus': ser.refus(s),
+        'pour_moi': s.propose_a_id == utilisateur.pk,
+        'nb_notes': getattr(s, 'nb_notes', 0) if utilisateur.du_service(s) else 0,
     }
 
 
@@ -185,15 +192,35 @@ def avec_tete_de_file(signalements):
     ))
 
 
+def libres(signalements):
+    """Dossiers ouverts que personne n'a, ni proposés à un agent, ni refusés (lot 6 bis)."""
+    return signalements.ouverts().filter(
+        pris_en_charge_par__isnull=True, propose_a__isnull=True, refuse_par__isnull=True,
+    )
+
+
+def proposes(signalements, utilisateur):
+    """Proposés à cet agent ; pour l'administrateur, tous ceux qui attendent une réponse."""
+    if utilisateur.est_responsable:
+        return signalements.ouverts().filter(propose_a__isnull=False)
+    return signalements.ouverts().filter(propose_a=utilisateur)
+
+
 def filtrer_dossier(signalements, dossier, utilisateur):
     """
     Lot 6 : « Mes dossiers » (miens), « Non pris en charge » (libres, encore
     ouverts) ou les dossiers d'un membre du service (son numéro).
+    Lot 6 bis : « Proposés » (en attente d'une réponse d'agent) et
+    « Refusés » (en attente de la décision de l'administrateur).
     """
     if dossier == 'miens':
         return signalements.filter(pris_en_charge_par=utilisateur)
     if dossier == 'libres':
-        return signalements.ouverts().filter(pris_en_charge_par__isnull=True)
+        return libres(signalements)
+    if dossier == 'proposes':
+        return proposes(signalements, utilisateur)
+    if dossier == 'refuses':
+        return signalements.ouverts().filter(refuse_par__isnull=False)
     if dossier.isdigit():
         return signalements.filter(pris_en_charge_par_id=int(dossier))
     return signalements
@@ -280,7 +307,10 @@ def tableau_de_bord(request):
         reponse['mes_dossiers'] = {
             'ouverts': miens.count(),
             'en_retard': miens.filter(date_echeance__lt=maintenant).count(),
-            'libres': base.ouverts().filter(pris_en_charge_par__isnull=True).count(),
+            'libres': libres(base).count(),
+            # Lot 6 bis : proposés à cet agent, refusés en attente de décision
+            'proposes': proposes(base, utilisateur).count(),
+            'refuses': base.ouverts().filter(refuse_par__isnull=False).count() if utilisateur.est_admin_service else 0,
             'liste': [
                 resume(s, utilisateur)
                 for s in avec_details(miens).order_by('-est_urgence', 'date_echeance')[:6]
@@ -327,7 +357,7 @@ def signalements(request):
     dossier = request.GET.get('dossier', '')
     resultats = form.filtrer(filtrer_dossier(source, dossier, utilisateur))
     resultats = form.ordonner(
-        avec_tete_de_file(avec_details(resultats)),
+        avec_notes(avec_tete_de_file(avec_details(resultats))),
         par_defaut=('-est_urgence', '-auteur_verifie', 'date_echeance', '-date_creation'),
     )
     page, pagination = paginer(request, resultats, SIGNALEMENTS_PAR_PAGE)
@@ -346,14 +376,30 @@ def signalements(request):
         'compteurs': {
             **compteurs_statuts(filtrer_dossier(source, dossier, utilisateur)),
             'miens': source.filter(pris_en_charge_par=utilisateur).ouverts().count(),
-            'libres': source.ouverts().filter(pris_en_charge_par__isnull=True).count(),
+            'libres': libres(source).count(),
+            'proposes': proposes(source, utilisateur).count(),
+            'refuses': source.ouverts().filter(refuse_par__isnull=False).count(),
         },
-        # L'administrateur du service filtre par agent
+        # L'administrateur du service filtre par agent et confie des dossiers
         'membres': (
             [ser.membre_service(m) for m in membres_du_service(utilisateur.service_id)]
             if utilisateur.est_admin_service else []
         ),
+        'agents': (
+            [ser.membre_service(m) for m in agents_du_service_actifs(utilisateur.service_id)]
+            if utilisateur.est_admin_service else []
+        ),
     })
+
+
+def avec_notes(signalements):
+    """Nombre de notes internes de chaque dossier (lot 6 bis)."""
+    return signalements.annotate(nb_notes=Count('notes_internes', distinct=True))
+
+
+def agents_du_service_actifs(categorie_id):
+    """Agents actifs d'un service, à qui l'administrateur peut confier un dossier (lot 6 bis)."""
+    return membres_du_service(categorie_id).filter(role__nom=ROLE_AGENT)
 
 
 def membres_du_service(categorie_id):
@@ -365,9 +411,13 @@ def membres_du_service(categorie_id):
 
 
 def peut_prendre(s, utilisateur):
-    """« Je m'en occupe » : un membre du service, sur un dossier ouvert qui n'est pas déjà le sien."""
+    """
+    « Je m'en occupe » : un agent du service, sur un dossier ouvert et libre
+    (lot 6 bis : l'administrateur du service ne prend pas de dossier, il le
+    confie).
+    """
     return (
-        utilisateur.est_membre_service and not s.est_clos and utilisateur.peut_traiter(s)
+        utilisateur.est_agent and not s.est_clos and utilisateur.peut_traiter(s)
         and s.pris_en_charge_par_id != utilisateur.pk
     )
 
@@ -500,13 +550,30 @@ def detail_gestion(request, signalement, **extra):
         'prise_en_charge': ser.prise_en_charge(signalement),
         'auteur_verifie': ser.auteur_verifie(signalement),
         'peut_prendre': peut_prendre(signalement, utilisateur),
-        'peut_liberer': ouvert and signalement.pris_en_charge_par_id is not None and (
-            responsable or signalement.pris_en_charge_par_id == utilisateur.pk
+        # Agent : rendre son dossier ; administrateur : remettre dans la file
+        # (retirer le dossier, annuler une proposition, classer un refus)
+        'peut_liberer': ouvert and (
+            signalement.pris_en_charge_par_id == utilisateur.pk if not responsable
+            else bool(signalement.pris_en_charge_par_id or signalement.propose_a_id or signalement.refuse_par_id)
         ),
         'peut_sur_place': ouvert and peut_agir,
+        # Lot 6 bis : proposer à un agent, qui accepte ou refuse
+        'proposition': ser.proposition(signalement),
+        'refus': ser.refus(signalement),
+        'peut_proposer': responsable and ouvert,
+        'peut_repondre': ouvert and signalement.propose_a_id == utilisateur.pk,
         'membres': (
-            [ser.membre_service(m) for m in membres_du_service(signalement.sous_categorie.categorie_id)]
+            [ser.membre_service(m) for m in agents_du_service_actifs(signalement.sous_categorie.categorie_id)]
             if responsable and ouvert else []
+        ),
+        # Lot 6 bis : notes de l'équipe, réponses types du service
+        'notes': (
+            [ser.note_interne(n, utilisateur) for n in signalement.notes_internes.select_related('auteur', 'signalement__sous_categorie')]
+            if peut_voir_notes(utilisateur, signalement) else None
+        ),
+        'reponses_types': (
+            [ser.reponse_type(r) for r in ReponseType.objects.filter(categorie_id=signalement.sous_categorie.categorie_id)]
+            if peut_agir else []
         ),
         **extra,
     }
@@ -547,25 +614,51 @@ def statut(request, pk):
 # Lot 6 : prise en charge et « Je suis sur place »
 # ------------------------------------------
 
+def agent_demande(valeur):
+    try:
+        return Utilisateur.objects.select_related('role').get(pk=int(valeur))
+    except (Utilisateur.DoesNotExist, TypeError, ValueError):
+        raise ActionRefusee("Agent introuvable.")
+
+
 @api('POST', acces='gestionnaire')
 def prise_en_charge(request, pk):
     """
-    {"membre": "moi"} : « Je m'en occupe » ; {"membre": null} : libérer ;
-    {"membre": 12} : l'administrateur du service confie le dossier.
+    {"membre": "moi"} : « Je m'en occupe » (agent) ; {"membre": null} :
+    rendre son dossier (agent) ou le remettre dans la file (administrateur) ;
+    {"membre": 12} : l'administrateur du service le propose à un agent, qui
+    devra l'accepter (lot 6 bis).
     """
     signalement = charger(request, pk)
     valeur = donnees(request).get('membre')
     if valeur in (None, ''):
-        membre = None
-    elif valeur == 'moi':
-        membre = request.user
-    else:
-        try:
-            membre = Utilisateur.objects.select_related('role').get(pk=int(valeur))
-        except (Utilisateur.DoesNotExist, TypeError, ValueError):
-            raise ActionRefusee("Membre du service introuvable.")
-    attribuer(signalement, membre, request.user)
-    return detail_gestion(request, charger(request, pk))
+        attribuer(signalement, None, request.user)
+        return detail_gestion(request, charger(request, pk))
+    if valeur == 'moi':
+        attribuer(signalement, request.user, request.user)
+        return detail_gestion(request, charger(request, pk))
+    agent = agent_demande(valeur)
+    proposer(signalement, agent, request.user)
+    return detail_gestion(
+        request, charger(request, pk),
+        message=f"Dossier proposé à {nom_affiche(agent)}, qui doit l'accepter.",
+    )
+
+
+@api('POST', acces='gestionnaire')
+def proposition(request, pk):
+    """Lot 6 bis : l'agent répond {"decision": "accepter" | "refuser", "motif": "…"}."""
+    signalement = charger(request, pk)
+    corps = donnees(request)
+    decision = str(corps.get('decision', ''))
+    if decision not in ('accepter', 'refuser'):
+        raise ActionRefusee("Répondez « accepter » ou « refuser ».")
+    repondre(signalement, request.user, decision == 'accepter', str(corps.get('motif') or ''))
+    return detail_gestion(
+        request, charger(request, pk),
+        message="Dossier accepté : il est maintenant dans « Mes dossiers »." if decision == 'accepter'
+        else "Dossier refusé : l'administrateur du service est prévenu.",
+    )
 
 
 @api('POST', acces='gestionnaire')

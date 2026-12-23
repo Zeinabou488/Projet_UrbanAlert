@@ -72,10 +72,23 @@ def verifier_droits(signalement, utilisateur, responsable=True):
     if responsable and not utilisateur.responsable_de(signalement):
         raise ActionInterdite("Cette action est réservée à l'administrateur du service.")
     if not responsable and not utilisateur.peut_traiter(signalement):
-        raise ActionInterdite(
+        raise ActionInterdite(raison_blocage(signalement, utilisateur))
+
+
+def raison_blocage(signalement, agent):
+    """Pourquoi un agent ne peut pas agir sur ce dossier (lot 6 et 6 bis)."""
+    if signalement.pris_en_charge_par_id is not None and signalement.pris_en_charge_par_id != agent.pk:
+        return (
             f"Ce dossier est pris en charge par {nom_affiche(signalement.pris_en_charge_par)}. "
-            "Demandez à l'administrateur du service de vous l'attribuer."
+            "Demandez à l'administrateur du service de vous le confier."
         )
+    if signalement.propose_a_id == agent.pk:
+        return "Ce dossier vous est proposé : acceptez-le d'abord."
+    if signalement.propose_a_id is not None:
+        return f"Ce dossier est proposé à {nom_affiche(signalement.propose_a)}, qui doit encore répondre."
+    if signalement.refuse_par_id is not None:
+        return "Ce dossier attend une décision de l'administrateur du service."
+    return "Vous ne pouvez pas traiter ce dossier."
 
 
 def prendre_si_libre(signalement, agent):
@@ -86,10 +99,8 @@ def prendre_si_libre(signalement, agent):
     """
     if agent.responsable_de(signalement):
         return
-    if signalement.pris_en_charge_par_id not in (None, agent.pk):
-        raise ActionInterdite(
-            f"Ce dossier vient d'être pris en charge par {nom_affiche(signalement.pris_en_charge_par)}."
-        )
+    if not agent.peut_traiter(signalement):
+        raise ActionInterdite(raison_blocage(signalement, agent))
     if signalement.pris_en_charge_par_id is None:
         signalement.pris_en_charge_par = agent
         signalement.pris_en_charge_le = timezone.now()
@@ -230,6 +241,8 @@ def changer_statut(signalement, code, note, admin, photos_apres=None):
         signalement.conteste = False
 
         rouvert = signalement.est_clos
+        if code == STATUT_RESOLU:
+            signalement.oublier_proposition()
         signalement.statut = nouveau
         signalement.date_resolution = timezone.now() if code == STATUT_RESOLU else None
         if rouvert:
@@ -435,6 +448,7 @@ def transferer(signalement, sous_categorie_id, motif, admin):
             # Le nouveau service choisit lui-même qui s'en occupe (lot 6)
             signalement.pris_en_charge_par = None
             signalement.pris_en_charge_le = None
+            signalement.oublier_proposition()
         signalement.save()
         journaliser(
             signalement, admin, 'transfert',
@@ -536,6 +550,7 @@ def rejeter(signalement, motif, admin, type_action='rejet'):
     )
     signalement.statut = statut_rejete
     signalement.date_resolution = None
+    signalement.oublier_proposition()
     signalement.save()
     # Un rejet ne coûte aucun point, mais compte dans la fiabilité de l'auteur
     ajuster_points(signalement)

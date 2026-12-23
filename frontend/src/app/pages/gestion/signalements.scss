@@ -59,7 +59,37 @@
 
 // --- Tableau ---
 
-.tableau-cadre { overflow: hidden; }
+// Lot 6 bis : la file et, sur grand écran, l'aperçu du dossier à droite
+.file {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+
+  &.avec-apercu { grid-template-columns: minmax(0, 1fr) minmax(320px, 24rem); }
+}
+
+.apercu {
+  position: sticky;
+  top: 1rem;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  animation: entree-fondu var(--d-court) var(--ease);
+}
+
+// Les colonnes secondaires se masquent selon la place réelle du tableau
+// (barre latérale, aperçu) : plus de défilement horizontal à 1024 px.
+.tableau-cadre { overflow: hidden; container: file / inline-size; }
+
+@container file (max-width: 1000px) { .col-signale { display: none; } }
+@container file (max-width: 880px) { .col-votes { display: none; } }
+@container file (max-width: 780px) {
+  .col-priorite { display: none; }
+  .tableau .col-titre { min-width: 10.5rem; }
+  .tableau .date { min-width: 6.5rem; white-space: normal; }
+  .tableau .prise, .tableau .etat-proposition, .tableau .etat-refus { max-width: 8.5rem; }
+}
+@container file (max-width: 640px) { .col-echeance { display: none; } }
 
 .barre-outils {
   padding: 1rem;
@@ -75,7 +105,7 @@
   padding: 0.6rem 1rem;
 
   // Reste à droite même quand il passe à la ligne
-  ua-tri { margin-left: auto; }
+  .outils-droite { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-left: auto; }
 
   // Le numéro de page est déjà sous le tableau : sur téléphone, le tri tient sur la ligne
   @media (max-width: 480px) {
@@ -131,6 +161,36 @@
   }
 
   .ligne-urgente td:first-child { box-shadow: inset 4px 0 0 var(--laterite); }
+
+  tbody tr { cursor: pointer; }
+  tbody tr.cochee { background: var(--signal-pale); }
+  tbody tr.ouverte { background: var(--surface-2); box-shadow: inset -3px 0 0 var(--encre); }
+}
+
+.col-case {
+  width: 1%;
+  padding-right: 0 !important;
+
+  .case { width: 18px; height: 18px; accent-color: var(--encre); cursor: pointer; vertical-align: middle; }
+}
+
+.bouton-apercu {
+  display: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-right: 0.25rem;
+  border: 0;
+  border-radius: var(--r-s);
+  background: none;
+  color: var(--texte-3);
+  vertical-align: middle;
+
+  &:hover, &[aria-pressed='true'] { background: var(--surface-2); color: var(--encre); }
+}
+
+@media (min-width: 1280px) {
+  .bouton-apercu { display: inline-grid; }
 }
 
 .col-num {
@@ -184,8 +244,6 @@
 }
 
 @media (max-width: 760px) {
-  .col-masquable { display: none; }
-
   .col-titre { min-width: 12rem; }
 }
 
@@ -205,6 +263,11 @@
 
     td { display: block; padding: 0; border: 0; }
     .col-num, .col-masquable { display: none; }
+    .col-case { grid-column: 1; grid-row: 1; }
+    tbody tr:has(.col-case) { grid-template-columns: auto 1fr auto; }
+    tbody tr:has(.col-case) .col-titre { grid-column: 2 / -1; }
+    tbody tr:has(.col-case) .col-statut { grid-column: 1 / 3; }
+    tbody tr:has(.col-case) .col-actions { grid-column: 3; }
 
     .ligne-urgente { box-shadow: inset 4px 0 0 var(--laterite); }
     .ligne-urgente td:first-child { box-shadow: none; }
@@ -245,7 +308,34 @@
   select { width: auto; min-width: 12rem; }
 }
 
-.col-statut .prise, .col-statut .libre { margin-top: 0.4rem; }
+.col-statut .prise, .col-statut .libre, .etat-proposition, .etat-refus { margin-top: 0.4rem; }
+
+// Lot 6 bis : proposé, refusé, notes de l'équipe, pastilles à traiter
+.etat-proposition, .etat-refus {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  max-width: 11rem;
+  font-size: var(--t-xs);
+  font-weight: 700;
+  white-space: nowrap;
+
+  span { overflow: hidden; text-overflow: ellipsis; }
+}
+
+.etat-proposition { color: var(--texte-2); }
+.etat-proposition.pour-moi { color: var(--encre); background: var(--signal-pale); padding: 0.1rem 0.45rem; border-radius: var(--r-rond); }
+.etat-refus { color: var(--laterite-texte); }
+
+.nb-notes {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  color: var(--texte-2);
+  font-weight: 700;
+}
+
+.dossiers .a-traiter:not([aria-pressed='true']) .chiffres { background: var(--signal); color: var(--encre); }
 
 .prise {
   display: flex;

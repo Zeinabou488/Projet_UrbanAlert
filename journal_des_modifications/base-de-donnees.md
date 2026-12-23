@@ -55,6 +55,15 @@ python manage.py nettoyer_donnees        # simulation : affiche ce qui serait co
   refusait de créer l'index après la mise à jour des comptes (« pending
   trigger events »). La base `alert` d'Ibrahima a été migrée le 22 décembre
   2026. Détail dans [roles-et-file.md](roles-et-file.md).
+- Le **confort de la file** (lot 6 bis) ajoute 4 migrations :
+  `signalements/0015` (proposé à, par, le ; refusé par, le, motif du
+  refus), `moderation/0010` (tables `NoteInterne` et `ReponseType`),
+  `moderation/0011` (les 153 réponses types fournies, 17 par service),
+  `notifications/0008` (type « Note interne retirée »). Une note est
+  supprimée avec son dossier ; une réponse type, avec sa catégorie. La base
+  `alert` d'Ibrahima a été migrée le 23 décembre 2026 (sauvegarde
+  `sauvegardes/alert-avant-lot6bis-2026-12-23.dump`). Détail dans
+  [confort-de-la-file.md](confort-de-la-file.md).
 
 ---
 

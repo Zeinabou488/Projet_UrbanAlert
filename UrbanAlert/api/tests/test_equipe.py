@@ -164,30 +164,43 @@ class DroitsAgentTests(BaseEquipe):
 
 class AttributionTests(BaseEquipe):
 
-    def test_l_administrateur_confie_puis_reprend_un_dossier(self):
+    def test_l_administrateur_confie_puis_remet_un_dossier_dans_la_file(self):
+        """Lot 6 bis : l'administrateur propose, l'agent accepte ; il ne prend jamais pour lui."""
         reponse = self.prendre(self.chef, self.agent1.pk)
         self.assertEqual(reponse.status_code, 200, reponse.content)
         fiche = reponse.json()
         self.assertTrue(fiche['peut_administrer'])
-        self.assertEqual([m['id'] for m in fiche['membres']], [self.chef.pk, self.agent1.pk, self.agent2.pk])
-        self.assertEqual(self.recharger().pris_en_charge_par, self.agent1)
+        # On ne confie qu'à des agents (pas à l'administrateur lui-même)
+        self.assertEqual([m['id'] for m in fiche['membres']], [self.agent1.pk, self.agent2.pk])
+        self.assertIsNone(self.recharger().pris_en_charge_par)
+        self.assertEqual(self.signalement.propose_a, self.agent1)
         recu = Notification.objects.get(destinataire=self.agent1, type=Notification.ATTRIBUTION)
-        self.assertIn('Dossier confié', recu.titre)
+        self.assertIn('Dossier proposé', recu.titre)
         self.assertIn('/gestion/signalements/', recu.lien)
+        self.accepter(self.agent1)
+        self.assertEqual(self.recharger().pris_en_charge_par, self.agent1)
 
-        # Réattribué : le premier agent apprend qu'on le lui retire
+        # Proposé à un autre : le premier garde le dossier tant que l'autre n'a pas accepté
         self.assertEqual(self.prendre(self.chef, self.agent2.pk).status_code, 200)
+        self.assertEqual(self.recharger().pris_en_charge_par, self.agent1)
+        self.accepter(self.agent2)
         self.assertEqual(self.recharger().pris_en_charge_par, self.agent2)
         retire = Notification.objects.filter(destinataire=self.agent1, titre__startswith='Dossier retiré')
         self.assertEqual(retire.count(), 1)
         self.assertIn('Moussa Sylla', retire.get().message)
 
-        # Libéré par l'administrateur
+        # Remis dans la file par l'administrateur
         self.assertEqual(self.prendre(self.chef, None).status_code, 200)
         self.assertIsNone(self.recharger().pris_en_charge_par)
         self.assertEqual(
-            ActionModeration.objects.filter(signalement=self.signalement, type_action='prise_en_charge').count(), 3
+            ActionModeration.objects.filter(signalement=self.signalement, type_action='prise_en_charge').count(), 5
         )
+
+    def accepter(self, agent):
+        self.client.force_login(agent)
+        reponse = self.post_json(self.url('proposition/'), {'decision': 'accepter'})
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        return reponse
 
     def test_confier_seulement_a_un_membre_actif_du_service(self):
         autre_service = self.agent('agent_eau', self.categorie('Eau potable'))

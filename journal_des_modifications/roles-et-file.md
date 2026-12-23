@@ -14,7 +14,10 @@ Q19, point 14 du lot 2), puis quatre choix faits au début du lot, le
 - **accès d'un agent** : l'administrateur du service lui donne un **mot de
   passe provisoire**, que l'agent remplace à sa première connexion ;
 - **un seul agent par dossier** : les autres voient « Pris par … » et ne
-  peuvent pas agir ; l'administrateur du service confie ou reprend ;
+  peuvent pas agir ; l'administrateur du service confie ou reprend
+  (**changé au lot 6 bis** : il ne prend ni ne reprend plus de dossier, il
+  le confie et l'agent accepte ou refuse, voir
+  [confort-de-la-file.md](confort-de-la-file.md)) ;
 - **agents de démonstration** : 2 ou 3 par service, créés par
   `generer_demo`.
 
@@ -28,7 +31,7 @@ terrain** que l'administrateur du service crée.
 | Compte | Ce qu'il fait (Q18) |
 |---|---|
 | **Agent de service** (terrain) | Prend un dossier (« Je m'en occupe »), le passe **en cours** ou **résolu** (photo des travaux), indique qu'il est **sur place**, rend un dossier. Voit toute la file de son service et les autres services en lecture seule |
-| **Administrateur de service** | Tout ce que fait l'agent, plus : **son équipe** (créer, modifier, désactiver les agents, nouveau mot de passe provisoire), **confier** ou reprendre un dossier, rejeter, supprimer, remettre en attente, priorité et urgence, transfert, doublon, signalement exemplaire, réponse officielle, suivi « casseur-payeur », vidéo publique, masquer un commentaire, dossier PDF, **contestations**, délais, statistiques, rapports, missions |
+| **Administrateur de service** | Tout ce que fait l'agent **sauf « Je m'en occupe »** (lot 6 bis), plus : **son équipe** (créer, modifier, désactiver les agents, nouveau mot de passe provisoire), **confier** un dossier (l'agent accepte ou refuse, lot 6 bis), rejeter, supprimer, remettre en attente, priorité et urgence, transfert, doublon, signalement exemplaire, réponse officielle, suivi « casseur-payeur », vidéo publique, masquer un commentaire, dossier PDF, **contestations**, délais, statistiques, rapports, missions |
 | **Administrateur principal** | Tout, pour tous les services, plus les comptes, les certifications et les paiements. Voit l'équipe du service qu'il choisit (menu « Équipes ») et crée les administrateurs de service |
 | Citoyen | Inchangé |
 
@@ -52,8 +55,9 @@ Ils peuvent être changés si Ibrahima le souhaite :
 7. Désactiver un membre, changer son service ou son rôle **remet ses
    dossiers ouverts dans la file** (avec une ligne au journal).
 8. L'email d'un agent est **facultatif** (le téléphone est obligatoire).
-9. L'administrateur du service peut prendre des dossiers lui-même, mais il
-   supervise : rien n'est pris automatiquement à son nom.
+9. L'administrateur du service supervise : **depuis le lot 6 bis**, il ne
+   prend plus de dossier lui-même ; il le confie à un agent, qui accepte ou
+   refuse.
 10. Un agent ne rouvre un signalement résolu **que s'il l'a lui-même
     marqué résolu**.
 
@@ -61,9 +65,9 @@ Ils peuvent être changés si Ibrahima le souhaite :
 
 | Élément | Règle |
 |---|---|
-| « Je m'en occupe » | Un membre du service prend un dossier **ouvert** (en attente ou en cours) qui n'est à personne. Ligne au journal « Pris en charge par … » |
+| « Je m'en occupe » | Un **agent** prend un dossier **ouvert** (en attente ou en cours) qui n'est à personne, n'est proposé à personne et n'attend pas une décision après un refus (lot 6 bis). Ligne au journal « Pris en charge par … » |
 | Rendre le dossier | L'agent le remet dans la file |
-| Confier à… | L'administrateur du service le confie à **un membre actif de son service**, le reprend (« Je le reprends ») ou le remet dans la file. Celui qui le reçoit est notifié (« Dossier confié »), celui à qui on le retire aussi (« Dossier retiré ») |
+| Confier à… | **Lot 6 bis** : l'administrateur du service **propose** le dossier à **un agent actif** de son service ; l'agent **accepte** (le dossier lui est affecté) ou **refuse** (motif facultatif, l'administrateur est informé). Il peut aussi le remettre dans la file (ce qui annule une proposition). Plus de « Je le reprends ». Détail : [confort-de-la-file.md](confort-de-la-file.md) |
 | Dossier d'un collègue | Visible, sans actions ; un bandeau dit « Pris en charge par … : l'administrateur du service peut vous le confier » |
 | Dossier clos | Ne se confie pas (« rouvrez-le pour le confier ») ; le nom de celui qui l'a traité reste affiché |
 | Coordonnées de l'auteur | Visibles par l'administrateur du service et par **l'agent qui a le dossier** ; jamais pour un auteur anonyme (sauf l'administrateur principal) |
@@ -132,7 +136,7 @@ au-delà, non anonyme), puis échéance la plus proche. Une pastille
 
 | Route | Rôle |
 |---|---|
-| `POST /api/gestion/signalements/<id>/prise-en-charge/` | `{membre: "moi"}` (je m'en occupe), `{membre: null}` (libérer), `{membre: 12}` (confier, administrateur) |
+| `POST /api/gestion/signalements/<id>/prise-en-charge/` | `{membre: "moi"}` (je m'en occupe, agent), `{membre: null}` (libérer), `{membre: 12}` (proposer à un agent, administrateur ; lot 6 bis) |
 | `POST /api/gestion/signalements/<id>/sur-place/` | `{latitude, longitude}` du téléphone ; réponse avec `message` (« vous êtes à 44 m ») |
 | `GET /api/gestion/signalements/?dossier=miens\|libres\|<id>` | Filtre de la file ; compteurs `miens` et `libres` ; `membres` pour l'administrateur du service |
 | `GET`/`POST /api/gestion/equipe/` | Équipe d'un service (`?service=` pour l'administrateur principal) ; création d'un agent (réponse : identifiant et mot de passe provisoire) |

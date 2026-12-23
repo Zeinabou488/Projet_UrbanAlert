@@ -196,6 +196,18 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/gestion/rapports').then((m) => m.PageRapports),
       },
       {
+        // Lot 6 bis : dossiers cochés dans la file, ordre de passage, carte, PDF
+        path: 'tournee',
+        title: 'Feuille de tournée',
+        loadComponent: () => import('./pages/gestion/tournee').then((m) => m.PageTournee),
+      },
+      {
+        path: 'reponses-types',
+        title: 'Réponses types',
+        canActivate: [responsable],
+        loadComponent: () => import('./pages/gestion/reponses-types').then((m) => m.PageReponsesTypes),
+      },
+      {
         path: 'equipe',
         title: 'Mon équipe',
         canActivate: [responsable],

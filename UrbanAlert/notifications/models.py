@@ -33,6 +33,7 @@ class Notification(models.Model):
     CERTIFICATION = 'certification'  # demande de certification (administration) ou sa décision (citoyen)
     ATTRIBUTION = 'attribution'    # un dossier confié à un agent par l'administrateur du service (lot 6)
     SUR_PLACE = 'sur_place'        # une équipe est sur place (auteur, administrateur du service ; lot 6)
+    NOTE = 'note'                  # sa note interne retirée par l'administrateur du service (lot 6 bis)
     TYPES = [
         (NOUVEAU, 'Nouveau signalement'),
         (STATUT, 'Changement de statut'),
@@ -52,6 +53,7 @@ class Notification(models.Model):
         (CERTIFICATION, 'Signaleur certifié'),
         (ATTRIBUTION, 'Dossier attribué'),
         (SUR_PLACE, 'Équipe sur place'),
+        (NOTE, 'Note interne retirée'),
     ]
 
     destinataire = models.ForeignKey(

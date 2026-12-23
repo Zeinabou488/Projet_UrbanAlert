@@ -403,3 +403,32 @@ PART_TRAITES_PAR_L_ADMINISTRATEUR = 0.15
 PART_CONFIES_PAR_L_ADMINISTRATEUR = 0.25
 PART_EN_ATTENTE_PRIS = 0.3     # signalements en attente déjà pris par un agent
 PART_SUR_PLACE = 0.55          # dossiers d'un agent où il a dit « Je suis sur place »
+
+# Lot 6 bis : l'administrateur du service propose un dossier à un agent,
+# qui l'accepte ou le refuse ; notes internes de l'équipe
+PART_REFUS_AVANT_ACCEPTATION = 0.15  # dossiers confiés qu'un premier agent avait refusés
+PART_EN_ATTENTE_PROPOSES = 0.12      # en attente : proposés à un agent qui n'a pas encore répondu
+PART_EN_ATTENTE_REFUSES = 0.05       # en attente : refusés, l'administrateur doit décider
+PART_AVEC_NOTES = 0.3                # dossiers d'un agent avec des notes internes
+MOTIFS_REFUS = [
+    "En congé jusqu'à lundi.",
+    "Trop loin de mon secteur cette semaine.",
+    "Je n'ai pas le matériel pour ce type de travaux.",
+    "Déjà trois chantiers en cours.",
+    "Il faut une équipe de deux pour ce dossier.",
+    "",
+]
+NOTES_INTERNES = [
+    "Il faut une échelle de 4 m pour atteindre le poteau.",
+    "Le gardien de l'école ouvre le portail après 10 h.",
+    "Accès difficile en voiture : se garer au carrefour et finir à pied.",
+    "Matériel commandé, livraison prévue en fin de semaine.",
+    "Le chef de quartier est au courant et peut guider l'équipe.",
+    "Prévoir des sacs de ciment supplémentaires.",
+    "Passer en fin de matinée : il y a trop de monde au marché avant.",
+    "Vu sur place : c'est plus étendu que sur les photos du signalement.",
+    "Une partie est sur un terrain privé, à voir avec l'urbanisme.",
+    "Revenir après la pluie pour vérifier l'écoulement.",
+    "Un riverain propose de garder le matériel chez lui pendant les travaux.",
+    "Travaux à faire avec l'entreprise partenaire.",
+]
