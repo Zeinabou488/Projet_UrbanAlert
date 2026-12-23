@@ -1,6 +1,6 @@
 # Design (lot 9)
 
-Fait le 23 décembre 2026 sur la branche `design`. Ibrahima a choisi les
+Fait le 23 décembre 2026 sur la branche `design` (pull request #18). Ibrahima a choisi les
 quatre propositions :
 
 | Question | Réponse |
