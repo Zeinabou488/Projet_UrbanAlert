@@ -31,7 +31,7 @@ Lots 1 à 7 (faits), puis lots 8 et 9.
 | 5 | Missions et signaleurs certifiés : missions sur une zone en cercle, code de mission, validation par l'agent, bonus disponible tout de suite, tableau de suivi ; signaleur certifié, × 1,5, attestation PDF | ✅ Fusionné dans `main` (pull request #13), le 22 décembre 2026. Détail : [missions-et-certifies.md](missions-et-certifies.md) |
 | 6 | Rôles (administrateur de service, agent) et file de travail : « Je m'en occupe », un seul agent par dossier, « Confier à… », « Je suis sur place » à moins de 200 m, contestations tranchées par l'administrateur du service, signaleurs vérifiés en tête de file, Mon équipe et mot de passe provisoire | ✅ Fusionné dans `main` (pull request #14), le 23 décembre 2026. Détail : [roles-et-file.md](roles-et-file.md) |
 | 6 bis | Confort de la file : aperçu à droite de la liste, sélection multiple, feuille de tournée, notes internes, réponses types, export CSV, photo prise avec l'appareil ; l'administrateur du service confie, l'agent accepte ou refuse | ✅ Fusionné dans `main` (pull request #15), le 23 décembre 2026. Détail : [confort-de-la-file.md](confort-de-la-file.md) |
-| 7 | Citoyens : profil public, alerte de quartier, suivi, recherche, partage, recherche près de soi, position automatique ; revue des droits par rôle et « non » encadré | ✅ Fait sur la branche `citoyens-et-revue`, le 23 décembre 2026 (pull request #16, à fusionner après accord). Détail : [citoyens-et-revue.md](citoyens-et-revue.md) |
+| 7 | Citoyens : profil public, alerte de quartier, suivi, recherche, partage, recherche près de soi, position automatique ; revue des droits par rôle et « non » encadré | ✅ Fusionné dans `main` (pull request #16), le 23 décembre 2026. Détail : [citoyens-et-revue.md](citoyens-et-revue.md) |
 | 8 | Administration : services, annonces de travaux, carte de chaleur, journal, réglages des points | À faire |
 | 9 | Design | À faire |
 
@@ -247,7 +247,7 @@ propose à un autre agent ou le remet dans la file). Détail :
 
 ## Lot 7 : citoyens ✅
 
-Fait sur la branche `citoyens-et-revue` : détail complet dans
+Fusionné dans `main` (pull request #16) : détail complet dans
 [citoyens-et-revue.md](citoyens-et-revue.md).
 
 - ✅ Profil public (niveau, fiabilité, badges, résolus hors anonymes, que

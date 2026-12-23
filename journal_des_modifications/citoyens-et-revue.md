@@ -1,7 +1,7 @@
 # Citoyens et revue des droits (lot 7)
 
-Branche `citoyens-et-revue`, partie de `main` après la pull request #15 ;
-pull request #16, à fusionner après accord d'Ibrahima.
+Branche `citoyens-et-revue`, partie de `main` après la pull request #15,
+fusionnée dans `main` le 23 décembre 2026 (pull request #16).
 Contenu prévu par la feuille de route pour le lot 7 (profil public, alerte
 de quartier, suivi d'un signalement, recherche rapide, partage, recherche
 près de soi et position automatique), avec les retours d'Ibrahima du
