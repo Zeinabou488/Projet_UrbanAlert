@@ -1,6 +1,7 @@
 # Administration (lot 8)
 
-Branche `administration`, partie de `main` après la pull request #16.
+Branche `administration`, partie de `main` après la pull request #16 ;
+pull request #17.
 Contenu prévu par la feuille de route pour le lot 8 : page des services,
 annonces de travaux, carte de chaleur et palmarès des quartiers, journal
 complet, réglages des points, export Open311 (Q26). Réponses d'Ibrahima
