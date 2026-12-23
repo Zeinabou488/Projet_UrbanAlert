@@ -270,6 +270,9 @@ def sur_place(signalement, par, latitude, longitude):
     Retourne la distance en mètres.
     """
     verifier_droits(signalement, par, responsable=False)
+    # Revue des droits (lot 7) : l'administrateur confie, l'agent se déplace
+    if not par.est_agent:
+        raise ActionInterdite("« Je suis sur place » est réservé aux agents du service.")
     lat, lng = lire_position(latitude, longitude)
     distance = distance_m(lat, lng, float(signalement.latitude), float(signalement.longitude))
     if distance > RAYON_SUR_PLACE_M:

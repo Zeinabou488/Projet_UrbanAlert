@@ -102,13 +102,39 @@ def responsables_du_service(categorie_id):
     ))
 
 
-def suiveurs(signalement):
-    """Auteur (s'il a un compte) et citoyens qui ont soutenu le signalement."""
+def suiveurs(signalement, avec_suivis=True):
+    """
+    Auteur (s'il a un compte), citoyens qui ont soutenu le signalement et,
+    lot 7, ceux qui le suivent (bouton « Suivre »). notifier() retire les
+    doublons.
+    """
     from utilisateurs.models import Utilisateur
     personnes = list(Utilisateur.objects.filter(votes__signalement=signalement))
+    if avec_suivis:
+        personnes += list(Utilisateur.objects.filter(suivis__signalement=signalement))
     if signalement.utilisateur_id:
         personnes.insert(0, signalement.utilisateur)
     return personnes
+
+
+def alerter_le_quartier(signalement, auteur=None):
+    """
+    Lot 7 : nouveau signalement public dans un quartier suivi. Notification
+    dans le site seulement (pas d'email : un quartier actif en enverrait trop).
+    """
+    if signalement.sous_categorie.sensible:
+        return []
+    from utilisateurs.models import Utilisateur
+    abonnes = Utilisateur.objects.filter(alertes_quartier__quartier_id=signalement.quartier_id)
+    return notifier(
+        abonnes, Notification.ALERTE,
+        f"Nouveau dans votre quartier ({signalement.quartier.nom}) : « {signalement.titre[:80]} »",
+        message=(
+            f"{signalement.sous_categorie.nom}. Si vous voyez le même problème, "
+            "confirmez-le avec « Moi aussi » au lieu d'envoyer un nouveau signalement."
+        ),
+        signalement=signalement, email=False, sauf=auteur,
+    )
 
 
 def administrateurs():

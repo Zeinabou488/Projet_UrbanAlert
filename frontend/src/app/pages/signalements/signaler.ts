@@ -8,7 +8,7 @@
 // ==========================================
 
 import { HttpEventType } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -156,6 +156,8 @@ export class PageSignaler {
   protected readonly descriptionMin = DESCRIPTION_MIN;
   protected readonly descriptionMax = computed(() => this.referentiel.donnees()?.description_max ?? 3000);
   protected readonly localisation = signal<'inactif' | 'recherche' | 'refus'>('inactif');
+  /** Lot 7 (Q11) : repère posé tout seul à l'ouverture, d'après la position du téléphone */
+  protected readonly positionAuto = signal(false);
 
   protected readonly iconeCat = iconeCategorie;
 
@@ -187,6 +189,20 @@ export class PageSignaler {
           this.chargerMissions();
         }
       });
+    });
+
+    // Lot 7 (Q11) : sur téléphone, la position est demandée dès l'ouverture
+    // (la carte reste là pour corriger). Sur ordinateur, seulement si le
+    // navigateur l'a déjà autorisée : pas de question surprise.
+    afterNextRender(() => {
+      if (this.f().position || !('geolocation' in navigator)) return;
+      if (window.matchMedia('(pointer: coarse)').matches) {
+        this.maPosition(true);
+        return;
+      }
+      navigator.permissions?.query({ name: 'geolocation' })
+        .then((p) => { if (p.state === 'granted' && !this.f().position) this.maPosition(true); })
+        .catch(() => { /* API des permissions absente : rien */ });
     });
 
     // Dès que le repère est posé : déjà signalé tout près ?
@@ -257,6 +273,7 @@ export class PageSignaler {
   // --- Localisation ---
 
   protected placer(position: Position) {
+    this.positionAuto.set(false);
     this.maj('position', position);
     this.erreurs.update((e) => ({ ...e, position: '' }));
   }
@@ -265,7 +282,7 @@ export class PageSignaler {
     this.erreurs.update((e) => ({ ...e, position: 'Ce point est en dehors de Conakry. Placez le repère sur le lieu du problème.' }));
   }
 
-  protected maPosition() {
+  protected maPosition(auto = false) {
     if (!navigator.geolocation) {
       this.localisation.set('refus');
       return;
@@ -283,7 +300,10 @@ export class PageSignaler {
           }));
           return;
         }
+        // Ouverture automatique : on ne remplace pas un repère posé entre-temps
+        if (auto && this.f().position) return;
         this.placer({ lat: +lat.toFixed(6), lng: +lng.toFixed(6) });
+        this.positionAuto.set(auto);
       },
       () => this.localisation.set('refus'),
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 },

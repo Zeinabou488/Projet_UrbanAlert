@@ -102,7 +102,11 @@ import { Avatar } from '../../partage/outils';
                     <ua-avatar [photo]="l.utilisateur.photo" [initiales]="l.utilisateur.initiales" [taille]="40" />
                     <div class="qui">
                       <p class="nom">
-                        <strong>{{ l.utilisateur.username }}</strong>
+                        @if (l.utilisateur.profil) {
+                          <a class="lien-profil" [routerLink]="['/citoyens', l.utilisateur.username]"><strong>{{ l.utilisateur.username }}</strong></a>
+                        } @else {
+                          <strong>{{ l.utilisateur.username }}</strong>
+                        }
                         @if (l.est_moi) { <span class="vous">vous</span> }
                       </p>
                       <p class="details">

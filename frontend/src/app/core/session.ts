@@ -35,8 +35,8 @@ export class Session {
   readonly administrateur = computed(() => this._utilisateur()?.est_administrateur ?? false);
   /** Mot de passe donné par un administrateur : à remplacer avant tout (lot 6). */
   readonly motDePasseProvisoire = computed(() => this._utilisateur()?.mot_de_passe_provisoire ?? false);
-  /** Les services suivent et traitent les signalements : ils n'en créent pas. */
-  readonly peutSignaler = computed(() => !this.membreService());
+  /** Les services et l'administration suivent et traitent les signalements : ils n'en créent pas (lot 7). */
+  readonly peutSignaler = computed(() => !this.gestionnaire());
   /** Service du membre connecté (null : citoyen ou administrateur général). */
   readonly service = computed(() => this._utilisateur()?.service ?? null);
   readonly nonLues = computed(() => this._utilisateur()?.notifications_non_lues ?? 0);

@@ -39,9 +39,9 @@ export class PageAccueil {
   protected readonly titre = 'Signalez ce qui ne va pas dans votre quartier.';
   protected readonly motsTitre = this.titre.split(' ');
 
-  /** Sur grand écran, le panneau couvre la gauche de la carte : on recadre à droite. */
+  /** Sur grand écran, le panneau couvre le bord gauche de la carte : on recadre à droite de lui. */
   protected readonly marges = computed<[number, number, number, number]>(() =>
-    window.matchMedia('(min-width: 900px)').matches ? [60, 60, 60, Math.min(560, window.innerWidth * 0.45)] : [30, 30, 30, 30],
+    window.matchMedia('(min-width: 900px)').matches ? [60, 60, 60, Math.min(670, window.innerWidth * 0.62)] : [30, 30, 30, 30],
   );
 
   protected readonly maxCategorie = computed(() => Math.max(1, ...(this.donnees()?.par_categorie ?? []).map((c) => c.nb)));

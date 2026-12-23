@@ -13,7 +13,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from interactions import verifications
-from interactions.models import Vote
+from interactions.models import Suivi, Vote
 from notifications.models import Notification
 from notifications.services import agents_du_service, lien_signalement, notifier, suiveurs
 from points.services import ajuster as ajuster_points
@@ -148,6 +148,27 @@ def nom_service(signalement):
 # Statuts qu'un agent de terrain peut donner (lot 6, Q18)
 STATUTS_AGENT = (STATUT_EN_COURS, STATUT_RESOLU)
 
+def service_a_des_agents(categorie_id):
+    """Le service a au moins un agent actif (lot 7, revue des droits)."""
+    from utilisateurs.models import ROLE_AGENT, Utilisateur
+    return Utilisateur.objects.filter(service_id=categorie_id, role__nom=ROLE_AGENT, is_active=True).exists()
+
+
+def clore_reserve_aux_agents(signalement, utilisateur):
+    """
+    Revue des droits (lot 7) : c'est l'agent qui passe un dossier « en
+    cours » puis « résolu » avec la photo de fin de travaux. L'administrateur
+    (du service ou général) le confie ; il garde le droit de rouvrir un
+    « résolu ». Exception : un service sans agent actif, pour qu'aucun
+    dossier ne reste bloqué.
+    """
+    return (
+        not utilisateur.est_agent
+        and signalement.statut.code != STATUT_RESOLU
+        and service_a_des_agents(signalement.sous_categorie.categorie_id)
+    )
+
+
 MESSAGES_STATUT = {
     STATUT_EN_COURS: "est pris en charge par {service}",
     STATUT_RESOLU: "est résolu",
@@ -182,6 +203,11 @@ def changer_statut(signalement, code, note, admin, photos_apres=None):
             raise ActionRefusee(
                 f"Un signalement « {signalement.statut.nom_statut} » ne peut pas "
                 f"passer à ce statut."
+            )
+        if code in STATUTS_AGENT and clore_reserve_aux_agents(signalement, admin):
+            raise ActionInterdite(
+                "C'est l'agent qui passe le dossier « en cours » puis « résolu », photo à l'appui : "
+                "confiez-le à un agent du service."
             )
         if not admin.responsable_de(signalement):
             # Agent de terrain (lot 6, Q18) : en cours et résolu seulement ;
@@ -364,6 +390,27 @@ def trancher_contestation(signalement, decision, motif, admin):
     return signalement.statut
 
 
+def retenir_avis(signalement, verification_id, admin):
+    """
+    Lot 7 : un « non » arrivé comme simple avis convainc le service, qui
+    en fait une contestation (la confirmation de la réparation est suspendue).
+    """
+    verifier_droits(signalement, admin)
+    with transaction.atomic():
+        signalement = verrouiller(signalement)
+        if signalement.conteste:
+            raise ActionRefusee("Une contestation est déjà en cours : tranchez-la.")
+        try:
+            v = verifications.avis_en_contestation(signalement, verification_id)
+        except verifications.ReponseRefusee as e:
+            raise ActionRefusee(str(e))
+        journaliser(
+            signalement, admin, 'contestation',
+            f"Avis de {v.utilisateur.username} transformé en contestation",
+        )
+    return signalement
+
+
 # ------------------------------------------
 # Priorité et urgence (décidées par le service, jamais par le citoyen)
 # ------------------------------------------
@@ -508,7 +555,13 @@ def marquer_doublon(signalement, original_id, admin):
                 f"Un signalement « {signalement.statut.nom_statut} » ne peut pas être "
                 f"marqué comme doublon."
             )
-        personnes = suiveurs(signalement)
+        # Auteur et soutiens : leur soutien passe sur l'original. Lot 7 : ceux
+        # qui suivaient seulement suivent désormais l'original.
+        personnes = suiveurs(signalement, avec_suivis=False)
+        abonnes = [
+            s.utilisateur for s in Suivi.objects.filter(signalement=signalement).select_related('utilisateur')
+            if s.utilisateur_id not in {p.pk for p in personnes}
+        ]
         # Lien vers l'original posé avant le rejet : un doublon ne compte pas
         # dans la fiabilité de son auteur
         signalement.doublon_de = original
@@ -529,6 +582,14 @@ def marquer_doublon(signalement, original_id, admin):
                 "signalements avant d'en envoyer un nouveau."
             ),
             signalement=original, sauf=admin,
+        )
+        for abonne in abonnes:
+            Suivi.objects.get_or_create(utilisateur=abonne, signalement=original)
+        notifier(
+            abonnes, Notification.DOUBLON,
+            f"Le signalement que vous suiviez était un doublon du n° {original.pk}",
+            message=f"Vous suivez maintenant le signalement d'origine « {original.titre[:80]} ».",
+            signalement=original, sauf=admin, email=False,
         )
     return signalement
 

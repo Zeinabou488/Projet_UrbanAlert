@@ -56,6 +56,8 @@ export interface AuteurPublic {
   photo: string | null;
   /** Niveau du citoyen (null s'il n'a pas encore de points, ou anonyme) */
   niveau?: NiveauPublic | null;
+  /** Lot 7 : le nom mène à son profil public */
+  profil?: boolean;
 }
 
 // --- Points et niveaux (citoyens) ---
@@ -163,6 +165,8 @@ export interface MesPoints extends Regles {
   badges: Badge[];
   historique: MouvementPoints[];
   pagination: Pagination;
+  /** Lot 7 : points gagnés = disponibles + en attente + demandés + déjà payés */
+  portefeuille: (Soldes & { valeur_point: number }) | null;
 }
 
 export interface LigneClassement {
@@ -226,6 +230,8 @@ export interface UtilisateurSession extends Utilisateur {
   /** Nouvelle adresse en attente de confirmation par lien */
   nouvel_email: string;
   recevoir_emails: boolean;
+  /** Lot 7 : profil public visible de tous (niveau, badges, signalements non anonymes) */
+  profil_public: boolean;
   notifications_non_lues: number;
   /** Citoyen : gagne des points (pas les agents ni l'administration) */
   gagne_des_points: boolean;
@@ -358,6 +364,8 @@ export interface ResumeSignalement {
   confirme: boolean;
   /** Lot 6 : dernière venue d'une équipe sur place (sans le nom de l'agent) */
   sur_place_le: string | null;
+  /** Lot 7 : distance au point de « près de moi », en mètres */
+  distance_m?: number;
 }
 
 // --- Vérification de la réparation par les habitants (lot 3) ---
@@ -372,13 +380,30 @@ export interface VerificationPublique {
   confirmee_le: string | null;
   oui: number;
   non: number;
-  ma_reponse: { reponse: 'oui' | 'non'; date: string; etat: EtatReponse; avec_photo: boolean; note: number | null } | null;
+  ma_reponse: {
+    reponse: 'oui' | 'non'; date: string; etat: EtatReponse; avec_photo: boolean; note: number | null;
+    /** Lot 7 : « non » transmis comme simple avis */
+    simple_avis: boolean;
+    /** Motif du service quand il a tranché */
+    motif_decision: string;
+  } | null;
   peut_repondre: boolean;
+  /** Lot 7 : ce que deviendrait un « non » (contestation, simple avis ou pause) */
+  regle_non: RegleNon | null;
   /** Auteur ou parmi les premiers qui ont confirmé le problème */
   invite: boolean;
   est_auteur: boolean;
   /** Points d'un « oui » avec photo, une fois la réparation confirmée */
   points_photo: number;
+}
+
+export interface RegleNon {
+  mode: 'contestation' | 'avis' | 'pause';
+  /** Fin de la pause */
+  jusqu_au: string | null;
+  /** Distance maximale du téléphone au signalement */
+  rayon_m: number;
+  motifs: { code: string; libelle: string }[];
 }
 
 export interface ReponseVerification {
@@ -393,6 +418,11 @@ export interface ReponseVerification {
   date: string;
   /** Réponse à la dernière résolution (sinon : tour précédent) */
   tour_actuel: boolean;
+  /** Lot 7 : « non » encadré */
+  motif_non: string;
+  distance_m: number | null;
+  simple_avis: boolean;
+  historique: { contestations: number; retenues: number; refusees: number } | null;
   decision: { par: string | null; date: string; motif: string } | null;
 }
 
@@ -410,6 +440,8 @@ export interface Commentaire {
   auteur: AuteurPublic;
   /** Écrit par l'auteur du signalement */
   de_l_auteur: boolean;
+  /** Lot 7 : compte d'un service ou de l'administration (« Service de l'eau · agent ») */
+  equipe: string | null;
   contenu: string;
   date: string;
   est_a_moi: boolean;
@@ -450,6 +482,49 @@ export interface DetailPublic extends DetailSignalement {
   a_vote: boolean;
   peut_voter: boolean;
   peut_gerer: boolean;
+  /** Lot 7 : bouton « Suivre » (habitants connectés), null sinon */
+  suivi: EtatSuivi | null;
+}
+
+// --- Lot 7 : citoyens ---
+
+export interface EtatSuivi {
+  suit: boolean;
+  /** Suivi d'office : l'auteur, ou un habitant qui a confirmé (« Moi aussi ») */
+  automatique: 'auteur' | 'soutien' | null;
+}
+
+export interface ResultatRecherche {
+  signalements: ResumeSignalement[];
+  quartiers: { id: number; nom: string; commune: Lieu; ouverts: number }[];
+}
+
+export interface ProfilCitoyen extends AuteurPublic {
+  niveau: Niveau;
+  certifie: boolean;
+  points: number;
+  membre_depuis: string;
+  /** Part des signalements jugés qui étaient fondés (null avant 5 jugés) */
+  fiabilite: number | null;
+  /** Signalements publics non anonymes */
+  compteurs: { total: number; resolus: number; ouverts: number };
+  badges: { code: string; nom: string; date: string }[];
+  badges_total: number;
+  signalements: ResumeSignalement[];
+  est_moi: boolean;
+}
+
+export interface AlerteQuartier {
+  quartier: Lieu;
+  commune: Lieu;
+  /** Signalements publics encore ouverts dans ce quartier */
+  ouverts: number;
+  depuis: string;
+}
+
+export interface AlertesQuartier {
+  alertes: AlerteQuartier[];
+  maximum: number;
 }
 
 export interface ActionsPossibles {
@@ -463,6 +538,8 @@ export interface ActionsPossibles {
   modifiable: boolean;
   /** Lot 6 : rejeter, transférer, doublon, priorité… (administrateur du service) */
   administrer: boolean;
+  /** Lot 7 : « en cours » et « résolu » reviennent à l'agent (l'administrateur confie) */
+  clore_par_agent: boolean;
 }
 
 /** Lot 6 : un membre d'un service, tel que ses collègues le voient */
@@ -473,6 +550,15 @@ export interface MembreService {
   initiales: string;
   photo: string | null;
   est_admin_service: boolean;
+}
+
+/** Lot 7 : agent à qui confier un dossier, avec sa charge actuelle */
+export interface AgentCharge extends MembreService {
+  dossiers_ouverts: number;
+  en_retard: number;
+  /** Dossiers proposés, en attente de sa réponse */
+  proposes: number;
+  moins_charge: boolean;
 }
 
 export interface PriseEnCharge extends MembreService {
@@ -594,6 +680,8 @@ export interface DetailGestion extends DetailSignalement {
   verifications: ReponseVerification[];
   /** Contestation en cours et ce compte peut la trancher (pas celui qui a résolu) */
   peut_trancher: boolean;
+  /** Lot 7 : transformer un simple avis en contestation */
+  peut_retenir_avis: boolean;
   /** Ce compte traite ce signalement (sinon : lecture seule) */
   peut_agir: boolean;
   contact: { username: string; email: string; telephone: string } | null;
@@ -610,8 +698,8 @@ export interface DetailGestion extends DetailSignalement {
   peut_liberer: boolean;
   /** « Je suis sur place » */
   peut_sur_place: boolean;
-  /** Agents du service, à qui proposer le dossier (administrateur du service) */
-  membres: MembreService[];
+  /** Agents du service, à qui proposer le dossier (administrateur du service), le moins chargé d'abord */
+  membres: AgentCharge[];
   /** Lot 6 bis : proposé à un agent / refusé, et ce que ce compte peut faire */
   proposition: Proposition | null;
   refus: RefusDossier | null;
@@ -697,6 +785,11 @@ export interface Page<T> {
 
 export interface Filtres {
   commune?: string | number | null;
+  /** Lot 7 : un quartier, et « près de moi » (position + rayon en mètres) */
+  quartier?: string | number | null;
+  lat?: string | number | null;
+  lng?: string | number | null;
+  rayon?: string | number | null;
   categorie?: string | number | null;
   statut?: string | null;
   priorite?: string | null;
@@ -860,7 +953,7 @@ export interface NotificationSite {
   type:
     | 'nouveau' | 'statut' | 'rejet' | 'suppression' | 'transfert' | 'doublon' | 'commentaire' | 'retard' | 'points'
     | 'verification' | 'contestation' | 'paiement' | 'reponse' | 'remerciement' | 'mission' | 'certification'
-    | 'attribution' | 'sur_place' | 'note';
+    | 'attribution' | 'sur_place' | 'note' | 'alerte';
   titre: string;
   message: string;
   lien: string;
@@ -876,8 +969,8 @@ export interface PageGestion extends Page<SignalementGestion> {
   compteurs: CompteursGestion;
   /** Lot 6 : membres du service, pour filtrer par agent (administrateur du service) */
   membres: MembreService[];
-  /** Lot 6 bis : agents à qui proposer des dossiers */
-  agents: MembreService[];
+  /** Lot 6 bis : agents à qui proposer des dossiers (lot 7 : avec leur charge) */
+  agents: AgentCharge[];
 }
 
 export interface Statistiques {

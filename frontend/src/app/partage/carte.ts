@@ -28,10 +28,81 @@ import { GroupeCarte, PointCarte, Position, ZoneCarte } from '../core/modeles';
 import { ReferentielStore } from '../core/referentiel';
 
 export const CENTRE_CONAKRY: L.LatLngTuple = [9.6, -13.62];
+// Lot 7 : on se déplace sur toute la Guinée, sans en sortir (les
+// signalements restent limités à la zone de Conakry couverte par le site).
+export const GUINEE = L.latLngBounds([7.0, -15.3], [12.9, -7.4]);
+export const ZOOM_MIN_GUINEE = 7;
 // Tuiles OpenStreetMap : sans clé, mais l'en-tête Referer est obligatoire
 // (d'où SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin' côté Django).
 export const FOND = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 export const ATTRIBUTION = '&copy; les contributeurs d\u2019<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+// Lot 7 : vue satellite (Esri World Imagery, usage non commercial avec
+// mention de la source) et noms des lieux par-dessus. Le choix du fond est
+// gardé dans le navigateur.
+export const SATELLITE = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const ETIQUETTES = 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
+export const ATTRIBUTION_SATELLITE = 'Imagerie &copy; <a href="https://www.esri.com/">Esri</a>, Maxar, Earthstar Geographics';
+const CLE_FOND = 'ua-fond-carte';
+type Fond = 'plan' | 'satellite';
+
+function fondMemorise(): Fond {
+  try { return localStorage.getItem(CLE_FOND) === 'satellite' ? 'satellite' : 'plan'; } catch { return 'plan'; }
+}
+
+/** Couches « Plan » (OpenStreetMap) et « Satellite » (Esri + noms des lieux). */
+export function couchesDeFond(): Record<Fond, L.Layer> {
+  const options = { maxZoom: 19, referrerPolicy: 'strict-origin-when-cross-origin' } as L.TileLayerOptions;
+  return {
+    plan: L.tileLayer(FOND, { ...options, attribution: ATTRIBUTION }),
+    satellite: L.layerGroup([
+      L.tileLayer(SATELLITE, { ...options, maxNativeZoom: 18, attribution: ATTRIBUTION_SATELLITE }),
+      L.tileLayer(ETIQUETTES, { ...options, maxNativeZoom: 18 }),
+    ]),
+  };
+}
+
+/**
+ * Pose le fond mémorisé et, si `avecBouton`, le bouton « Plan / Satellite »
+ * (coin haut droit). Sur la vue satellite, le fond n'est pas adouci.
+ */
+export function poserFond(carte: L.Map, avecBouton: boolean) {
+  const couches = couchesDeFond();
+  let actuel: Fond = avecBouton ? fondMemorise() : 'plan';
+  const appliquer = (fond: Fond) => {
+    carte.removeLayer(couches[actuel]);
+    actuel = fond;
+    couches[fond].addTo(carte);
+    carte.getContainer().classList.toggle('fond-satellite', fond === 'satellite');
+  };
+  couches[actuel].addTo(carte);
+  carte.getContainer().classList.toggle('fond-satellite', actuel === 'satellite');
+  if (!avecBouton) return;
+
+  const Bouton = L.Control.extend({
+    onAdd: () => {
+      const groupe = L.DomUtil.create('div', 'leaflet-bar choix-fond');
+      groupe.setAttribute('role', 'group');
+      groupe.setAttribute('aria-label', 'Fond de carte');
+      const boutons = (['plan', 'satellite'] as Fond[]).map((fond) => {
+        const b = L.DomUtil.create('button', '', groupe) as HTMLButtonElement;
+        b.type = 'button';
+        b.textContent = fond === 'plan' ? 'Plan' : 'Satellite';
+        b.setAttribute('aria-pressed', String(fond === actuel));
+        L.DomEvent.on(b, 'click', (e) => {
+          L.DomEvent.stop(e);
+          if (fond === actuel) return;
+          appliquer(fond);
+          boutons.forEach((x, i) => x.setAttribute('aria-pressed', String((['plan', 'satellite'] as Fond[])[i] === fond)));
+          try { localStorage.setItem(CLE_FOND, fond); } catch { /* navigation privée : choix non gardé */ }
+        });
+        return b;
+      });
+      L.DomEvent.disableClickPropagation(groupe);
+      return groupe;
+    },
+  });
+  new Bouton({ position: 'topright' }).addTo(carte);
+}
 const LIBELLES_STATUT: Record<string, string> = {
   en_attente: 'En attente', en_cours: 'En cours', resolu: 'Résolu', rejete: 'Rejeté',
 };
@@ -190,13 +261,13 @@ export class Carte {
   }
 
   private creer() {
-    const limites = this.limites();
     const interactive = this.interactive();
     this.carte = L.map(this.zone().nativeElement, {
       center: this.centre() ? [this.centre()!.lat, this.centre()!.lng] : CENTRE_CONAKRY,
       zoom: this.zoom(),
-      minZoom: 10,
-      maxBounds: limites?.pad(0.25),
+      minZoom: interactive ? ZOOM_MIN_GUINEE : 10,
+      // Carte fixe (accueil) : pas de limite, pour pouvoir décaler la ville à droite du panneau
+      maxBounds: interactive ? GUINEE : undefined,
       maxBoundsViscosity: 0.8,
       zoomControl: interactive,
       scrollWheelZoom: false,
@@ -207,11 +278,7 @@ export class Carte {
       attributionControl: true,
     });
     this.carte.zoomControl?.setPosition(this.coinZoom());
-    L.tileLayer(FOND, {
-      attribution: ATTRIBUTION,
-      maxZoom: 19,
-      referrerPolicy: 'strict-origin-when-cross-origin',
-    } as L.TileLayerOptions).addTo(this.carte);
+    poserFond(this.carte, interactive);
     this.carte.attributionControl.setPrefix(false);
     this.coucheCercles.addTo(this.carte);
     this.couche.addTo(this.carte);

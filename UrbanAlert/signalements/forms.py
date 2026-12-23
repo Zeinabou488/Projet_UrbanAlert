@@ -4,13 +4,14 @@
 # (l'affichage est entièrement géré par le front-end Angular).
 # ==========================================
 
+import math
 from datetime import timedelta
 
 from django import forms
-from django.db.models import Q
+from django.db.models import Case, IntegerField, Q, Value, When
 from django.utils import timezone
 
-from localisation.models import Commune
+from localisation.models import Commune, Quartier
 from UrbanAlert.images import valider_et_optimiser_image
 from UrbanAlert.videos import valider_video
 from .models import (
@@ -231,6 +232,11 @@ class SignalementForm(forms.ModelForm):
 # FILTRES DES LISTES DE SIGNALEMENTS
 # ==========================================
 
+# Lot 7 : « près de moi » (Q10) et « en attente ou en cours »
+RAYONS_PRES = [(100, '100 m'), (500, '500 m'), (1000, '1 km')]
+STATUTS_OUVERTS = 'ouverts'
+
+
 class FiltreSignalementForm(forms.Form):
 
     TRIS = [
@@ -242,9 +248,15 @@ class FiltreSignalementForm(forms.Form):
     ]
 
     commune = forms.ModelChoiceField(queryset=Commune.objects.all(), required=False)
+    # Lot 7 : un quartier précis et « près de moi » (Q10)
+    quartier = forms.ModelChoiceField(queryset=Quartier.objects.all(), required=False)
+    lat = forms.FloatField(required=False, min_value=-90, max_value=90)
+    lng = forms.FloatField(required=False, min_value=-180, max_value=180)
+    rayon = forms.TypedChoiceField(choices=RAYONS_PRES, coerce=int, required=False, empty_value=None)
     categorie = forms.ModelChoiceField(queryset=CategorieProbleme.objects.all(), required=False)
+    # Lot 7 : « ouverts » = en attente ou en cours
     statut = forms.ChoiceField(
-        choices=[('', 'Tous')] + StatutSignalement.STATUTS, required=False
+        choices=[('', 'Tous'), (STATUTS_OUVERTS, 'En attente ou en cours')] + StatutSignalement.STATUTS, required=False
     )
     priorite = forms.ChoiceField(
         choices=[('', 'Toutes')] + Signalement.PRIORITE_CHOICES, required=False
@@ -271,16 +283,48 @@ class FiltreSignalementForm(forms.Form):
         debut, fin = donnees.get('date_debut'), donnees.get('date_fin')
         if debut and fin and debut > fin:
             raise forms.ValidationError("La date de début doit précéder la date de fin.")
+        # « Près de moi » : la position et le rayon vont ensemble
+        pres = [donnees.get('lat'), donnees.get('lng'), donnees.get('rayon')]
+        if any(v is not None for v in pres) and not all(v is not None for v in pres):
+            raise forms.ValidationError("Pour « près de moi », il faut la position et le rayon.")
         return donnees
+
+    def distances(self, signalements):
+        """
+        Lot 7 : {id: distance en mètres} des signalements dans le rayon de
+        « près de moi » (préfiltre sur un carré, puis distance exacte).
+        """
+        from .services import distance_m
+        d = self.cleaned_data
+        lat, lng, rayon = d['lat'], d['lng'], d['rayon']
+        delta_lat = rayon / 111_000
+        delta_lng = rayon / (111_000 * max(math.cos(math.radians(lat)), 0.1))
+        candidats = signalements.filter(
+            latitude__gte=lat - delta_lat, latitude__lte=lat + delta_lat,
+            longitude__gte=lng - delta_lng, longitude__lte=lng + delta_lng,
+        ).values_list('pk', 'latitude', 'longitude')
+        resultat = {}
+        for pk, la, lo in candidats:
+            ecart = distance_m(lat, lng, float(la), float(lo))
+            if ecart <= rayon:
+                resultat[pk] = round(ecart)
+        return resultat
 
     def filtrer(self, signalements):
         """Applique les filtres saisis à une liste de signalements."""
         donnees = self.cleaned_data
         if donnees.get('commune'):
             signalements = signalements.filter(quartier__commune=donnees['commune'])
+        if donnees.get('quartier'):
+            signalements = signalements.filter(quartier=donnees['quartier'])
+        if donnees.get('rayon'):
+            self.ecarts = self.distances(signalements)
+            signalements = signalements.filter(pk__in=self.ecarts)
         if donnees.get('categorie'):
             signalements = signalements.filter(sous_categorie__categorie=donnees['categorie'])
-        if donnees.get('statut'):
+        if donnees.get('statut') == STATUTS_OUVERTS:
+            signalements = signalements.ouverts()
+        elif donnees.get('statut'):
             signalements = signalements.filter(statut__code=donnees['statut'])
         if donnees.get('priorite'):
             signalements = signalements.filter(priorite=donnees['priorite'])
@@ -306,6 +350,14 @@ class FiltreSignalementForm(forms.Form):
 
     def ordonner(self, signalements, par_defaut=('-est_urgence', '-nb_votes', '-date_creation')):
         """Tri demandé ; nécessite l'annotation nb_votes."""
+        # Lot 7 : « près de moi » sans tri choisi : du plus proche au plus loin
+        ecarts = getattr(self, 'ecarts', None)
+        if ecarts and not self.cleaned_data.get('tri'):
+            rangs = sorted(ecarts, key=ecarts.get)
+            return signalements.order_by(
+                Case(*[When(pk=pk, then=Value(i)) for i, pk in enumerate(rangs)], output_field=IntegerField()),
+                '-date_creation',
+            )
         ordres = {
             'recents': ('-date_creation',),
             'anciens': ('date_creation',),

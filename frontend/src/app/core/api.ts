@@ -9,6 +9,10 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, throwError } from 'rxjs';
 
 import {
+  AlertesQuartier,
+  EtatSuivi,
+  ProfilCitoyen,
+  ResultatRecherche,
   AccesProvisoire,
   ActionGroupee,
   ListeReponsesTypes,
@@ -150,6 +154,22 @@ export class Api {
   }
   mesSignalements() { return this.get<MesSignalements>('mes-signalements/'); }
 
+  // --- Lot 7 : citoyens ---
+  /** Suivre (true) ou ne plus suivre (false) un signalement. */
+  suivre(id: number, oui: boolean) {
+    const url = `/api/signalements/${id}/suivi/`;
+    return (oui ? this.http.post<{ suivi: EtatSuivi }>(url, {}) : this.http.delete<{ suivi: EtatSuivi }>(url))
+      .pipe(catchError((e) => throwError(() => versErreurApi(e))));
+  }
+  mesSuivis(page = 1) { return this.get<Page<ResumeSignalement>>('compte/suivis/', parametres({ page })); }
+  recherche(q: string) { return this.get<ResultatRecherche>('recherche/', parametres({ q })); }
+  citoyen(username: string) { return this.get<ProfilCitoyen>(`citoyens/${encodeURIComponent(username)}/`); }
+  alertes() { return this.get<AlertesQuartier>('compte/alertes/'); }
+  ajouterAlerte(quartier: number) { return this.post<AlertesQuartier>('compte/alertes/', { quartier }); }
+  retirerAlerte(quartier: number) {
+    return this.http.delete<AlertesQuartier>(`/api/compte/alertes/${quartier}/`).pipe(catchError((e) => throwError(() => versErreurApi(e))));
+  }
+
   // --- Compte ---
   connexion(username: string, password: string) {
     return this.post<{ utilisateur: UtilisateurSession }>('compte/connexion/', { username, password });
@@ -243,6 +263,9 @@ export class Api {
   }
   changerPriorite(id: number, priorite: string, urgence: boolean) {
     return this.post<DetailGestion>(`gestion/signalements/${id}/priorite/`, { priorite, urgence });
+  }
+  retenirAvis(id: number, verification: number) {
+    return this.post<DetailGestion>(`gestion/signalements/${id}/avis/${verification}/`, {});
   }
   trancherContestation(id: number, decision: 'confirmer' | 'refuser', motif: string) {
     return this.post<DetailGestion>(`gestion/signalements/${id}/contestation/`, { decision, motif });

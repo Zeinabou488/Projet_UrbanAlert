@@ -3,7 +3,7 @@
 // Survoler une fiche met son repère en avant, et inversement.
 // ==========================================
 
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, combineLatest, distinctUntilChanged, map, of, shareReplay, switchMap, tap } from 'rxjs';
@@ -11,7 +11,7 @@ import { catchError, combineLatest, distinctUntilChanged, map, of, shareReplay, 
 import { Api } from '../../core/api';
 import { ErreurApi, Filtres, GroupeCarte, Pagination, PointCarte, ResumeSignalement, ZoneCarte } from '../../core/modeles';
 import { Session } from '../../core/session';
-import { Carte } from '../../partage/carte';
+import { Carte, CercleCarte } from '../../partage/carte';
 import { EtatVide, MessageErreur, PaginationComposant, SqueletteListe } from '../../partage/elements';
 import { FicheSignalement } from '../../partage/fiche-signalement';
 import { BarreFiltres, lireFiltres, TriSignalements, versParametres } from '../../partage/filtres';
@@ -49,8 +49,21 @@ export class PageExplorateur {
   /** Sur mobile : liste ou carte. */
   protected readonly vue = signal<'liste' | 'carte'>('liste');
   private readonly essai = signal(0);
+  private readonly barre = viewChild(BarreFiltres);
+
+  /** Lot 7 : le cercle de « près de moi » sur la carte */
+  protected readonly cercles = computed<CercleCarte[]>(() => {
+    const f = this.filtres();
+    if (!f.rayon || f.lat === null || f.lat === undefined || f.lng === null || f.lng === undefined) return [];
+    return [{ lat: +f.lat, lng: +f.lng, rayon_m: +f.rayon, couleur: '#0f2a3d', titre: 'Autour de vous', actif: true }];
+  });
 
   constructor() {
+    // Lot 7 : « Regarder près de moi » depuis le formulaire de signalement (?pres=1)
+    afterNextRender(() => {
+      if (this.route.snapshot.queryParamMap.get('pres') === '1' && !this.filtres().rayon) this.barre()?.presDeMoi();
+    });
+
     const filtres$ = this.route.queryParamMap.pipe(
       map(lireFiltres),
       tap((f) => this.filtres.set(f)),
@@ -114,7 +127,7 @@ export class PageExplorateur {
     const frappe = Object.keys(modif).every((k) => k === 'recherche' || k === 'page');
     this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: versParametres(modif),
+      queryParams: { ...versParametres(modif), pres: null },
       queryParamsHandling: 'merge',
       replaceUrl: frappe,
     });

@@ -260,19 +260,21 @@ Détail du lot 6 : [roles-et-file.md](roles-et-file.md).
 
 | Action | Citoyen | Agent d'un service | Administrateur de service | Administrateur général |
 |---|---|---|---|---|
-| Signaler | Oui | **Non** (voir plus bas) | **Non** | Oui |
-| Commenter | Oui | Oui | Oui | Oui |
-| Soutenir (« Moi aussi ») | Oui, pas le sien | Oui, pas le sien | Oui, pas le sien | Oui, pas le sien |
+| Signaler | Oui | **Non** (voir plus bas) | **Non** | **Non** (lot 7) |
+| Commenter | Oui | Oui, avec le badge du service (lot 7) | Oui, avec le badge du service | Oui, avec le badge « Administration UrbanAlert » |
+| Soutenir (« Moi aussi ») | Oui, pas le sien | **Non** (lot 7) | **Non** | **Non** |
+| Suivre un signalement, alertes de quartier, profil public (lot 7) | Oui | — | — | — |
 | Voir tous les signalements publics | Oui | Oui | Oui | Oui |
 | Voir les signalements sensibles | Les siens | Ceux de son service | Ceux de son service | Tous |
 | Notifications « nouveau signalement » et « en retard » | — | Sa catégorie ; les retards de ses dossiers | Sa catégorie | Récapitulatif des retards |
 | « Je m'en occupe » | — | Dossiers libres (ni proposés ni refusés) | **Non** (lot 6 bis) | **Non** |
-| « Je suis sur place » | — | Dossiers libres ou les siens | Oui | Oui |
+| « Je suis sur place » | — | Dossiers libres ou les siens | **Non** (lot 7) | **Non** |
 | Confier un dossier à un agent (l'agent accepte ou refuse) | — | Accepter ou refuser ce qu'on lui propose | Son service | Tous |
 | Notes de l'équipe sur un dossier | — | Écrire ; corriger et supprimer les siennes | Écrire ; supprimer celles des autres (l'auteur est prévenu) | Pareil, partout |
 | Réponses types | — | S'en servir | Les modifier pour son service | Pour tous les services |
 | Feuille de tournée, export CSV | — | Oui | Oui | Oui |
-| En cours, résolu (photo « après ») | — | Dossiers libres ou les siens | Sa catégorie | Toutes |
+| En cours, résolu (photo « après ») | — | Dossiers libres ou les siens | **Non** : le dossier est confié à un agent ; possible seulement si le service n’a aucun agent actif (lot 7) | Pareil |
+| Rouvrir un « résolu » | — | — | Sa catégorie | Toutes |
 | Remettre en attente, rejet, suppression, priorité, urgence | — | — | Sa catégorie | Toutes |
 | Transférer à un autre service | — | — | Oui, avec un motif | Oui |
 | Marquer comme doublon | — | — | Sa catégorie | Toutes |

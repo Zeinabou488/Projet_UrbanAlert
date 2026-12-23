@@ -78,14 +78,40 @@ const LIBELLES_NOTE = ['', 'Très mal', 'Mal', 'Correct', 'Bien', 'Très bien'];
             <span class="icone-choix"><ua-icone nom="coche" [taille]="20" [epaisseur]="2.6" /></span>
             <span><strong>Oui, c'est réparé</strong><span>Avec une photo : +{{ v.points_photo }} points une fois confirmé</span></span>
           </button>
-          <button type="button" class="choix-non" [attr.aria-pressed]="reponse() === 'non'" (click)="choisir('non')">
+          <button type="button" class="choix-non" [attr.aria-pressed]="reponse() === 'non'" (click)="choisir('non')"
+            [disabled]="v.regle_non?.mode === 'pause'">
             <span class="icone-choix"><ua-icone nom="croix" [taille]="20" [epaisseur]="2.6" /></span>
-            <span><strong>Non, c'est toujours là</strong><span>Photo obligatoire : le service réexamine</span></span>
+            <span><strong>Non, c'est toujours là</strong><span>Sur place, photo à l'appui : le service réexamine</span></span>
           </button>
         </div>
+        @if (v.regle_non?.mode === 'pause') {
+          <p class="regle regle-pause"><ua-icone nom="sablier" [taille]="16" />
+            <span>Vos trois dernières contestations ont été refusées par les services : vous pourrez de nouveau répondre
+              « non » à partir du {{ v.regle_non!.jusqu_au! | dateLongue }}. Vous pouvez toujours répondre « oui » et signaler.</span></p>
+        }
 
         @if (reponse(); as r) {
           <form class="formulaire" (ngSubmit)="envoyer()" novalidate>
+            @if (r === 'non' && v.regle_non; as regle) {
+              <fieldset class="motifs">
+                <legend>Qu'est-ce qui ne va pas ? *</legend>
+                <div class="puces">
+                  @for (m of regle.motifs; track m.code) {
+                    <label class="puce" [class.choisie]="motif() === m.code">
+                      <input type="radio" name="motif" [value]="m.code" [checked]="motif() === m.code" (change)="motif.set(m.code)" />{{ m.libelle }}
+                    </label>
+                  }
+                </div>
+              </fieldset>
+              <p class="regle"><ua-icone nom="sur-place" [taille]="16" />
+                <span>Répondez depuis l'endroit du problème : votre téléphone donne sa position (moins de {{ regle.rayon_m }} m)
+                  et la photo est prise maintenant.</span></p>
+              @if (regle.mode === 'avis') {
+                <p class="regle regle-avis"><ua-icone nom="info" [taille]="16" />
+                  <span>Plusieurs de vos contestations ont été refusées : votre réponse sera transmise au service comme un
+                    simple avis, sans suspendre la vérification. Le service peut en faire une contestation.</span></p>
+              }
+            }
             <label class="photo" [class.remplie]="apercu()">
               <input type="file" accept="image/*" capture="environment" (change)="choisirPhoto($event)" />
               @if (apercu(); as a) {
@@ -125,9 +151,10 @@ const LIBELLES_NOTE = ['', 'Très mal', 'Mal', 'Correct', 'Bien', 'Très bien'];
             @if (erreur()) { <p class="erreur-champ" role="alert">{{ erreur() }}</p> }
             <div class="actions">
               <button type="button" class="btn btn-fantome" (click)="annuler()">Annuler</button>
-              <button type="submit" class="btn" [class.btn-encre]="r === 'oui'" [class.btn-danger]="r === 'non'" [disabled]="envoi()">
+              <button type="submit" class="btn" [class.btn-encre]="r === 'oui'" [class.btn-danger]="r === 'non'" [disabled]="envoi() || localisation()">
                 @if (envoi()) { <span class="rouage"></span> }
-                {{ r === 'oui' ? 'Confirmer la réparation' : 'Contester la réparation' }}
+                @if (localisation()) { Recherche de votre position… }
+                @else { {{ r === 'oui' ? 'Confirmer la réparation' : v.regle_non?.mode === 'avis' ? 'Envoyer mon avis' : 'Contester la réparation' }} }
               </button>
             </div>
           </form>
@@ -222,6 +249,22 @@ const LIBELLES_NOTE = ['', 'Très mal', 'Mal', 'Correct', 'Bien', 'Très bien'];
     .champ-commentaire { display: flex; flex-direction: column; }
     .actions { display: flex; justify-content: flex-end; gap: 0.5rem; flex-wrap: wrap; }
     .invitation { margin-top: 0.9rem; color: var(--texte-2); font-size: var(--t-sm); }
+    .choix button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .regle { display: flex; align-items: flex-start; gap: 0.5rem; margin: 0; padding: 0.65rem 0.8rem; border-radius: var(--r-m);
+      background: var(--fond-2, var(--lagune-pale)); color: var(--texte-2); font-size: var(--t-xs); }
+    .regle ua-icone { flex-shrink: 0; margin-top: 0.05rem; color: var(--lagune-texte, var(--encre)); }
+    .regle-avis, .regle-pause { background: var(--signal-pale); color: var(--texte); }
+    .regle-avis ua-icone, .regle-pause ua-icone { color: var(--ambre-texte); }
+    .regle-pause { margin-top: 0.75rem; }
+    .motifs { margin: 0; padding: 0; border: 0; }
+    .motifs legend { margin-bottom: 0.4rem; color: var(--texte-2); font-size: var(--t-xs); font-weight: 700; }
+    .puces { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .puce { position: relative; padding: 0.4rem 0.8rem; border: 1.5px solid var(--trait); border-radius: var(--r-rond);
+      font-size: var(--t-sm); font-weight: 600; cursor: pointer; transition: border-color var(--d-court) var(--ease); }
+    .puce input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+    .puce:hover { border-color: var(--laterite); }
+    .puce.choisie { border-color: var(--laterite); background: var(--laterite-pale); color: var(--laterite-texte); }
+    .puce:has(input:focus-visible) { outline: 2px solid var(--lagune); outline-offset: 2px; }
 
     @media (max-width: 560px) {
       .choix { grid-template-columns: 1fr; }
@@ -246,6 +289,9 @@ export class BlocVerification {
   protected readonly note = signal(0);
   protected readonly survol = signal(0);
   protected commentaire = '';
+  /** Lot 7 : motif du « non » et recherche de la position du téléphone */
+  protected readonly motif = signal('');
+  protected readonly localisation = signal(false);
   protected readonly envoi = signal(false);
   protected readonly erreur = signal('');
 
@@ -260,7 +306,11 @@ export class BlocVerification {
       return m.avec_photo ? `Vos ${v.points_photo} points arrivent quand la réparation est confirmée.` : 'Merci pour votre réponse.';
     }
     if (m.etat === 'retenue') return 'Le service vous a donné raison : le signalement a été rouvert.';
-    if (m.etat === 'ecartee') return 'Le service maintient que le problème est réglé.';
+    if (m.etat === 'ecartee') {
+      if (!m.motif_decision) return 'La réparation a été confirmée sans suite à votre avis.';
+      return `Le service maintient que le problème est réglé : ${m.motif_decision}`;
+    }
+    if (m.simple_avis) return 'Votre avis est transmis au service, qui peut en faire une contestation.';
     return 'Le service examine votre photo.';
   });
 
@@ -278,6 +328,7 @@ export class BlocVerification {
     this.photo.set(null);
     this.libererApercu();
     this.note.set(0);
+    this.motif.set('');
     this.commentaire = '';
     this.erreur.set('');
   }
@@ -292,12 +343,24 @@ export class BlocVerification {
   protected async envoyer() {
     const reponse = this.reponse();
     if (!reponse || this.envoi()) return;
+    if (reponse === 'non' && !this.motif()) {
+      this.erreur.set("Choisissez ce qui ne va pas.");
+      return;
+    }
     if (reponse === 'non' && !this.photo()) {
       this.erreur.set("Ajoutez une photo prise aujourd'hui qui montre que le problème est toujours là.");
       return;
     }
     const corps = new FormData();
     corps.append('reponse', reponse);
+    if (reponse === 'non') {
+      // Lot 7 : il faut être sur place pour contester
+      const position = await this.positionDuTelephone();
+      if (!position) return;
+      corps.append('motif', this.motif());
+      corps.append('latitude', String(position.latitude));
+      corps.append('longitude', String(position.longitude));
+    }
     corps.append('commentaire', this.commentaire.trim());
     if (this.note()) corps.append('note', String(this.note()));
     const photo = this.photo();
@@ -308,7 +371,8 @@ export class BlocVerification {
     try {
       const r = await firstValueFrom(this.api.verifierReparation(this.signalementId(), corps));
       this.notifications.succes(
-        reponse === 'oui' ? 'Merci : votre confirmation est enregistrée.' : 'Contestation envoyée : le service va réexaminer.',
+        reponse === 'oui' ? 'Merci : votre confirmation est enregistrée.'
+          : r.verification.ma_reponse?.simple_avis ? 'Avis envoyé au service.' : 'Contestation envoyée : le service va réexaminer.',
       );
       this.annuler();
       this.repondu.emit(r.verification);
@@ -317,6 +381,26 @@ export class BlocVerification {
     } finally {
       this.envoi.set(false);
     }
+  }
+
+  /** Position du téléphone (null et message si elle est refusée ou introuvable). */
+  private positionDuTelephone(): Promise<GeolocationCoordinates | null> {
+    if (!('geolocation' in navigator)) {
+      this.erreur.set("Ce navigateur ne donne pas la position : répondez « non » depuis votre téléphone, sur place.");
+      return Promise.resolve(null);
+    }
+    this.localisation.set(true);
+    return new Promise((resolve) => {
+      navigator.geolocation.getCurrentPosition(
+        (p) => { this.localisation.set(false); resolve(p.coords); },
+        () => {
+          this.localisation.set(false);
+          this.erreur.set("Position introuvable : autorisez la localisation de votre téléphone pour répondre « non », sur place.");
+          resolve(null);
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 },
+      );
+    });
   }
 
   private libererApercu() {

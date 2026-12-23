@@ -115,7 +115,8 @@
           }
           <p class="auteur">
             @if (s.auteur; as a) {
-              <ua-avatar [photo]="a.photo" [initiales]="a.initiales" [taille]="28" />Signalé par <strong>{{ a.username }}</strong>
+              <ua-avatar [photo]="a.photo" [initiales]="a.initiales" [taille]="28" />Signalé par
+              @if (a.profil) { <a class="lien-profil" [routerLink]="['/citoyens', a.username]"><strong>{{ a.username }}</strong></a> } @else { <strong>{{ a.username }}</strong> }
               @if (a.niveau; as n) { <ua-niveau [niveau]="n" [compact]="true" /> }
             } @else {
               <span class="anonyme"><ua-icone nom="oeil-barre" [taille]="15" /></span>Signalement anonyme
@@ -149,9 +150,14 @@
                   <ua-avatar [photo]="c.auteur.photo" [initiales]="c.auteur.initiales" [taille]="36" />
                   <div class="bulle-commentaire">
                     <div class="tete-commentaire">
-                      <strong>{{ c.auteur.username }}</strong>
+                      @if (c.auteur.profil && !c.equipe) {
+                        <a class="lien-profil" [routerLink]="['/citoyens', c.auteur.username]"><strong>{{ c.auteur.username }}</strong></a>
+                      } @else {
+                        <strong>{{ c.auteur.username }}</strong>
+                      }
                       @if (c.auteur.niveau; as n) { <ua-niveau [niveau]="n" [compact]="true" /> }
                       @if (c.de_l_auteur && c.auteur.username !== 'Auteur du signalement') { <span class="mention-auteur">auteur</span> }
+                      @if (c.equipe) { <span class="mention-equipe"><ua-icone nom="bouclier-ok" [taille]="13" />{{ c.equipe }}</span> }
                       <time [attr.datetime]="c.date" [title]="c.date | dateLongue: true">{{ c.date | relatif }}</time>
                       @if (c.est_a_moi) {
                         <button type="button" class="supprimer" (click)="aSupprimer.set(c.id)" aria-label="Supprimer mon commentaire" title="Supprimer">
@@ -206,6 +212,8 @@
             <p class="vote-note"><ua-icone nom="info" [taille]="16" />Vous êtes l'auteur de ce signalement : les autres habitants peuvent le confirmer.</p>
           } @else if (s.est_clos) {
             <p class="vote-note"><ua-icone nom="cercle-coche" [taille]="16" />Ce signalement est clos.</p>
+          } @else if (session.connecte() && !session.utilisateur()?.gagne_des_points) {
+            <p class="vote-note"><ua-icone nom="info" [taille]="16" />Ce sont les habitants qui confirment un signalement : les comptes des services et de l'administration ne le font pas.</p>
           } @else if (!s.peut_voter && session.connecte()) {
             <p class="vote-note"><ua-icone nom="info" [taille]="16" />Ce signalement ne peut pas être confirmé.</p>
           } @else {
@@ -223,8 +231,32 @@
             </button>
             @if (s.a_vote) { <p class="aide centre">Cliquez à nouveau pour retirer votre confirmation.</p> }
           }
-          <div class="partage">
-            <button type="button" class="btn btn-fantome btn-sm" (click)="partager()"><ua-icone nom="envoyer" [taille]="16" />Partager</button>
+          <!-- Lot 7 : suivre le signalement sans le confirmer -->
+          @if (s.suivi; as suivi) {
+            @if (suivi.automatique) {
+              <p class="vote-note suivi-auto"><ua-icone nom="cloche-active" [taille]="16" />
+                Vous suivez ce signalement {{ suivi.automatique === 'auteur' ? 'parce que vous l’avez envoyé' : 'parce que vous l’avez confirmé' }} :
+                vous recevez une notification à chaque étape.</p>
+            } @else {
+              <button type="button" class="btn btn-sm btn-bloc suivre" [class.btn-contour]="!suivi.suit" [class.btn-fantome]="suivi.suit"
+                [attr.aria-pressed]="suivi.suit" (click)="basculerSuivi()" [disabled]="envoiSuivi()">
+                <ua-icone [nom]="suivi.suit ? 'cloche-barree' : 'cloche-active'" [taille]="16" />
+                {{ suivi.suit ? 'Ne plus suivre' : 'Suivre ce signalement' }}
+              </button>
+              <p class="aide centre">
+                @if (suivi.suit) { Vous recevez une notification à chaque étape. } @else { Une notification à chaque étape, sans le confirmer. }
+              </p>
+            }
+          } @else if (!session.connecte() && !s.est_clos) {
+            <p class="aide centre"><a routerLink="/connexion" [queryParams]="{ suite: suite() }">Connectez-vous</a> pour suivre ce signalement.</p>
+          }
+          <div class="partage" role="group" aria-label="Partager ce signalement">
+            <a class="btn btn-fantome btn-sm" [href]="lienWhatsapp()" target="_blank" rel="noopener noreferrer"><ua-icone nom="bulle" [taille]="16" />WhatsApp</a>
+            <a class="btn btn-fantome btn-sm" [href]="lienFacebook()" target="_blank" rel="noopener noreferrer"><ua-icone nom="partager" [taille]="16" />Facebook</a>
+            <button type="button" class="btn btn-fantome btn-sm" (click)="copierLien()"><ua-icone nom="lien" [taille]="16" />Copier le lien</button>
+            @if (partageNatif) {
+              <button type="button" class="btn btn-fantome btn-sm" (click)="partager()"><ua-icone nom="partager" [taille]="16" />Partager</button>
+            }
             @if (s.peut_gerer) {
               <a [routerLink]="['/gestion/signalements', s.id]" class="btn btn-contour btn-sm"><ua-icone nom="tableau" [taille]="16" />Traiter</a>
             }

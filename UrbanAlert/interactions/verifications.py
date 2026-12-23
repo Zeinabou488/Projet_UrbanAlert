@@ -18,8 +18,20 @@
 #    définitifs (lot 4, rémunération).
 # 5. L'auteur peut noter le service de 1 à 5 étoiles avec un mot : la
 #    moyenne est publiée sur la page Transparence.
+#
+# « NON » ENCADRÉ (lot 7, validé par Ibrahima le 23 décembre 2026).
+# Aucun point n'est jamais retiré :
+# - il faut être sur place : position du téléphone à moins de 200 m,
+#   photo prise sur le moment, motif choisi ;
+# - après 2 contestations refusées par les services en 90 jours, le
+#   « non » suivant devient un simple avis : il ne bloque ni la
+#   confirmation ni les points des autres, et le service peut le
+#   transformer en contestation ;
+# - après 3 refus en 90 jours : pause de 30 jours pour le « non »
+#   (« oui » et signaler restent possibles).
 # ==========================================
 
+import math
 from datetime import timedelta
 
 from django.db import transaction
@@ -37,11 +49,23 @@ from points.services import (
     niveau_de,
 )
 from signalements.models import STATUT_RESOLU, Signalement
+from signalements.services import distance_m
 
 from .models import Verification
 
 JOURS_VERIFICATION = 7
 COMMENTAIRE_MAX = 500
+
+# Lot 7 : « non » encadré
+RAYON_NON_M = 200
+JOURS_FIABILITE = 90
+REFUS_AVANT_AVIS = 2
+REFUS_AVANT_PAUSE = 3
+JOURS_PAUSE = 30
+
+CONTESTATION = 'contestation'
+AVIS = 'avis'
+PAUSE = 'pause'
 
 
 class ReponseRefusee(Exception):
@@ -100,18 +124,104 @@ def raison_de_refus(signalement, utilisateur, ids_invites=None):
 
 
 # ------------------------------------------
+# « Non » encadré (lot 7)
+# ------------------------------------------
+
+def contestations_refusees(utilisateur, maintenant=None):
+    """Dates des « non » refusés par un service ces 90 derniers jours, la plus récente d'abord."""
+    maintenant = maintenant or timezone.now()
+    return list(
+        Verification.objects.filter(
+            utilisateur=utilisateur, reponse=Verification.NON, etat=Verification.ECARTEE,
+            decide_par__isnull=False, date_decision__gte=maintenant - timedelta(days=JOURS_FIABILITE),
+        ).order_by('-date_decision').values_list('date_decision', flat=True)
+    )
+
+
+def regle_du_non(utilisateur, maintenant=None):
+    """
+    Ce que deviendrait un « non » de ce compte : contestation, simple avis
+    ou pause (avec sa date de fin). Aucun point n'est retiré.
+    """
+    maintenant = maintenant or timezone.now()
+    refus = contestations_refusees(utilisateur, maintenant)
+    if len(refus) >= REFUS_AVANT_PAUSE:
+        fin = refus[0] + timedelta(days=JOURS_PAUSE)
+        if maintenant < fin:
+            return {'mode': PAUSE, 'jusqu_au': fin, 'refusees': len(refus)}
+    if len(refus) >= REFUS_AVANT_AVIS:
+        return {'mode': AVIS, 'jusqu_au': None, 'refusees': len(refus)}
+    return {'mode': CONTESTATION, 'jusqu_au': None, 'refusees': len(refus)}
+
+
+def historique_des_non(utilisateur):
+    """Pour le service : « 3 contestations, 1 retenue, 2 refusées »."""
+    non = Verification.objects.filter(utilisateur=utilisateur, reponse=Verification.NON)
+    return {
+        'contestations': non.count(),
+        'retenues': non.filter(etat=Verification.RETENUE).count(),
+        'refusees': non.filter(etat=Verification.ECARTEE, decide_par__isnull=False).count(),
+    }
+
+
+def position_sur_place(signalement, latitude, longitude):
+    """Distance en mètres du téléphone au signalement ; refuse au-delà de 200 m."""
+    try:
+        lat, lng = float(latitude), float(longitude)
+    except (TypeError, ValueError):
+        raise ReponseRefusee(
+            "Autorisez la localisation de votre téléphone : il faut être sur place "
+            f"(moins de {RAYON_NON_M} m) pour répondre « non »."
+        )
+    if not (math.isfinite(lat) and math.isfinite(lng) and -90 <= lat <= 90 and -180 <= lng <= 180):
+        raise ReponseRefusee("Position invalide.")
+    distance = distance_m(lat, lng, float(signalement.latitude), float(signalement.longitude))
+    if distance > RAYON_NON_M:
+        lisible = f"{round(distance)} m" if distance < 1000 else f"{distance / 1000:.1f} km".replace('.', ',')
+        raise ReponseRefusee(
+            f"Vous êtes à {lisible} du signalement : répondez « non » depuis l'endroit "
+            f"du problème (moins de {RAYON_NON_M} m), photo à l'appui."
+        )
+    return round(distance)
+
+
+def message_pause(fin):
+    return (
+        "Vos trois dernières contestations ont été refusées par les services : vous pourrez "
+        f"de nouveau répondre « non » à partir du {timezone.localtime(fin):%d/%m/%Y}. "
+        "Vous pouvez toujours répondre « oui » et signaler."
+    )
+
+
+# ------------------------------------------
 # Répondre
 # ------------------------------------------
 
-def repondre(signalement, utilisateur, reponse, photo=None, commentaire='', note=None):
-    """Enregistre la réponse ; un « non » ouvre une contestation."""
+def repondre(signalement, utilisateur, reponse, photo=None, commentaire='', note=None,
+             motif='', latitude=None, longitude=None):
+    """
+    Enregistre la réponse. Un « non » (sur place, photo et motif) ouvre une
+    contestation, ou devient un simple avis selon les refus précédents.
+    """
     commentaire = (commentaire or '').strip()
     if reponse not in (Verification.OUI, Verification.NON):
         raise ReponseRefusee("Répondez « oui » ou « non ».")
-    if reponse == Verification.NON and not photo:
-        raise ReponseRefusee(
-            "Ajoutez une photo prise aujourd'hui qui montre que le problème est toujours là."
-        )
+    distance = None
+    simple_avis = False
+    if reponse == Verification.NON:
+        regle = regle_du_non(utilisateur)
+        if regle['mode'] == PAUSE:
+            raise ReponseRefusee(message_pause(regle['jusqu_au']))
+        if motif not in dict(Verification.MOTIFS_NON):
+            raise ReponseRefusee("Choisissez ce qui ne va pas : rien n'a été fait, à moitié, revenu ou mauvais endroit.")
+        if not photo:
+            raise ReponseRefusee(
+                "Ajoutez une photo prise aujourd'hui qui montre que le problème est toujours là."
+            )
+        distance = position_sur_place(signalement, latitude, longitude)
+        simple_avis = regle['mode'] == AVIS
+    else:
+        motif = ''
     if len(commentaire) > COMMENTAIRE_MAX:
         raise ReponseRefusee(f"{COMMENTAIRE_MAX} caractères au maximum pour le commentaire.")
     if note is not None:
@@ -133,11 +243,50 @@ def repondre(signalement, utilisateur, reponse, photo=None, commentaire='', note
             signalement=signalement, utilisateur=utilisateur,
             resolution_du=signalement.date_resolution, reponse=reponse,
             photo=photo or '', commentaire=commentaire, note=note,
+            motif_non=motif, distance_m=distance, simple_avis=simple_avis,
         )
-        if reponse == Verification.NON:
+        if reponse == Verification.NON and simple_avis:
+            transmettre_avis(signalement, verification)
+        elif reponse == Verification.NON:
             ouvrir_contestation(signalement, utilisateur)
         else:
             confirmer_si_possible(signalement)
+    return verification
+
+
+def transmettre_avis(signalement, verification):
+    """Simple avis : le service est prévenu, la vérification continue (lot 7)."""
+    from moderation.services import resolu_par
+    from utilisateurs.models import Utilisateur
+    destinataires = responsables_du_service(signalement.sous_categorie.categorie_id)
+    auteur_resolution = resolu_par(signalement)
+    if auteur_resolution:
+        destinataires += list(Utilisateur.objects.filter(pk=auteur_resolution, is_active=True))
+    notifier(
+        destinataires, Notification.CONTESTATION,
+        f"Avis d'un habitant : « {signalement.titre[:80]} »",
+        message=(
+            f"{verification.utilisateur.username} répond que le problème est toujours là "
+            f"({verification.get_motif_non_display().lower()}), photo à l'appui. Plusieurs de ses "
+            "contestations ont déjà été refusées : c'est un simple avis, la vérification continue. "
+            "Transformez-le en contestation si la photo vous convainc."
+        ),
+        signalement=signalement, lien=lien_signalement(signalement, gestion=True),
+    )
+
+
+def avis_en_contestation(signalement, verification_id):
+    """Le service transforme un simple avis en contestation (droits vérifiés par l'appelant)."""
+    if signalement.date_confirmation or not est_resolu(signalement):
+        raise ReponseRefusee("La vérification de cette réparation est terminée.")
+    verification = tour(signalement).filter(
+        pk=verification_id, reponse=Verification.NON, simple_avis=True, etat=Verification.EN_ATTENTE,
+    ).select_related('utilisateur').first()
+    if verification is None:
+        raise ReponseRefusee("Cet avis n'existe pas ou a déjà été traité.")
+    verification.simple_avis = False
+    verification.save(update_fields=['simple_avis'])
+    ouvrir_contestation(signalement, verification.utilisateur)
     return verification
 
 
@@ -177,6 +326,10 @@ def confirmer(signalement, quand=None):
     signalement.save(update_fields=['date_confirmation', 'date_modification'])
     tour(signalement).filter(reponse=Verification.OUI, etat=Verification.EN_ATTENTE).update(
         etat=Verification.RETENUE,
+    )
+    # Lot 7 : un simple avis resté sans suite est classé, sans compter comme un refus
+    tour(signalement).filter(reponse=Verification.NON, etat=Verification.EN_ATTENTE).update(
+        etat=Verification.ECARTEE, motif_decision="Réparation confirmée : avis resté sans suite.",
     )
     ajuster_points(signalement)
     # Lot 4 : les points de ce signalement deviennent payables

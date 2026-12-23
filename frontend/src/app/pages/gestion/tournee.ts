@@ -18,7 +18,7 @@ import { firstValueFrom } from 'rxjs';
 import { Api } from '../../core/api';
 import { ErreurApi, Tournee } from '../../core/modeles';
 import { BadgeStatut, PuceCategorie } from '../../partage/badges';
-import { ATTRIBUTION, CENTRE_CONAKRY, FOND } from '../../partage/carte';
+import { CENTRE_CONAKRY, GUINEE, ZOOM_MIN_GUINEE, poserFond } from '../../partage/carte';
 import { EtatVide, MessageErreur } from '../../partage/elements';
 import { Icone } from '../../partage/icone';
 import { DateLonguePipe } from '../../partage/outils';
@@ -203,9 +203,10 @@ export class PageTournee {
   }
 
   private dessiner(zone: HTMLDivElement, t: Tournee) {
-    this.carte = L.map(zone, { center: CENTRE_CONAKRY, zoom: 12, minZoom: 10 });
-    L.tileLayer(FOND, { attribution: ATTRIBUTION, maxZoom: 19, referrerPolicy: 'strict-origin-when-cross-origin' } as L.TileLayerOptions)
-      .addTo(this.carte);
+    this.carte = L.map(zone, {
+      center: CENTRE_CONAKRY, zoom: 12, minZoom: ZOOM_MIN_GUINEE, maxBounds: GUINEE, maxBoundsViscosity: 0.8,
+    });
+    poserFond(this.carte, true);
     this.carte.attributionControl.setPrefix(false);
     const points: L.LatLngTuple[] = [];
     for (const a of t.arrets) {

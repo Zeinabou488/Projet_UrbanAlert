@@ -1,15 +1,19 @@
+// Mon profil (lot 7) : en-tête d'identité, puis deux colonnes.
+// À gauche le menu des rubriques (collant), à droite la rubrique choisie.
+// Sous 860 px, le menu devient une rangée d'onglets qui défile.
+
 .profil {
-  padding-block: 2rem 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
+  padding-block: 2rem 2.5rem;
 }
 
 .carte-identite {
   display: flex;
   align-items: center;
-  gap: 1.1rem;
-  margin-bottom: 0.5rem;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+
+  .identite { flex: 1; min-width: 0; }
+  h1 { font-size: var(--t-2xl); overflow-wrap: anywhere; }
 
   p {
     display: flex;
@@ -20,6 +24,16 @@
   }
 }
 
+.total-tete {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1;
+
+  strong { font-size: var(--t-2xl); font-weight: 800; color: var(--encre); letter-spacing: -0.02em; }
+  span { margin-top: 0.25rem; color: var(--texte-3); font-size: var(--t-xs); font-weight: 700; }
+}
+
 .role {
   padding: 0.15rem 0.6rem 0.1rem;
   border-radius: var(--r-rond);
@@ -28,16 +42,71 @@
   font-size: var(--t-xs);
   font-weight: 800;
 
-  &[data-role='Agent de service'] { background: var(--lagune-pale); color: var(--lagune-texte); }
+  &[data-role='agent'] { background: var(--lagune-pale); color: var(--lagune-texte); }
+  &[data-role='admin-service'] { background: var(--mangrove-pale); color: var(--mangrove-texte); }
   &[data-role='Administrateur'] { background: var(--signal); }
 }
 
-.section {
-  padding: clamp(1.25rem, 0.9rem + 1.5vw, 1.9rem);
+.disposition {
+  display: grid;
+  grid-template-columns: 15.5rem minmax(0, 1fr);
+  gap: 1.75rem;
+  align-items: start;
+}
 
-  h2 { font-size: var(--t-lg); }
+// --- Menu des rubriques ---
+.menu-profil {
+  position: sticky;
+  top: calc(var(--entete, 64px) + 1rem);
 
-  .pile { margin-top: 1.1rem; }
+  .groupe {
+    margin: 0 0 0.35rem 0.75rem;
+    color: var(--texte-3);
+    font-size: var(--t-xs);
+    font-weight: 700;
+  }
+
+  ul { list-style: none; margin: 0 0 1.25rem; padding: 0; display: flex; flex-direction: column; gap: 0.1rem; }
+
+  a {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.6rem 0.75rem;
+    border-radius: var(--r-m);
+    color: var(--texte-2);
+    font-size: var(--t-sm);
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color var(--d-court) var(--ease), color var(--d-court) var(--ease);
+
+    span { flex: 1; min-width: 0; }
+    small { color: var(--texte-3); font-size: var(--t-xs); font-weight: 700; }
+
+    &:hover { background: var(--surface-2); color: var(--encre); }
+    &:focus-visible { outline: 2px solid var(--lagune); outline-offset: 1px; }
+
+    // Rubrique affichée : un trait jaune signal à gauche, comme un marque-page
+    &.actif {
+      background: var(--surface);
+      color: var(--encre);
+      font-weight: 750;
+      box-shadow: inset 3px 0 0 var(--signal), 0 1px 0 var(--trait);
+
+      ua-icone { color: var(--encre); }
+    }
+
+    &.sortie ua-icone:last-child { color: var(--texte-3); }
+  }
+}
+
+// --- Rubrique ---
+.contenu {
+  padding: clamp(1.25rem, 0.9rem + 1.5vw, 2rem);
+  scroll-margin-top: calc(var(--entete, 64px) + 1rem);
+  min-height: 22rem;
+
+  > h2 { margin-bottom: 1.1rem; font-size: var(--t-xl); }
 }
 
 .actions {
@@ -69,4 +138,37 @@
   border-radius: var(--r-m);
 
   > span { display: flex; flex-direction: column; gap: 0.15rem; }
+}
+
+@media (max-width: 860px) {
+  .disposition { grid-template-columns: 1fr; gap: 1rem; }
+
+  .menu-profil {
+    position: static;
+    display: flex;
+    gap: 0.3rem;
+    margin-inline: calc(var(--gouttiere, 1rem) * -1);
+    padding: 0 var(--gouttiere, 1rem) 0.3rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    .groupe { display: none; }
+    ul { flex-direction: row; margin: 0; gap: 0.3rem; }
+
+    a {
+      white-space: nowrap;
+      padding: 0.5rem 0.8rem;
+      border: 1.5px solid var(--trait);
+      border-radius: var(--r-rond);
+
+      &.actif { border-color: var(--encre); box-shadow: none; background: var(--encre); color: white; }
+      &.actif ua-icone, &.actif small { color: white; }
+      &.sortie ua-icone:last-child { display: none; }
+    }
+  }
+}
+
+@media (max-width: 480px) {
+  .carte-identite { flex-wrap: wrap; }
+  .total-tete { flex-direction: row; align-items: baseline; gap: 0.35rem; }
 }

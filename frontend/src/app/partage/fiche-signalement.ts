@@ -38,7 +38,9 @@ import { TempsRelatifPipe } from './outils';
         <h3 class="titre" #titre>{{ s.titre }}</h3>
         @if (variante() === 'affiche') { <p class="extrait">{{ s.extrait }}</p> }
         <div class="pied">
-          <span class="lieu"><ua-icone nom="repere" [taille]="15" />{{ s.quartier.nom }}, {{ s.commune.nom }}</span>
+          <span class="lieu"><ua-icone nom="repere" [taille]="15" />{{ s.quartier.nom }}, {{ s.commune.nom }}
+            @if (s.distance_m !== undefined) { <strong class="distance">· à {{ distance(s.distance_m) }}</strong> }
+          </span>
           <span class="chiffres">
             <span title="Confirmations"><ua-icone nom="main" [taille]="15" />{{ s.nb_votes }}</span>
             <span title="Commentaires"><ua-icone nom="bulle" [taille]="15" />{{ s.nb_commentaires }}</span>
@@ -62,6 +64,11 @@ export class FicheSignalement {
   readonly variante = input<'ligne' | 'affiche'>('ligne');
   readonly active = input(false);
   readonly lien = input<unknown[] | null>(null);
+
+  /** Lot 7 : « près de moi » : 160 m, 1,2 km */
+  protected distance(m: number): string {
+    return m < 1000 ? `${m} m` : `${(m / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km`;
+  }
   protected readonly iconeCat = iconeCategorie;
 
   private readonly photo = viewChild<ElementRef<HTMLElement>>('photo');

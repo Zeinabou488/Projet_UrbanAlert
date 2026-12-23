@@ -68,16 +68,18 @@ export const administrateur: CanActivateFn = async () => {
 };
 
 /**
- * Signaler, « Mes signalements » : réservés aux citoyens (et visiteurs pour
- * signaler). Un agent de service suit les signalements depuis la gestion.
+ * Signaler, « Mes signalements », portefeuille, certification : réservés aux
+ * citoyens (et visiteurs pour signaler). Les services et l'administration
+ * suivent les signalements depuis la gestion (lot 7 : l'administrateur
+ * général aussi).
  */
 export const pasAgent: CanActivateFn = async () => {
   const session = inject(Session);
   const router = inject(Router);
   const notifications = inject(Notifications);
   const utilisateur = await session.charger();
-  if (!utilisateur?.est_membre_service) return true;
-  notifications.erreur('Les services suivent les signalements depuis l’espace de gestion : ils n’en créent pas.');
+  if (!utilisateur?.est_gestionnaire) return true;
+  notifications.erreur('Les services et l’administration suivent les signalements depuis l’espace de gestion : ils n’en créent pas.');
   return router.createUrlTree(['/gestion']);
 };
 

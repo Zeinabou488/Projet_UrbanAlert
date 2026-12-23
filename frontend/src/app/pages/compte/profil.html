@@ -1,120 +1,177 @@
 @if (session.utilisateur(); as u) {
-  <div class="conteneur-etroit profil">
+  <div class="conteneur profil">
     <header class="carte-identite">
-      <ua-avatar [photo]="u.photo" [initiales]="u.initiales" [taille]="72" />
-      <div>
+      <ua-avatar [photo]="u.photo" [initiales]="u.initiales" [taille]="64" />
+      <div class="identite">
         <h1>{{ u.username }}</h1>
         <p class="texte-2">
-          <span class="role" [attr.data-role]="u.role">{{ u.service ? 'Agent · ' + (u.service.service || u.service.nom) : u.role }}</span>
-          Membre depuis le {{ u.date_creation | dateLongue }}
+          <span class="role" [attr.data-role]="u.service ? (u.est_admin_service ? 'admin-service' : 'agent') : u.role">{{ libelleRole() }}</span>
+          <span>Membre depuis le {{ u.date_creation | dateLongue }}</span>
         </p>
       </div>
+      @if (citoyen() && points(); as d) {
+        <p class="total-tete"><strong class="chiffres">{{ d.points | number }}</strong><span>points</span></p>
+      }
     </header>
 
-    @if (u.gagne_des_points) {
-      <ua-mes-points />
-    }
-
-    <section class="panneau section" aria-labelledby="titre-infos">
-      <h2 id="titre-infos">Informations</h2>
-      <form class="pile" (ngSubmit)="enregistrerInfos()" novalidate>
-        @if (erreursInfos.generale()) {
-          <div class="alerte" role="alert"><ua-icone nom="alerte" [taille]="18" /><p>{{ erreursInfos.generale() }}</p></div>
+    <div class="disposition">
+      <nav class="menu-profil" aria-label="Rubriques du profil">
+        @if (citoyen()) {
+          <p class="groupe" id="groupe-activite">Mon activité</p>
+          <ul aria-labelledby="groupe-activite">
+            @for (m of menu(); track m.id) {
+              @if (m.groupe === 'activite') {
+                <li>
+                  <a [routerLink]="[]" [fragment]="m.id" [class.actif]="rubrique() === m.id" [attr.aria-current]="rubrique() === m.id ? 'page' : null">
+                    <ua-icone [nom]="m.icone" [taille]="18" /><span>{{ m.libelle }}</span>
+                    @if (detail(m.id); as x) { <small class="chiffres">{{ x }}</small> }
+                  </a>
+                </li>
+              }
+            }
+            <li><a routerLink="/portefeuille" class="sortie"><ua-icone nom="portefeuille" [taille]="18" /><span>Mon portefeuille</span><ua-icone nom="chevron-droite" [taille]="15" /></a></li>
+            <li><a routerLink="/mes-signalements" class="sortie"><ua-icone nom="liste" [taille]="18" /><span>Mes signalements</span><ua-icone nom="chevron-droite" [taille]="15" /></a></li>
+          </ul>
         }
-
-        <div class="photo-choix">
-          <ua-avatar [photo]="photoAffichee()" [initiales]="u.initiales" [taille]="64" />
-          <div class="rangee">
-            <label class="btn btn-contour btn-sm">
-              <ua-icone nom="photo" [taille]="16" />Changer la photo
-              <input type="file" accept="image/jpeg,image/png,image/webp" class="lecteur-seul" (change)="choisirPhoto($event)" />
-            </label>
-            @if (photoAffichee()) {
-              <button type="button" class="btn btn-fantome btn-sm" (click)="supprimerPhoto()"><ua-icone nom="poubelle" [taille]="16" />Retirer</button>
+        <p class="groupe" id="groupe-compte">Mon compte</p>
+        <ul aria-labelledby="groupe-compte">
+          @for (m of menu(); track m.id) {
+            @if (m.groupe === 'compte') {
+              <li>
+                <a [routerLink]="[]" [fragment]="m.id" [class.actif]="rubrique() === m.id" [attr.aria-current]="rubrique() === m.id ? 'page' : null">
+                  <ua-icone [nom]="m.icone" [taille]="18" /><span>{{ m.libelle }}</span>
+                </a>
+              </li>
             }
-          </div>
-        </div>
-        @if (erreursInfos.champ('photo_profil')) { <p class="erreur-champ">{{ erreursInfos.champ('photo_profil') }}</p> }
-
-        <div class="champ">
-          <label class="etiquette" for="username">Nom d'utilisateur</label>
-          <input id="username" class="controle" name="username" autocomplete="username" [(ngModel)]="username"
-            [attr.aria-invalid]="!!erreursInfos.champ('username')" />
-          @if (erreursInfos.champ('username')) { <p class="erreur-champ">{{ erreursInfos.champ('username') }}</p> }
-        </div>
-        <div class="deux">
-          <div class="champ">
-            <label class="etiquette" for="email">Email</label>
-            <input id="email" type="email" class="controle" name="email" autocomplete="email" [(ngModel)]="email"
-              [attr.aria-invalid]="!!erreursInfos.champ('email')" />
-            @if (erreursInfos.champ('email')) { <p class="erreur-champ">{{ erreursInfos.champ('email') }}</p> }
-            @if (u.nouvel_email) {
-              <p class="email-attente"><ua-icone nom="mail" [taille]="16" />
-                <span>En attente de confirmation : <strong>{{ u.nouvel_email }}</strong>. Cliquez sur le lien reçu à cette adresse.</span></p>
-            } @else {
-              <p class="aide">Une nouvelle adresse ne remplace l'actuelle qu'après le clic sur le lien qu'elle reçoit.</p>
-            }
-          </div>
-          <div class="champ">
-            <label class="etiquette" for="telephone">Téléphone</label>
-            <input id="telephone" type="tel" class="controle" name="telephone" autocomplete="tel" [(ngModel)]="telephone"
-              [attr.aria-invalid]="!!erreursInfos.champ('telephone')" />
-            @if (erreursInfos.champ('telephone')) { <p class="erreur-champ">{{ erreursInfos.champ('telephone') }}</p> }
-          </div>
-        </div>
-        <label class="interrupteur preference">
-          <input type="checkbox" name="recevoir_emails" [checked]="recevoirEmails()" (change)="recevoirEmails.set($any($event.target).checked)" />
-          <span>
-            <strong>Recevoir les nouvelles par email</strong>
-            <span class="aide">Prise en charge, résolution ou rejet de vos signalements. Vous les voyez toujours dans la cloche du site.</span>
-          </span>
-        </label>
-        <div class="actions">
-          @if (modifie()) {
-            <button type="button" class="btn btn-fantome" (click)="reinitialiser()" animate.enter="entree-fondu">Annuler</button>
           }
-          <button type="submit" class="btn btn-encre" [disabled]="!modifie() || envoiInfos()">
-            @if (envoiInfos()) { <span class="rouage"></span> } Enregistrer
-          </button>
-        </div>
-      </form>
-    </section>
+          <li><a routerLink="/notifications" class="sortie"><ua-icone nom="cloche" [taille]="18" /><span>Notifications</span><ua-icone nom="chevron-droite" [taille]="15" /></a></li>
+        </ul>
+      </nav>
 
-    <section class="panneau section" aria-labelledby="titre-mdp">
-      <h2 id="titre-mdp">Mot de passe</h2>
-      <form class="pile" (ngSubmit)="changerMotDePasse()" novalidate>
-        @if (erreursMdp.generale()) {
-          <div class="alerte" role="alert"><ua-icone nom="alerte" [taille]="18" /><p>{{ erreursMdp.generale() }}</p></div>
+      <section class="panneau contenu" aria-labelledby="titre-rubrique">
+        <h2 id="titre-rubrique">{{ titreRubrique() }}</h2>
+        @if (partie(); as p) {
+          @if (erreurPoints()) {
+            <ua-erreur [message]="erreurPoints()" (reessayer)="chargerPoints(1)" />
+          } @else if (points(); as d) {
+            <ua-mes-points [donnees]="d" [partie]="p" [chargement]="chargementPoints()" (page)="chargerPoints($event)" />
+          } @else {
+            <div class="squelette" style="height: 160px; border-radius: var(--r-m)"></div>
+          }
+        } @else if (rubrique() === 'suivis') {
+          <ua-signalements-suivis />
+        } @else if (rubrique() === 'alertes') {
+          <ua-alertes-quartier />
+        } @else if (rubrique() === 'informations') {
+          <form class="pile" (ngSubmit)="enregistrerInfos()" novalidate>
+            @if (erreursInfos.generale()) {
+              <div class="alerte" role="alert"><ua-icone nom="alerte" [taille]="18" /><p>{{ erreursInfos.generale() }}</p></div>
+            }
+
+            <div class="photo-choix">
+              <ua-avatar [photo]="photoAffichee()" [initiales]="u.initiales" [taille]="64" />
+              <div class="rangee">
+                <label class="btn btn-contour btn-sm">
+                  <ua-icone nom="photo" [taille]="16" />Changer la photo
+                  <input type="file" accept="image/jpeg,image/png,image/webp" class="lecteur-seul" (change)="choisirPhoto($event)" />
+                </label>
+                @if (photoAffichee()) {
+                  <button type="button" class="btn btn-fantome btn-sm" (click)="supprimerPhoto()"><ua-icone nom="poubelle" [taille]="16" />Retirer</button>
+                }
+              </div>
+            </div>
+            @if (erreursInfos.champ('photo_profil')) { <p class="erreur-champ">{{ erreursInfos.champ('photo_profil') }}</p> }
+
+            <div class="champ">
+              <label class="etiquette" for="username">Nom d'utilisateur</label>
+              <input id="username" class="controle" name="username" autocomplete="username" [(ngModel)]="username"
+                [attr.aria-invalid]="!!erreursInfos.champ('username')" />
+              @if (erreursInfos.champ('username')) { <p class="erreur-champ">{{ erreursInfos.champ('username') }}</p> }
+            </div>
+            <div class="deux">
+              <div class="champ">
+                <label class="etiquette" for="email">Email</label>
+                <input id="email" type="email" class="controle" name="email" autocomplete="email" [(ngModel)]="email"
+                  [attr.aria-invalid]="!!erreursInfos.champ('email')" />
+                @if (erreursInfos.champ('email')) { <p class="erreur-champ">{{ erreursInfos.champ('email') }}</p> }
+                @if (u.nouvel_email) {
+                  <p class="email-attente"><ua-icone nom="mail" [taille]="16" />
+                    <span>En attente de confirmation : <strong>{{ u.nouvel_email }}</strong>. Cliquez sur le lien reçu à cette adresse.</span></p>
+                } @else {
+                  <p class="aide">Une nouvelle adresse ne remplace l'actuelle qu'après le clic sur le lien qu'elle reçoit.</p>
+                }
+              </div>
+              <div class="champ">
+                <label class="etiquette" for="telephone">Téléphone</label>
+                <input id="telephone" type="tel" class="controle" name="telephone" autocomplete="tel" [(ngModel)]="telephone"
+                  [attr.aria-invalid]="!!erreursInfos.champ('telephone')" />
+                @if (erreursInfos.champ('telephone')) { <p class="erreur-champ">{{ erreursInfos.champ('telephone') }}</p> }
+              </div>
+            </div>
+            <label class="interrupteur preference">
+              <input type="checkbox" name="recevoir_emails" [checked]="recevoirEmails()" (change)="recevoirEmails.set($any($event.target).checked)" />
+              <span>
+                <strong>Recevoir les nouvelles par email</strong>
+                <span class="aide">Prise en charge, résolution ou rejet de vos signalements. Vous les voyez toujours dans la cloche du site.</span>
+              </span>
+            </label>
+            <!-- Lot 7 : profil public -->
+            @if (citoyen()) {
+              <label class="interrupteur preference">
+                <input type="checkbox" name="profil_public" [checked]="profilPublic()" (change)="profilPublic.set($any($event.target).checked)" />
+                <span>
+                  <strong>Profil public</strong>
+                  <span class="aide">Votre niveau, vos badges et vos signalements publiés sous votre nom, visibles de tous.
+                    Vos signalements anonymes n'y apparaissent jamais.
+                    @if (u.profil_public) { <a [routerLink]="['/citoyens', u.username]">Voir mon profil public</a> }</span>
+                </span>
+              </label>
+            }
+            <div class="actions">
+              @if (modifie()) {
+                <button type="button" class="btn btn-fantome" (click)="reinitialiser()" animate.enter="entree-fondu">Annuler</button>
+              }
+              <button type="submit" class="btn btn-encre" [disabled]="!modifie() || envoiInfos()">
+                @if (envoiInfos()) { <span class="rouage"></span> } Enregistrer
+              </button>
+            </div>
+          </form>
+        } @else {
+          <form class="pile" (ngSubmit)="changerMotDePasse()" novalidate>
+            @if (erreursMdp.generale()) {
+              <div class="alerte" role="alert"><ua-icone nom="alerte" [taille]="18" /><p>{{ erreursMdp.generale() }}</p></div>
+            }
+            <input type="text" name="username" autocomplete="username" [value]="u.username" hidden />
+            <div class="champ">
+              <label class="etiquette" for="ancien">Mot de passe actuel</label>
+              <input id="ancien" type="password" class="controle" name="ancien" autocomplete="current-password" [(ngModel)]="ancien"
+                [attr.aria-invalid]="!!erreursMdp.champ('old_password')" />
+              @if (erreursMdp.champ('old_password')) { <p class="erreur-champ">{{ erreursMdp.champ('old_password') }}</p> }
+            </div>
+            <div class="deux">
+              <div class="champ">
+                <label class="etiquette" for="nouveau1">Nouveau mot de passe</label>
+                <input id="nouveau1" type="password" class="controle" name="nouveau1" autocomplete="new-password" [(ngModel)]="nouveau1"
+                  [attr.aria-invalid]="!!erreursMdp.champ('new_password1')" />
+                @if (nouveau1()) { <div class="force" [attr.data-niveau]="force()" aria-hidden="true"><i></i><i></i><i></i><i></i></div> }
+                @if (erreursMdp.champ('new_password1')) { <p class="erreur-champ">{{ erreursMdp.champ('new_password1') }}</p> }
+                @else if (nouveau1()) { <p class="aide">{{ libelles[force()] }}</p> }
+              </div>
+              <div class="champ">
+                <label class="etiquette" for="nouveau2">Confirmez</label>
+                <input id="nouveau2" type="password" class="controle" name="nouveau2" autocomplete="new-password" [(ngModel)]="nouveau2"
+                  [attr.aria-invalid]="!!erreursMdp.champ('new_password2')" />
+                @if (erreursMdp.champ('new_password2')) { <p class="erreur-champ">{{ erreursMdp.champ('new_password2') }}</p> }
+              </div>
+            </div>
+            <div class="actions">
+              <button type="submit" class="btn btn-encre" [disabled]="!ancien() || !nouveau1() || !nouveau2() || envoiMdp()">
+                @if (envoiMdp()) { <span class="rouage"></span> } Changer le mot de passe
+              </button>
+            </div>
+          </form>
         }
-        <input type="text" name="username" autocomplete="username" [value]="u.username" hidden />
-        <div class="champ">
-          <label class="etiquette" for="ancien">Mot de passe actuel</label>
-          <input id="ancien" type="password" class="controle" name="ancien" autocomplete="current-password" [(ngModel)]="ancien"
-            [attr.aria-invalid]="!!erreursMdp.champ('old_password')" />
-          @if (erreursMdp.champ('old_password')) { <p class="erreur-champ">{{ erreursMdp.champ('old_password') }}</p> }
-        </div>
-        <div class="deux">
-          <div class="champ">
-            <label class="etiquette" for="nouveau1">Nouveau mot de passe</label>
-            <input id="nouveau1" type="password" class="controle" name="nouveau1" autocomplete="new-password" [(ngModel)]="nouveau1"
-              [attr.aria-invalid]="!!erreursMdp.champ('new_password1')" />
-            @if (nouveau1()) { <div class="force" [attr.data-niveau]="force()" aria-hidden="true"><i></i><i></i><i></i><i></i></div> }
-            @if (erreursMdp.champ('new_password1')) { <p class="erreur-champ">{{ erreursMdp.champ('new_password1') }}</p> }
-            @else if (nouveau1()) { <p class="aide">{{ libelles[force()] }}</p> }
-          </div>
-          <div class="champ">
-            <label class="etiquette" for="nouveau2">Confirmez</label>
-            <input id="nouveau2" type="password" class="controle" name="nouveau2" autocomplete="new-password" [(ngModel)]="nouveau2"
-              [attr.aria-invalid]="!!erreursMdp.champ('new_password2')" />
-            @if (erreursMdp.champ('new_password2')) { <p class="erreur-champ">{{ erreursMdp.champ('new_password2') }}</p> }
-          </div>
-        </div>
-        <div class="actions">
-          <button type="submit" class="btn btn-encre" [disabled]="!ancien() || !nouveau1() || !nouveau2() || envoiMdp()">
-            @if (envoiMdp()) { <span class="rouage"></span> } Changer le mot de passe
-          </button>
-        </div>
-      </form>
-    </section>
+      </section>
+    </div>
   </div>
 }

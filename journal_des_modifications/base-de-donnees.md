@@ -64,6 +64,18 @@ python manage.py nettoyer_donnees        # simulation : affiche ce qui serait co
   `alert` d'Ibrahima a été migrée le 23 décembre 2026 (sauvegarde
   `sauvegardes/alert-avant-lot6bis-2026-12-23.dump`). Détail dans
   [confort-de-la-file.md](confort-de-la-file.md).
+- **Citoyens et revue des droits** (lot 7) ajoutent 4 migrations, toutes
+  des ajouts : `interactions/0006` (« non » encadré : `motif_non`,
+  `distance_m`, `simple_avis` sur `Verification`), `interactions/0007`
+  (tables `Suivi` et `AlerteQuartier`, un seul suivi par habitant et par
+  signalement, une seule alerte par habitant et par quartier),
+  `notifications/0009` (type « Alerte de quartier »), `utilisateurs/0010`
+  (`profil_public`, vrai par défaut). Un suivi ou une alerte est supprimé
+  avec son habitant, son signalement ou son quartier. La base `alert`
+  d'Ibrahima a été migrée le 23 décembre 2026 (sauvegardes
+  `sauvegardes/alert-avant-lot7-2026-12-23.dump` puis
+  `sauvegardes/alert-avant-demo-lot7-2026-12-23.dump` avant la nouvelle
+  démonstration). Détail dans [citoyens-et-revue.md](citoyens-et-revue.md).
 
 ---
 

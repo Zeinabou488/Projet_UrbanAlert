@@ -12,8 +12,15 @@ import { ReferentielStore } from '../core/referentiel';
 import { Icone } from './icone';
 
 const CLES = [
-  'commune', 'categorie', 'statut', 'priorite', 'urgence', 'retard', 'perimetre', 'dossier', 'date_debut', 'date_fin', 'recherche', 'tri', 'page',
+  'commune', 'quartier', 'lat', 'lng', 'rayon', 'categorie', 'statut', 'priorite', 'urgence', 'retard', 'perimetre', 'dossier', 'date_debut', 'date_fin', 'recherche', 'tri', 'page',
 ] as const;
+
+/** Lot 7 : rayons de « près de moi » (Q10) */
+export const RAYONS_PRES = [
+  { valeur: 100, libelle: '100 m' },
+  { valeur: 500, libelle: '500 m' },
+  { valeur: 1000, libelle: '1 km' },
+];
 
 /** Lit les filtres depuis les paramètres de l'adresse. */
 export function lireFiltres(p: ParamMap): Filtres {
@@ -87,11 +94,33 @@ export class TriSignalements {
           <input #champ type="search" class="controle" placeholder="Rechercher un problème, un quartier…"
             [value]="f.recherche ?? ''" (input)="taper(champ.value)" (keydown.enter)="valider(champ.value)" maxlength="100" />
         </label>
+        @if (!gestion()) {
+          <button type="button" class="btn btn-contour pres-de-moi" [attr.aria-pressed]="!!f.rayon" (click)="f.rayon ? retirerPres() : presDeMoi()"
+            [disabled]="localisation() === 'recherche'" title="Les signalements autour de vous">
+            @if (localisation() === 'recherche') { <span class="rouage"></span> } @else { <ua-icone nom="localiser" [taille]="18" /> }
+            <span class="libelle-pres">Près de moi</span>
+          </button>
+        }
         <button type="button" class="btn btn-contour basculer" (click)="ouvert.set(!ouvert())" [attr.aria-expanded]="ouvert()" aria-controls="filtres-detail">
           <ua-icone nom="reglages" [taille]="18" />Filtres
           @if (nbActifs()) { <span class="compteur">{{ nbActifs() }}</span> }
         </button>
       </div>
+
+      <!-- Lot 7 : « près de moi », rayon de 100 m à 1 km -->
+      @if (f.rayon) {
+        <div class="pres" role="group" aria-label="Rayon autour de votre position">
+          <span class="mini"><ua-icone nom="localiser" [taille]="16" />Autour de vous :</span>
+          @for (r of rayons; track r.valeur) {
+            <button type="button" class="puce" [attr.aria-pressed]="+f.rayon === r.valeur" (click)="changer.emit({ rayon: r.valeur, page: 1 })">{{ r.libelle }}</button>
+          }
+          <button type="button" class="btn btn-fantome btn-sm" (click)="retirerPres()"><ua-icone nom="croix" [taille]="15" />Retirer</button>
+        </div>
+      } @else if (localisation() === 'refus') {
+        <p class="message-pres" role="alert"><ua-icone nom="info" [taille]="16" />Position indisponible : autorisez la localisation dans le navigateur, ou choisissez une commune et un quartier dans les filtres.</p>
+      } @else if (localisation() === 'hors_zone') {
+        <p class="message-pres" role="alert"><ua-icone nom="info" [taille]="16" />Vous semblez être hors de Conakry : choisissez une commune et un quartier dans les filtres.</p>
+      }
 
       <div id="filtres-detail" class="detail" [class.ouvert]="ouvert()">
         <!-- Les menus, en colonnes de même largeur : quatre sur une ligne, ou deux par ligne -->
@@ -105,7 +134,7 @@ export class TriSignalements {
           </label>
           <label class="champ-filtre">
             <span class="lecteur-seul">Commune</span>
-            <select class="controle controle-sm" [class.actif]="f.commune" (change)="changer.emit({ commune: valeur($event), page: 1 })">
+            <select class="controle controle-sm" [class.actif]="f.commune" (change)="changer.emit({ commune: valeur($event), quartier: null, page: 1 })">
               <option value="">Toutes les communes</option>
               @for (c of referentiel.communes(); track c.id) { <option [value]="c.id" [selected]="egal(c.id, f.commune)">{{ c.nom }}</option> }
             </select>
@@ -114,6 +143,7 @@ export class TriSignalements {
             <span class="lecteur-seul">Statut</span>
             <select class="controle controle-sm" [class.actif]="f.statut" (change)="changer.emit({ statut: valeur($event), page: 1 })">
               <option value="">Tous les statuts</option>
+              <option value="ouverts" [selected]="f.statut === 'ouverts'">En attente ou en cours</option>
               @for (s of statuts(); track s.code) { <option [value]="s.code" [selected]="s.code === f.statut">{{ s.libelle }}</option> }
             </select>
           </label>
@@ -136,6 +166,16 @@ export class TriSignalements {
         <!-- Période et puces, alignées à gauche ; le tri est sur la ligne des résultats -->
         @if (gestion() || nbActifs()) {
           <div class="options">
+            <!-- Lot 7 : un quartier de la commune choisie -->
+            @if (f.commune && quartiers().length) {
+              <label class="champ-filtre quartier">
+                <span class="mini">Quartier</span>
+                <select class="controle controle-sm" [class.actif]="f.quartier" (change)="changer.emit({ quartier: valeur($event), page: 1 })">
+                  <option value="">Tous les quartiers</option>
+                  @for (q of quartiers(); track q.id) { <option [value]="q.id" [selected]="egal(q.id, f.quartier)">{{ q.nom }}</option> }
+                </select>
+              </label>
+            }
             @if (gestion()) {
               <span class="periode" role="group" aria-label="Période de signalement">
                 <label class="champ-filtre date">
@@ -177,12 +217,19 @@ export class BarreFiltres {
 
   protected readonly ouvert = signal(false);
   private minuteur?: ReturnType<typeof setTimeout>;
+  protected readonly rayons = RAYONS_PRES;
+  /** Lot 7 : recherche de la position pour « près de moi » */
+  protected readonly localisation = signal<'inactif' | 'recherche' | 'refus' | 'hors_zone'>('inactif');
+  protected readonly quartiers = computed(() => {
+    const commune = Number(this.filtres().commune);
+    return commune ? this.referentiel.quartiers(commune) : [];
+  });
 
   protected readonly statuts = computed(() => (this.gestion() ? this.referentiel.statuts() : this.referentiel.statutsPublics()));
 
   protected readonly nbActifs = computed(() => {
     const f = this.filtres();
-    return [f.categorie, f.commune, f.statut, f.priorite, f.urgence, f.retard, f.date_debut, f.date_fin, f.recherche].filter(Boolean).length;
+    return [f.categorie, f.commune, f.quartier, f.rayon, f.statut, f.priorite, f.urgence, f.retard, f.date_debut, f.date_fin, f.recherche].filter(Boolean).length;
   });
 
   constructor() {
@@ -211,8 +258,36 @@ export class BarreFiltres {
   protected effacer(champ: HTMLInputElement) {
     champ.value = '';
     this.changer.emit({
-      categorie: null, commune: null, statut: null, priorite: null, urgence: null, retard: null,
-      date_debut: null, date_fin: null, recherche: null, page: 1,
+      categorie: null, commune: null, quartier: null, lat: null, lng: null, rayon: null, statut: null, priorite: null,
+      urgence: null, retard: null, date_debut: null, date_fin: null, recherche: null, page: 1,
     });
+  }
+
+  /** Lot 7 : position du téléphone, puis les signalements à moins de 500 m */
+  presDeMoi(rayon = 500) {
+    if (!('geolocation' in navigator)) {
+      this.localisation.set('refus');
+      return;
+    }
+    this.localisation.set('recherche');
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        const { latitude: lat, longitude: lng } = p.coords;
+        const zone = this.referentiel.donnees()?.zone;
+        if (zone && (lat < zone.sud_ouest[0] || lat > zone.nord_est[0] || lng < zone.sud_ouest[1] || lng > zone.nord_est[1])) {
+          this.localisation.set('hors_zone');
+          return;
+        }
+        this.localisation.set('inactif');
+        this.changer.emit({ lat: +lat.toFixed(5), lng: +lng.toFixed(5), rayon, page: 1 });
+      },
+      () => this.localisation.set('refus'),
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 },
+    );
+  }
+
+  protected retirerPres() {
+    this.localisation.set('inactif');
+    this.changer.emit({ lat: null, lng: null, rayon: null, page: 1 });
   }
 }

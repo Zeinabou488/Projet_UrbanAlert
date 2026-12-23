@@ -56,8 +56,10 @@ from django.db.models import Count, F, Q, Sum
 from django.utils import timezone
 from PIL import Image
 
-from interactions.models import Commentaire, Verification, Vote
-from interactions.verifications import JOURS_VERIFICATION
+from interactions.models import AlerteQuartier, Commentaire, Suivi, Verification, Vote
+from interactions.verifications import (
+    JOURS_FIABILITE, JOURS_PAUSE, JOURS_VERIFICATION, REFUS_AVANT_AVIS, REFUS_AVANT_PAUSE,
+)
 from localisation.models import Quartier
 from missions.models import Certification, ContributionMission, Mission, Participation
 from missions.services import dans_la_zone, nouveau_code
@@ -99,6 +101,7 @@ MODELES_GENERES = (
     Vote, Commentaire, Notification, Verification, DemandePaiement,
     CauseDegat, VideoSignalement, ReponseService, NoteInterne,
     Mission, Participation, ContributionMission, Certification,
+    Suivi, AlerteQuartier,
 )
 
 DOMAINE_EMAIL = 'demo.urbanalert.test'
@@ -130,6 +133,18 @@ CHANCE_DEMANDE_PAR_MOIS = 0.45   # citoyen qui a assez de points disponibles
 PART_REFUS_PAIEMENT = 0.07
 JOURS_SANS_DECISION = 4          # demandes plus récentes : encore à traiter
 CHANCE_DEMANDE_RECENTE = 0.6     # citoyen éligible aujourd'hui : une demande à traiter
+# Lot 7 : seuil de demande de la démonstration (100 points = 1 000 GNF, le
+# prix d'une petite recharge de crédit), posé seulement si l'administration
+# n'a jamais changé les réglages. Avec 500 points, presque aucun habitant de
+# la démonstration n'atteignait le seuil : les portefeuilles restaient vides.
+SEUIL_DEMO = 100
+
+# Lot 7 : compte de démonstration mis en avant (habitant très actif, téléphone vérifié)
+COMPTE_VITRINE = 'ibraat'
+PART_DISCUSSIONS = 0.3            # signalements avec une discussion à plusieurs voix
+PART_PROFILS_MASQUES = 0.08       # habitants qui masquent leur profil public
+PART_ALERTES = 0.6                # habitants abonnés à au moins un quartier
+PART_SUIVEURS = 0.5               # habitants qui suivent des signalements d'autres
 
 # Saison des pluies : plus d'inondations et de caniveaux en août-septembre
 SAISON_DES_PLUIES = {8: 2.0, 9: 1.7, 10: 1.1, 11: 0.7, 12: 0.6}
@@ -446,6 +461,10 @@ def simuler_paiements(generateur):
     """
     hasard, fin = generateur.hasard, generateur.fin
     reglages = Reglages.charger()
+    if reglages.modifie_par_id is None and reglages.seuil_points > SEUIL_DEMO:
+        # Lot 7 : réglages jamais touchés par l'administration : seuil de démonstration
+        reglages.seuil_points = SEUIL_DEMO
+        reglages.save(update_fields=['seuil_points'])
     admin = (
         Utilisateur.objects.filter(Q(is_superuser=True) | Q(role__nom=ROLE_ADMINISTRATEUR), is_active=True)
         .exclude(email__endswith='@' + DOMAINE_EMAIL).order_by('pk').first()
@@ -454,7 +473,7 @@ def simuler_paiements(generateur):
     for rang, u in enumerate(citoyens):
         # 62… chez Orange, 66… chez MTN
         u.telephone = f"{'66' if rang % 3 == 0 else '62'}{rang + 1:07d}"
-        u.telephone_verifie = hasard.random() < PART_TELEPHONES_VERIFIES
+        u.telephone_verifie = u.username == COMPTE_VITRINE or hasard.random() < PART_TELEPHONES_VERIFIES
     Utilisateur.objects.bulk_update(citoyens, ['telephone', 'telephone_verifie'])
 
     quartiers = {}
@@ -488,7 +507,8 @@ def simuler_paiements(generateur):
             if derniere and (derniere.etat == DemandePaiement.EN_ATTENTE or derniere.date_traitement > quand):
                 continue
             disponibles = libres(u, quand)
-            if disponibles < reglages.seuil_points or hasard.random() > CHANCE_DEMANDE_PAR_MOIS:
+            chance = 1 if u.username == COMPTE_VITRINE else CHANCE_DEMANDE_PAR_MOIS
+            if disponibles < reglages.seuil_points or hasard.random() > chance:
                 continue
             points = (disponibles // 10) * 10 if hasard.random() < 0.7 else hasard.randrange(reglages.seuil_points, disponibles + 1, 10)
             tirage = hasard.random()
@@ -564,6 +584,104 @@ def simuler_paiements(generateur):
         'refusees': demandes.filter(etat=DemandePaiement.REFUSEE).count(),
         'a_traiter': demandes.filter(etat=DemandePaiement.EN_ATTENTE).count(),
         'verse': demandes.filter(etat=DemandePaiement.PAYEE).aggregate(t=Sum('montant'))['t'] or 0,
+    }
+
+
+def simuler_citoyens(generateur):
+    """
+    Lot 7 : profils masqués, alertes de quartier (avec les notifications des
+    nouveaux signalements arrivés depuis) et signalements suivis par d'autres
+    habitants (avec les nouvelles reçues depuis le suivi).
+    """
+    hasard, fin = generateur.hasard, generateur.fin
+    citoyens = list(Utilisateur.objects.filter(pk__in=[u.pk for u in generateur.citoyens]))
+    # Les plus actifs (haut du classement) gardent un profil visible
+    en_vue = {u.pk for u in sorted(citoyens, key=lambda u: -generateur.activite.get(u.pk, 0))[:5]}
+    masques = [u for u in citoyens if u.pk not in en_vue and hasard.random() < PART_PROFILS_MASQUES]
+    Utilisateur.objects.filter(pk__in=[u.pk for u in masques]).update(profil_public=False)
+
+    publics = list(
+        Signalement.objects.publics().select_related('quartier__commune', 'sous_categorie')
+        .order_by('date_creation')
+    )
+    par_quartier = {}
+    for s in publics:
+        par_quartier.setdefault(s.quartier_id, []).append(s)
+    quartiers = list(Quartier.objects.select_related('commune'))
+    frequents = {}
+    for ligne in (
+        Signalement.tous.filter(utilisateur__in=citoyens).values('utilisateur', 'quartier')
+        .annotate(n=Count('id')).order_by('utilisateur', '-n')
+    ):
+        frequents.setdefault(ligne['utilisateur'], ligne['quartier'])
+
+    # --- Alertes de quartier ---
+    alertes, notifications = [], []
+    for u in citoyens:
+        if u.username != COMPTE_VITRINE and hasard.random() > PART_ALERTES:
+            continue
+        choix = []
+        if frequents.get(u.pk):
+            choix.append(frequents[u.pk])
+        voisins = [q.pk for q in quartiers if q.pk not in choix]
+        choix += hasard.sample(voisins, hasard.choice((0, 1, 1, 2)) + (1 if not choix else 0))
+        for quartier_id in choix[:AlerteQuartier.MAXIMUM]:
+            depuis = u.date_joined + timedelta(days=hasard.uniform(1, 20))
+            if depuis >= fin:
+                continue
+            alertes.append(AlerteQuartier(utilisateur=u, quartier_id=quartier_id, date=depuis))
+            # Les nouveaux signalements du quartier depuis l'abonnement (le dernier mois)
+            for s in par_quartier.get(quartier_id, []):
+                if s.date_creation <= max(depuis, fin - timedelta(days=30)) or s.utilisateur_id == u.pk:
+                    continue
+                notifications.append(Notification(
+                    destinataire=u, signalement=s, type=Notification.ALERTE,
+                    titre=f"Nouveau dans votre quartier ({s.quartier.nom}) : « {s.titre[:80]} »"[:200],
+                    message=(
+                        f"{s.sous_categorie.nom}. Si vous voyez le même problème, confirmez-le avec "
+                        "« Moi aussi » au lieu d'envoyer un nouveau signalement."
+                    ),
+                    lien=lien_signalement(s), date_creation=s.date_creation,
+                    lue=s.date_creation < fin - timedelta(days=3) and hasard.random() < 0.85,
+                ))
+    AlerteQuartier.objects.bulk_create(alertes)
+
+    # --- Signalements suivis (ni les siens, ni ceux confirmés) ---
+    soutiens = set(Vote.objects.values_list('utilisateur_id', 'signalement_id'))
+    ouverts_ou_recents = [s for s in publics if s.date_creation > fin - timedelta(days=75)]
+    suivis = []
+    for u in citoyens:
+        if u.username != COMPTE_VITRINE and hasard.random() > PART_SUIVEURS:
+            continue
+        candidats = [
+            s for s in ouverts_ou_recents
+            if s.utilisateur_id != u.pk and (u.pk, s.pk) not in soutiens and s.date_creation > u.date_joined
+        ]
+        for s in hasard.sample(candidats, min(len(candidats), hasard.randint(1, 4))):
+            quand = s.date_creation + timedelta(hours=hasard.uniform(1, 96))
+            if quand < fin:
+                suivis.append(Suivi(utilisateur=u, signalement=s, date=quand))
+    Suivi.objects.bulk_create(suivis)
+
+    # Les nouvelles reçues depuis le suivi : les mêmes que l'auteur et les soutiens
+    for suivi in suivis:
+        deja = set()
+        for n in Notification.objects.filter(
+            signalement_id=suivi.signalement_id, date_creation__gt=suivi.date,
+            type__in=[Notification.STATUT, Notification.REPONSE],
+        ).exclude(lien__startswith='/gestion').order_by('date_creation'):
+            if (n.titre, n.date_creation) in deja:
+                continue
+            deja.add((n.titre, n.date_creation))
+            notifications.append(Notification(
+                destinataire_id=suivi.utilisateur_id, signalement_id=n.signalement_id, type=n.type,
+                titre=n.titre, message=n.message, lien=n.lien, date_creation=n.date_creation,
+                lue=n.date_creation < fin - timedelta(days=3) and hasard.random() < 0.8,
+            ))
+    Notification.objects.bulk_create(notifications, batch_size=1000)
+    return {
+        'masques': len(masques), 'alertes': len(alertes), 'suivis': len(suivis),
+        'notifications': len(notifications),
     }
 
 
@@ -811,9 +929,17 @@ class Generateur:
         Utilisateur.objects.bulk_create([*self.agents.values(), *terrain, *citoyens])
 
         self.citoyens = sorted(citoyens, key=lambda u: u.date_joined)
-        # Quelques citoyens très actifs, beaucoup d'occasionnels
+        # Quelques citoyens très actifs, beaucoup d'occasionnels ; lot 7 : le
+        # compte vitrine parmi les plus actifs (portefeuille, badges, niveau)
         melange = self.hasard.sample(citoyens, len(citoyens))
+        vitrine = next((u for u in melange if u.username == COMPTE_VITRINE), None)
+        if vitrine:
+            melange.remove(vitrine)
+            melange.insert(1, vitrine)
         self.activite = {u.pk: 1 / (rang + 1) ** 0.8 for rang, u in enumerate(melange)}
+        # Lot 7 : trois habitants qui contestent souvent (et se voient parfois
+        # refuser leurs contestations) : de quoi montrer le « simple avis »
+        self.contestataires = {u.pk for u in melange[6:9]}
 
     def citoyen(self, avant, sauf=()):
         """Un citoyen inscrit avant cette date (les plus actifs plus souvent)."""
@@ -909,8 +1035,10 @@ class Generateur:
             for plan in du_service:
                 self.planifier_verifications(plan)
                 self.planifier_equipe(plan)
+                self.planifier_discussion(plan)
             plans.extend(du_service)
         self.garantir_propositions(plans)
+        self.encadrer_les_non(plans)
         return sorted(plans, key=lambda p: p.creation)
 
     def garantir_propositions(self, plans):
@@ -1305,8 +1433,8 @@ class Generateur:
                 deja.append(votant)
                 plan.votes.append((votant, moment))
 
-        if hasard.random() < 0.3:
-            for _ in range(hasard.randint(1, 3)):
+        if hasard.random() < 0.15:
+            for _ in range(hasard.randint(1, 2)):
                 moment = plan.creation + timedelta(hours=hasard.uniform(1, 240))
                 auteur = self.citoyen(moment) if moment < fin else None
                 if auteur:
@@ -1320,6 +1448,85 @@ class Generateur:
             moment = plan.echeance + timedelta(hours=hasard.uniform(24, 120))
             if moment < self.fin:
                 plan.commentaires.append((plan.auteur, moment, hasard.choice(textes.COMMENTAIRES_RETARD)))
+
+    def planifier_discussion(self, plan):
+        """
+        Lot 7 : une discussion à plusieurs voix (auteur, voisins, équipe du
+        service), adaptée au moment : avant la prise en charge, pendant, ou
+        après la résolution. Jamais sur un signalement rejeté ou sensible.
+        """
+        hasard = self.hasard
+        if plan.statut == STATUT_REJETE or plan.sous_categorie.sensible or hasard.random() > PART_DISCUSSIONS:
+            return
+        fin_ouvert = plan.prise_en_charge or plan.resolution or self.fin
+        moments = {'ouvert': (plan.creation, fin_ouvert)}
+        if plan.prise_en_charge:
+            moments['en_cours'] = (plan.prise_en_charge, plan.resolution or self.fin)
+        if plan.resolution:
+            moments['resolu'] = (plan.resolution, self.fin)
+        possibles = [d for d in textes.DISCUSSIONS if d[0] in moments]
+        quand, messages = hasard.choice(possibles)
+        debut, fin = moments[quand]
+        if fin - debut < timedelta(hours=6):
+            return
+        equipe = plan.executant or plan.pris_par or self.agents[plan.categorie.pk]
+        fin = min(fin, self.fin)
+        moment = debut + (fin - debut) * hasard.uniform(0.05, 0.3)
+        # Toute la discussion tient dans la période : jamais une question sans sa réponse
+        ecart_max = min((fin - moment) / (len(messages) + 1), timedelta(hours=18))
+        roles = {'auteur': plan.auteur, 'equipe': equipe}
+        for role, texte in messages:
+            if role not in roles or roles[role] is None:
+                deja = [u for u in roles.values() if u is not None]
+                roles[role] = self.citoyen(moment, sauf=deja)
+            personne = roles[role]
+            if personne is not None:
+                plan.commentaires.append((personne, moment, texte.format(quartier=plan.quartier.nom)))
+            moment += ecart_max * hasard.uniform(0.3, 1)
+
+    def encadrer_les_non(self, plans):
+        """
+        Lot 7 : les règles du site pour « Non, c'est toujours là », dans
+        l'ordre des dates : après 2 contestations écartées en 90 jours, un
+        « non » n'est plus qu'un simple avis ; après 3, pause de 30 jours.
+        """
+        reponses = sorted(
+            ((v, p) for p in plans for v in p.verifications if v['reponse'] == Verification.NON),
+            key=lambda x: x[0]['date'],
+        )
+        refus = {}
+        for v, plan in reponses:
+            pk = v['utilisateur'].pk
+            recents = [d for d in refus.get(pk, []) if v['date'] - timedelta(days=JOURS_FIABILITE) < d <= v['date']]
+            en_attente = v['etat'] == Verification.EN_ATTENTE
+            if len(recents) >= REFUS_AVANT_PAUSE and v['date'] < max(recents) + timedelta(days=JOURS_PAUSE):
+                # En pause : ce « non » n'aurait pas pu être envoyé
+                plan.verifications.remove(v)
+                if en_attente:
+                    self.sans_contestation(plan)
+                continue
+            if len(recents) >= REFUS_AVANT_AVIS and en_attente:
+                v['simple_avis'] = True
+                self.sans_contestation(plan)
+            if v['etat'] == Verification.ECARTEE and v.get('decide_par'):
+                refus.setdefault(pk, []).append(v['date_decision'])
+
+    def sans_contestation(self, plan):
+        """Plus de contestation en attente : la réparation se confirme au bout des 7 jours."""
+        plan.conteste = False
+        fin_tour = plan.resolution + timedelta(days=JOURS_VERIFICATION)
+        if fin_tour > self.fin:
+            return
+        plan.confirmation = fin_tour
+        for v in plan.verifications:
+            if v['resolution_du'] != plan.resolution or v['etat'] != Verification.EN_ATTENTE:
+                continue
+            if v['reponse'] == Verification.OUI:
+                v['etat'] = Verification.RETENUE
+            else:
+                # Comme interactions.verifications.confirmer() : l'avis reste sans suite
+                v['etat'] = Verification.ECARTEE
+                v['motif_decision'] = "Réparation confirmée : avis resté sans suite."
 
     # ------------------------------------------
     # « Est-ce vraiment réparé ? » (lot 3)
@@ -1336,13 +1543,20 @@ class Generateur:
         return invites
 
     def reponse(self, plan, utilisateur, resolution, oui, moment, **autres):
+        hasard = self.hasard
+        if not oui:
+            # Lot 7 : un « non » a son motif et une photo prise à moins de 200 m
+            autres.setdefault('motif_non', hasard.choice(list(textes.VERIFICATIONS_NON_PAR_MOTIF)))
+            autres.setdefault('distance_m', round(hasard.triangular(3, 180, 25)))
+            commentaire = hasard.choice(textes.VERIFICATIONS_NON_PAR_MOTIF[autres['motif_non']])
+        else:
+            commentaire = hasard.choice(textes.VERIFICATIONS_OUI) if hasard.random() < 0.35 else ''
         plan.verifications.append({
             'utilisateur': utilisateur, 'resolution_du': resolution, 'date': moment,
             'reponse': Verification.OUI if oui else Verification.NON,
             # Un « non » a toujours sa photo ; un « oui » une fois sur deux
-            'photo': not oui or self.hasard.random() < 0.55,
-            'commentaire': self.hasard.choice(textes.VERIFICATIONS_OUI if oui else textes.VERIFICATIONS_NON)
-            if not oui or self.hasard.random() < 0.35 else '',
+            'photo': not oui or hasard.random() < 0.55,
+            'commentaire': commentaire,
             **autres,
         })
 
@@ -1378,6 +1592,7 @@ class Generateur:
                 plan.motif_reouverture = hasard.choice(textes.MOTIFS_FAUX_RESOLU)
                 self.reponse(
                     plan, plan.contestataire, premiere, False, contestation, etat=Verification.RETENUE,
+                    motif_non=hasard.choice(['rien_fait', 'a_moitie', 'mauvais_endroit']),
                     decide_par=self.agents[plan.categorie.pk], date_decision=reouverture,
                     motif_decision=plan.motif_reouverture,
                 )
@@ -1392,6 +1607,7 @@ class Generateur:
         fin_tour = plan.resolution + timedelta(days=JOURS_VERIFICATION)
         recente = plan.resolution > self.fin - timedelta(days=12)
         oui = []
+        ecartee = False
         for invite in invites:
             if hasard.random() > (0.75 if invite is plan.auteur else 0.5):
                 continue
@@ -1399,7 +1615,19 @@ class Generateur:
             if moment >= self.fin:
                 continue
             note = self.note_de_l_auteur(plan) if invite is plan.auteur and hasard.random() < 0.8 else None
-            if recente and not plan.conteste and not plan.faux_resolu and hasard.random() < 0.08:
+            raleur = invite.pk in self.contestataires
+            decision = moment + timedelta(hours=hasard.uniform(4, 48))
+            if (not recente and not ecartee and not plan.faux_resolu and decision < self.fin
+                    and invite.username != COMPTE_VITRINE and hasard.random() < (0.35 if raleur else 0.02)):
+                # Lot 7 : contestation écartée par l'administrateur du service, motif à l'appui
+                ecartee = True
+                note = hasard.choice([1, 2]) if note else None
+                self.reponse(
+                    plan, invite, plan.resolution, False, moment, etat=Verification.ECARTEE, note=note,
+                    decide_par=self.agents[plan.categorie.pk], date_decision=decision,
+                    motif_decision=hasard.choice(textes.MOTIFS_CONTESTATION_ECARTEE),
+                )
+            elif recente and not plan.conteste and not plan.faux_resolu and hasard.random() < (0.5 if raleur else 0.08):
                 plan.conteste = True
                 # Un auteur qui conteste note sévèrement, quand il note
                 note = hasard.choice([1, 2]) if note else None
@@ -1474,6 +1702,12 @@ class Generateur:
             'votes': len(votes), 'commentaires': len(commentaires),
             'notifications': len(self.notifications), 'verifications': len(verifications),
             'contestations': sum(p.conteste for p in plans),
+            # Lot 7 : contestations écartées par le service, simples avis
+            'ecartees': sum(
+                v['reponse'] == Verification.NON and v['etat'] == Verification.ECARTEE and bool(v.get('decide_par'))
+                for p in plans for v in p.verifications
+            ),
+            'avis': sum(bool(v.get('simple_avis')) for p in plans for v in p.verifications),
             'faux_resolus': sum(bool(p.faux_resolu) for p in plans),
             'causes': len(self.causes),
             'identifies': sum(bool(p.identification) for p in plans),
@@ -1499,13 +1733,31 @@ class Generateur:
                     octets = self.image_apres if v['reponse'] == Verification.OUI else self.images_avant[plan.categorie.pk]
                     self.fichiers.append((photo, octets))
                 lignes.append(Verification(signalement=signalement, photo=photo, **v))
-                if v['reponse'] == Verification.NON:
+                if v['reponse'] == Verification.NON and v.get('simple_avis'):
+                    # Lot 7 : simple avis (deux contestations écartées en 90 jours)
+                    self.notifier(
+                        [self.agents[plan.categorie.pk], plan.executant], Notification.CONTESTATION,
+                        f"Avis d'un habitant : « {titre} »",
+                        f"{v['utilisateur'].username} répond que le problème est toujours là, photo à l'appui. "
+                        "Plusieurs de ses contestations ont déjà été refusées : c'est un simple avis, la "
+                        "vérification continue. Transformez-le en contestation si la photo vous convainc.",
+                        signalement, v['date'], gestion=True,
+                    )
+                elif v['reponse'] == Verification.NON:
                     self.notifier(
                         [self.agents[plan.categorie.pk], plan.executant], Notification.CONTESTATION,
                         f"Résolution contestée : « {titre} »",
                         f"Un habitant ({v['utilisateur'].username}) répond que le problème est toujours là, "
                         "photo à l'appui. Confirmez la contestation (le signalement est rouvert) ou refusez-la.",
                         signalement, v['date'], gestion=True,
+                    )
+                if v['reponse'] == Verification.NON and v['etat'] == Verification.ECARTEE and v.get('decide_par'):
+                    # Lot 7 : contestation écartée, l'habitant reçoit le motif
+                    self.notifier(
+                        [v['utilisateur']], Notification.VERIFICATION,
+                        f"Contestation non retenue : « {titre} »",
+                        f"Le service maintient que le problème est réglé. Motif : {v['motif_decision']}",
+                        signalement, v['date_decision'],
                     )
         Verification.objects.bulk_create(lignes, batch_size=1000)
         return lignes
@@ -1891,6 +2143,7 @@ class Command(BaseCommand):
             totaux['points'] = attribuer_points()
             dater_disponibilites()
             totaux['paiements'] = simuler_paiements(generateur)
+            totaux['citoyens'] = simuler_citoyens(generateur)
         generateur.ecrire_photos()
         self.bilan(generateur, plans, totaux)
 
@@ -1917,7 +2170,8 @@ class Command(BaseCommand):
         self.stdout.write(
             f"Est-ce vraiment réparé ? {totaux['verifications']} réponses d'habitants, "
             f"{totaux['faux_resolus']} faux « résolus » démasqués, "
-            f"{totaux['contestations']} contestations à trancher."
+            f"{totaux['contestations']} contestations à trancher, {totaux['ecartees']} contestations écartées, "
+            f"{totaux['avis']} simples avis."
         )
         self.stdout.write(
             f"Dégâts causés par un tiers : {totaux['causes']} causes déclarées, {totaux['identifies']} responsables "
@@ -1935,7 +2189,12 @@ class Command(BaseCommand):
         self.stdout.write(
             f"Rémunération simulée : {p['telephones']} téléphones vérifiés, {p['demandes']} demandes de paiement "
             f"({p['payees']} payées, {p['refusees']} refusées, {p['a_traiter']} à traiter), "
-            f"{gnf(p['verse'])} versés (simulé)."
+            f"{gnf(p['verse'])} versés (simulé), seuil de demande : {Reglages.charger().seuil_points} points."
+        )
+        c = totaux['citoyens']
+        self.stdout.write(
+            f"Citoyens (lot 7) : {c['alertes']} alertes de quartier, {c['suivis']} signalements suivis, "
+            f"{c['notifications']} notifications d'alerte et de suivi, {c['masques']} profils masqués."
         )
         self.stdout.write(self.style.SUCCESS(
             f"{len(plans)} signalements du {generateur.debut:%d/%m/%Y} au {generateur.fin:%d/%m/%Y}. "

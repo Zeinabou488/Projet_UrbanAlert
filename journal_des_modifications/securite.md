@@ -155,7 +155,8 @@ Le détail (preuves, gravité) est dans [bilan-et-audit.md](bilan-et-audit.md) �
 - **Content-Security-Policy** (intégrée à Django 6) :
   - scripts : uniquement ceux servis par le site ;
   - images : le site, les aperçus (`data:`, `blob:`) et les fonds de carte
-    `https://tile.openstreetmap.org` ;
+    `https://tile.openstreetmap.org` et, depuis le lot 7, la photo
+    satellite `https://server.arcgisonline.com` (bouton « Satellite ») ;
   - aucune connexion vers un autre site, aucun `<object>`, aucun affichage
     dans un cadre d'un autre site.
 - Aucune bibliothèque chargée depuis un CDN : Leaflet, Chart.js, les icônes et
@@ -321,3 +322,31 @@ Détail dans [confort-de-la-file.md](confort-de-la-file.md).
 - **Feuille de tournée** : 40 arrêts au plus, seulement des dossiers que le
   compte peut consulter ; le QR code mène à la fiche de gestion, qui exige
   d'être connecté avec un compte du service.
+
+## 15. Citoyens et revue des droits (lot 7)
+
+Détail dans [citoyens-et-revue.md](citoyens-et-revue.md).
+
+- **Droits vérifiés par le serveur**, pas seulement cachés dans
+  l'interface : « Moi aussi », suivre, alertes de quartier et profil public
+  réservés aux habitants (403 code `citoyens`) ; « Je suis sur place »
+  réservé aux agents ; « en cours » et « résolu » refusés à
+  l'administrateur quand le service a un agent actif ; signalement refusé à
+  l'administrateur général.
+- **« Non, c'est toujours là »** : position du téléphone exigée à moins de
+  200 m, motif obligatoire, simple avis après 2 refus en 90 jours, pause de
+  30 jours après 3. Aucun point n'est retiré.
+- **Profil public** : jamais les signalements **anonymes** (ni dans la
+  liste, ni dans les compteurs), jamais l'email ni le téléphone ; 404 pour
+  un compte de service, inactif ou masqué. L'habitant peut masquer son
+  profil.
+- **Recherche rapide** : seulement les signalements que le compte voit
+  déjà (un numéro rejeté ou sensible n'est pas trouvé par un visiteur).
+- **Alertes de quartier** : jamais pour un signalement sensible, jamais par
+  email, 5 quartiers au plus.
+- **Aperçu du lien** (WhatsApp, Facebook) : seulement pour un signalement
+  public ; titre et description échappés (pas d'injection de HTML dans la
+  page) ; aucune donnée sur l'auteur.
+- **Position automatique** : demandée seulement sur téléphone ou si la
+  permission est déjà accordée ; elle ne déplace jamais un repère déjà
+  placé.

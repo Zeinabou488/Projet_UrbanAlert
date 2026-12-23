@@ -44,6 +44,9 @@ class VerificationTests(ApiTestCase):
     def repondre(self, utilisateur, reponse, photo=True, **autres):
         self.client.force_login(utilisateur)
         corps = {'reponse': reponse, **autres}
+        if reponse == 'non':
+            # Lot 7 : « non » encadré, depuis l'endroit du problème, avec un motif
+            corps = {'motif': 'rien_fait', 'latitude': 9.5501, 'longitude': -13.65, **corps}
         if photo:
             corps['photo'] = image_jpeg(800, 600)
         return self.client.post(f'/api/signalements/{self.signalement.pk}/verification/', corps)

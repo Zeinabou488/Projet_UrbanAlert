@@ -123,6 +123,7 @@ enlevé de l'en-tête et de la barre de gestion).
 | `/missions` | **Missions de la ville** (lot 5) : les trois étapes pour participer, onglets « En cours » / « Terminées », une carte par mission (service, jauge d'avancement, bonus, places, jours restants, code), carte des zones en **cercles** (pointillés une fois terminée, clic vers la fiche). Lien dans le menu principal, le menu mobile et le pied de page |
 | `/missions/:code` | Fiche d'une mission : description, types recherchés, zone et signalements validés sur la carte, conditions cochées ou non, **« Prendre une place »**, **« Signaler pour cette mission »** (`/signaler?mission=CODE`), « Libérer ma place », mes envois, bilan. Un code tapé en minuscules ou avec un tiret est corrigé dans l'adresse ; un visiteur est envoyé vers la connexion puis revient |
 | `/certification` | **Signaleur certifié** (citoyens, menu du compte) : statut, avantages, conditions, charte, demande, attestation PDF. Dans **`/signaler`** : cercles bleus des missions où l'on a une place, carte recadrée sur la mission choisie, proposition quand le repère tombe dans un cercle, champ « J'ai un code de mission », alerte si le repère sort du cercle |
+| `/citoyens/:identifiant` | **Profil public** d'un habitant (lot 7) : niveau, points, problèmes résolus et encore ouverts, fiabilité (« bientôt » avant 5 signalements jugés), badges, ses signalements (jamais les anonymes). Lien sur le nom de l'auteur, des commentaires et du classement ; page « Profil introuvable » pour un profil masqué |
 | `/compte/email/:jeton` | Confirmation d'une nouvelle adresse email |
 | `/compte/premier-mot-de-passe` | **Lot 6** : « Choisissez votre mot de passe ». Un compte créé par un administrateur (mot de passe provisoire) y est envoyé par les gardes `motDePasseChoisi` (site public) et `gestionnaire` tant qu'il n'a pas choisi le sien |
 | `/connexion`, `/inscription` | Comptes ; lien pour renvoyer l'email d'activation si besoin |
@@ -195,8 +196,16 @@ des travaux pour « résolu ».
   donc `strict-origin-when-cross-origin` (voir [securite.md](securite.md)).
   Mention obligatoire « © les contributeurs d'OpenStreetMap » sur la carte et
   dans le pied de page.
-- La carte ne sort pas de la zone de Conakry. La molette ne zoome qu'après un
-  clic sur la carte, pour ne pas bloquer le défilement de la page.
+- Lot 7 : on peut se déplacer sur **toute la Guinée** (zoom 7 au plus
+  loin), sans en sortir ; les signalements restent placés dans la zone de
+  Conakry. La carte fixe de l'accueil n'a pas de limite, pour décaler la
+  ville à droite du panneau jaune. La molette ne zoome qu'après un clic sur
+  la carte, pour ne pas bloquer le défilement de la page.
+- Lot 7 : bouton **Plan / Satellite** en haut à droite des cartes
+  interactives (`poserFond` dans `partage/carte.ts`, aussi sur la feuille
+  de tournée) : photo aérienne Esri World Imagery avec les noms des lieux,
+  mention « Imagerie © Esri, Maxar, Earthstar Geographics ». Le choix est
+  gardé dans le navigateur (`localStorage`, clé `ua-fond-carte`).
 - Repères colorés par statut ; les urgences ouvertes pulsent ; les résolus
   sont estompés.
 - **Chargement par zone** : à chaque déplacement (après 250 ms d'arrêt), la
@@ -276,10 +285,10 @@ service. La carte de gestion est dans la barre latérale, entre
   Lot 6 : garde du premier mot de passe (redirection, pas de boucle sur sa
   propre page, visiteurs et comptes ordinaires qui passent) et garde
   `responsable`.
-- `frontend/src/app/pages/signalements/verification.spec.ts` : 4 tests du
+- `frontend/src/app/pages/signalements/verification.spec.ts` : 6 tests du
   bloc « Est-ce vraiment réparé ? » (« non » sans photo n'envoie rien,
   étoiles réservées à l'auteur, envoi de la réponse, rappel après la
-  réponse).
+  réponse ; lot 7 : simple avis annoncé, « non » en pause désactivé).
 - `frontend/src/app/pages/compte/portefeuille.spec.ts` : 2 tests du
   portefeuille (sans téléphone vérifié, pas de formulaire mais le code du
   SMS simulé s'affiche ; demande sous le seuil impossible, demande
@@ -403,3 +412,35 @@ service. La carte de gestion est dans la barre latérale, entre
   sans rien casser.
 - Dans un onglet en arrière-plan, le navigateur met les animations en pause :
   les compteurs finissent leur course quand on revient sur l'onglet.
+
+## 11. Lot 7 : citoyens (récapitulatif)
+
+Détail dans [citoyens-et-revue.md](citoyens-et-revue.md).
+
+- **Recherche rapide** (`partage/recherche-rapide.ts`) : loupe dans
+  l'en-tête, touche « / » ou Ctrl+K ; fenêtre `<dialog>` native, attente
+  de 220 ms entre deux frappes, flèches haut / bas, Entrée ouvre le
+  signalement d'un numéro ou la liste filtrée. Pour lui faire de la place,
+  l'en-tête passe au **menu ☰ dès 1 020 pixels** (avant : 900) : entre 900
+  et 1 020, « Se connecter » sortait de l'écran.
+- **Fiche d'un signalement** : bouton **Suivre / Ne plus suivre** (ou « Vous
+  suivez ce signalement d'office »), partage **WhatsApp**, **Facebook**,
+  **Copier le lien** et menu de partage du téléphone ; noms cliquables vers
+  le profil public ; badge du service sur les commentaires des équipes ;
+  « Non, c'est toujours là » avec la position, le motif et la règle
+  annoncée (simple avis, pause).
+- **Liste des signalements** : bouton **Près de moi** (100 m, 500 m, 1 km,
+  cercle sur la carte, distance sur chaque fiche), filtre **quartier**
+  (après la commune), statut « **En attente ou en cours** ». L'adresse
+  `/signalements?pres=1&statut=ouverts` lance « Près de moi » à
+  l'ouverture (lien « Déjà signalé ? » du formulaire).
+- **Formulaire « Signaler »** : position demandée à l'ouverture sur
+  téléphone, ou si elle est déjà autorisée ; un repère déjà placé n'est
+  jamais déplacé.
+- **Mon profil** sur deux colonnes, avec les rubriques **Signalements
+  suivis** (`pages/compte/suivis.ts`) et **Alertes de quartier**
+  (`pages/compte/alertes-quartier.ts`), et la case « Profil public » dans
+  Informations ; « Ce que deviennent vos points » dans Mes points.
+- **Gestion** : « Confier à… » classe les agents du moins chargé au plus
+  chargé (`libelleAgent` dans `pages/gestion/barre-selection.ts`).
+- **Accueil** : encadré jaune collé à gauche, ville entière à sa droite.

@@ -204,20 +204,25 @@ def signalements(request):
         return resultats
     resultats = form.ordonner(avec_details(resultats))
     page, pagination = paginer(request, resultats, SIGNALEMENTS_PAR_PAGE)
+    # Lot 7 : « près de moi » donne la distance de chaque résultat
+    ecarts = getattr(form, 'ecarts', None) or {}
     return JsonResponse({
-        'resultats': [ser.resume_signalement(s) for s in page],
+        'resultats': [
+            {**ser.resume_signalement(s), **({'distance_m': ecarts[s.pk]} if s.pk in ecarts else {})}
+            for s in page
+        ],
         'pagination': pagination,
     })
 
 
 def soumettre(request):
     """Nouveau signalement (citoyen connecté ou visiteur anonyme)."""
-    # Les membres des services suivent et traitent les signalements de leur
-    # service : ils n'en créent pas (l'administrateur général, lui, le peut)
-    if request.user.is_authenticated and request.user.est_membre_service:
+    # Les services et l'administration suivent et traitent les signalements :
+    # ils n'en créent pas (lot 7 : l'administrateur général non plus)
+    if request.user.is_authenticated and request.user.est_gestionnaire:
         return erreur(
-            "Les comptes des services suivent et traitent les signalements : "
-            "ils n'en créent pas.", 403, 'interdit',
+            "Les comptes des services et de l'administration suivent et traitent "
+            "les signalements : ils n'en créent pas.", 403, 'interdit',
         )
     form = SignalementForm(request.POST, request.FILES, utilisateur=request.user)
     try:
@@ -393,6 +398,14 @@ def proches(request):
     })
 
 
+def suivi_du_detail(signalement, utilisateur):
+    """Lot 7 : bloc « Suivre » (rien sur un signalement rejeté ou sensible)."""
+    from .vues_citoyens import etat_suivi
+    if signalement.statut.code == STATUT_REJETE or signalement.sous_categorie.sensible:
+        return None
+    return etat_suivi(signalement, utilisateur)
+
+
 @api('GET')
 def detail(request, pk):
     # Rejetés et sensibles : visibles seulement par l'auteur, le service et l'administration
@@ -411,13 +424,16 @@ def detail(request, pk):
         ),
         'est_auteur': est_auteur,
         'a_vote': a_vote,
-        # L'auteur ne peut pas soutenir son propre signalement
+        # L'auteur ne peut pas soutenir son propre signalement ; lot 7 : seuls
+        # les habitants confirment (pas les services ni l'administration)
         'peut_voter': (
-            utilisateur.is_authenticated and not est_auteur
+            utilisateur.is_authenticated and gagne_des_points(utilisateur) and not est_auteur
             and signalement.statut.code != STATUT_REJETE
             and not signalement.sous_categorie.sensible
         ),
         'peut_gerer': peut_gerer,
+        # Lot 7 : « Suivre » (habitants ; l'auteur et les soutiens suivent déjà)
+        'suivi': suivi_du_detail(signalement, utilisateur),
     })
 
 
@@ -453,6 +469,11 @@ def voter(request, pk):
     le vote en double est refusé par la base et traité comme déjà fait.
     """
     signalement = get_object_or_404(Signalement.objects.publics(), pk=pk)
+    if not gagne_des_points(request.user):
+        return erreur(
+            "Ce sont les habitants qui confirment un signalement : les comptes des "
+            "services et de l'administration ne le font pas.", 403, 'citoyens',
+        )
     if limite_atteinte('votes', request.user.pk, VOTES_MAX_PAR_MINUTE):
         return erreur("Trop de votes en peu de temps. Réessayez dans une minute.", 429, 'limite')
     compter('votes', request.user.pk, 60)
@@ -497,6 +518,9 @@ def verifier(request, pk):
             signalement, request.user, request.POST.get('reponse', ''), photo=photo,
             commentaire=request.POST.get('commentaire', ''),
             note=int(note) if note.isdigit() else None,
+            # Lot 7 : « non » encadré (motif, position du téléphone)
+            motif=request.POST.get('motif', ''),
+            latitude=request.POST.get('latitude'), longitude=request.POST.get('longitude'),
         )
     except ReponseRefusee as e:
         return erreur(str(e), 400, 'verification')

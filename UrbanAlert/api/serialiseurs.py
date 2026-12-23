@@ -71,6 +71,8 @@ def utilisateur_public(utilisateur):
         'initiales': initiales(utilisateur.username),
         'photo': url_fichier(utilisateur.photo_profil),
         'niveau': niveau_public(utilisateur),
+        # Lot 7 : le nom mène à son profil public (habitants qui l'ont laissé public)
+        'profil': utilisateur.profil_public and gagne_des_points(utilisateur),
     }
 
 
@@ -100,6 +102,7 @@ def utilisateur_session(utilisateur):
         'mot_de_passe_provisoire': utilisateur.mot_de_passe_provisoire,
         'service': service_de(utilisateur),
         'recevoir_emails': utilisateur.recevoir_emails,
+        'profil_public': utilisateur.profil_public,
         'notifications_non_lues': utilisateur.notifications.filter(lue=False).count(),
         'date_creation': date_iso(utilisateur.date_creation),
         # Points et niveau : citoyens seulement (les services n'en gagnent pas)
@@ -357,6 +360,19 @@ def etape_historique(h, gestion=False):
     }
 
 
+def equipe_de(utilisateur):
+    """
+    Lot 7 : badge d'un compte de service ou de l'administration à côté de
+    son nom (commentaires), pour qu'on sache que c'est le service qui parle.
+    """
+    if utilisateur.est_administrateur:
+        return "Administration UrbanAlert"
+    if not utilisateur.est_membre_service:
+        return None
+    service = utilisateur.service.service or utilisateur.service.nom
+    return f"{service} · {'administrateur' if utilisateur.est_admin_service else 'agent'}"
+
+
 def commentaire(c, utilisateur, signalement=None, gestion=False, identite=False):
     """
     Commentaire. Si l'auteur d'un signalement anonyme le commente, il
@@ -373,6 +389,7 @@ def commentaire(c, utilisateur, signalement=None, gestion=False, identite=False)
         'id': c.pk,
         'auteur': auteur_affiche,
         'de_l_auteur': de_l_auteur,
+        'equipe': equipe_de(c.utilisateur),
         'contenu': c.contenu,
         'date': date_iso(c.date_commentaire),
         'est_a_moi': utilisateur.is_authenticated and c.utilisateur_id == utilisateur.pk,
@@ -393,7 +410,9 @@ def detail_signalement(s, utilisateur, gestion=False, identite=False):
       nom des agents dans l'historique)
     - identite : l'administrateur général voit l'auteur d'un signalement anonyme
     """
-    commentaires = s.commentaires.select_related('utilisateur').order_by('date_commentaire')
+    commentaires = s.commentaires.select_related(
+        'utilisateur__role', 'utilisateur__service'
+    ).order_by('date_commentaire')
     if not gestion:
         commentaires = commentaires.filter(est_modere=False)
     historique = s.historiques.select_related(
@@ -587,6 +606,8 @@ def verification_publique(s, utilisateur):
     connecte = utilisateur.is_authenticated
     ma = next((r for r in reponses if connecte and r.utilisateur_id == utilisateur.pk), None)
     ids = v.invites(s) if connecte else []
+    peut_repondre = connecte and v.raison_de_refus(s, utilisateur, ids) is None
+    regle = v.regle_du_non(utilisateur) if peut_repondre else None
     return {
         'etat': 'confirmee' if s.date_confirmation else 'contestee' if s.conteste else 'en_cours',
         'fin': date_iso(v.fin_verification(s)),
@@ -596,12 +617,25 @@ def verification_publique(s, utilisateur):
         'ma_reponse': {
             'reponse': ma.reponse, 'date': date_iso(ma.date), 'etat': ma.etat,
             'avec_photo': bool(ma.photo), 'note': ma.note,
+            'simple_avis': ma.simple_avis,
+            'motif_decision': ma.motif_decision if ma.decide_par_id else '',
         } if ma else None,
-        'peut_repondre': connecte and v.raison_de_refus(s, utilisateur, ids) is None,
+        'peut_repondre': peut_repondre,
+        # Lot 7 : « non » encadré
+        'regle_non': {
+            'mode': regle['mode'], 'jusqu_au': date_iso(regle['jusqu_au']),
+            'rayon_m': v.RAYON_NON_M,
+            'motifs': [{'code': c, 'libelle': l} for c, l in Verification.MOTIFS_NON],
+        } if regle else None,
         'invite': connecte and utilisateur.pk in ids,
         'est_auteur': connecte and s.utilisateur_id == utilisateur.pk,
         'points_photo': POINTS_VERIFICATION,
     }
+
+
+def historique_des_non(utilisateur):
+    from interactions.verifications import historique_des_non as historique
+    return historique(utilisateur)
 
 
 def verification_gestion(v, signalement, identite):
@@ -620,6 +654,11 @@ def verification_gestion(v, signalement, identite):
         'etat': v.etat,
         'date': date_iso(v.date),
         'tour_actuel': v.resolution_du == signalement.date_resolution,
+        # Lot 7 : « non » encadré (motif, distance vérifiée, simple avis, historique)
+        'motif_non': v.get_motif_non_display() if v.motif_non else '',
+        'distance_m': v.distance_m,
+        'simple_avis': v.simple_avis,
+        'historique': historique_des_non(v.utilisateur) if v.reponse == 'non' else None,
         'decision': {
             'par': v.decide_par.username if v.decide_par_id else None,
             'date': date_iso(v.date_decision),

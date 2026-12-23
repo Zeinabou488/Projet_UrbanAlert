@@ -133,8 +133,8 @@ class DroitsAgentTests(BaseEquipe):
         self.assertIsNone(self.recharger().pris_en_charge_par)
 
     def test_un_agent_ne_rouvre_que_ce_qu_il_a_resolu(self):
-        self.statut(self.chef, 'en_cours')
-        self.statut(self.chef, 'resolu', note='Fait', photos=image_jpeg())
+        self.statut(self.agent2, 'en_cours')
+        self.assertEqual(self.statut(self.agent2, 'resolu', note='Fait', photos=image_jpeg()).status_code, 200)
         reponse = self.statut(self.agent1, 'en_cours', note='Pas fini')
         self.assertEqual(reponse.status_code, 403)
         self.assertEqual(self.recharger().statut.code, 'resolu')
@@ -170,8 +170,10 @@ class AttributionTests(BaseEquipe):
         self.assertEqual(reponse.status_code, 200, reponse.content)
         fiche = reponse.json()
         self.assertTrue(fiche['peut_administrer'])
-        # On ne confie qu'à des agents (pas à l'administrateur lui-même)
-        self.assertEqual([m['id'] for m in fiche['membres']], [self.agent1.pk, self.agent2.pk])
+        # On ne confie qu'à des agents (pas à l'administrateur lui-même) ; lot 7 :
+        # classés du moins chargé au plus chargé (Aminata a maintenant un dossier proposé)
+        self.assertEqual([m['id'] for m in fiche['membres']], [self.agent2.pk, self.agent1.pk])
+        self.assertEqual(fiche['membres'][1]['proposes'], 1)
         self.assertIsNone(self.recharger().pris_en_charge_par)
         self.assertEqual(self.signalement.propose_a, self.agent1)
         recu = Notification.objects.get(destinataire=self.agent1, type=Notification.ATTRIBUTION)
@@ -319,7 +321,8 @@ class ContestationTests(BaseEquipe):
         self.client.force_login(self.voisin)
         reponse = self.client.post(
             f'/api/signalements/{self.signalement.pk}/verification/',
-            {'reponse': 'non', 'photo': image_jpeg(800, 600), 'commentaire': 'Toujours là'},
+            {'reponse': 'non', 'photo': image_jpeg(800, 600), 'commentaire': 'Toujours là',
+             'motif': 'rien_fait', **PRES},
         )
         self.assertEqual(reponse.status_code, 200, reponse.content)
         self.assertTrue(self.recharger().conteste)
@@ -343,6 +346,8 @@ class ContestationTests(BaseEquipe):
         self.assertEqual(self.recharger().statut.code, 'en_cours')
 
     def test_resolu_par_l_administrateur_du_service_l_administrateur_general_tranche(self):
+        # Lot 7 : l'administrateur du service ne clôt lui-même que sans agent actif
+        Utilisateur.objects.filter(pk__in=[self.agent1.pk, self.agent2.pk]).update(is_active=False)
         self.resoudre_puis_contester(self.chef)
         self.client.force_login(self.chef)
         self.assertFalse(self.client.get(self.url()).json()['peut_trancher'])

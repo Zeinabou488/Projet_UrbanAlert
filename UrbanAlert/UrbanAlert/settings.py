@@ -274,8 +274,8 @@ SECURE_CSP = {
     'script-src': [CSP.SELF, CSP.NONCE],
     # Styles des composants Angular et de Leaflet, injectés dans la page
     'style-src': [CSP.SELF, CSP.UNSAFE_INLINE],
-    # Fonds de carte OpenStreetMap + aperçu des photos (data:/blob:)
-    'img-src': [CSP.SELF, 'data:', 'blob:', 'https://tile.openstreetmap.org'],
+    # Fonds de carte OpenStreetMap et satellite Esri (lot 7) + aperçu des photos (data:/blob:)
+    'img-src': [CSP.SELF, 'data:', 'blob:', 'https://tile.openstreetmap.org', 'https://server.arcgisonline.com'],
     'font-src': [CSP.SELF],
     'connect-src': [CSP.SELF],
     # Lot 4 bis : aperçu de la vidéo choisie avant l'envoi (blob:) et lecture des vidéos

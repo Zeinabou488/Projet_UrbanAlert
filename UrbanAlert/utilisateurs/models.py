@@ -196,6 +196,10 @@ class Utilisateur(AbstractUser):
     # dans le site restent toujours actives.
     recevoir_emails = models.BooleanField(default=True)
 
+    # Lot 7 : profil public d'un citoyen (niveau, fiabilité, badges,
+    # signalements résolus non anonymes). Il peut le masquer.
+    profil_public = models.BooleanField(default=True)
+
     # Lot 4 (rémunération) : numéro confirmé par un code reçu par SMS
     # (simulé en local). Un numéro ne peut être vérifié que sur un seul
     # compte : c'est lui qui reçoit les paiements.

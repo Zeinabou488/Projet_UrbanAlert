@@ -1,19 +1,20 @@
 // ==========================================
-// MES POINTS (profil d'un citoyen) : total, niveau et ce qu'il faut pour
-// le suivant, fiabilité, série de semaines, badges, barème et historique.
-// Les notifications « +25 points » mènent ici (/profil#points).
+// MES POINTS (profil d'un citoyen), en quatre parties que la page profil
+// affiche une à une (lot 7) :
+// - resume : total, niveau et ce qu'il faut pour le suivant, fiabilité,
+//   série, et le lien avec le portefeuille (points gagnés = disponibles +
+//   en attente + demandés + déjà payés) ;
+// - badges ; historique des points ; bareme : comment gagner des points.
+// Les données sont chargées par la page profil.
 // Règles : UrbanAlert/points/services.py (aucun point n'est jamais retiré).
 // ==========================================
 
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
 
-import { Api } from '../../core/api';
 import { MesPoints } from '../../core/modeles';
-import { Session } from '../../core/session';
-import { MessageErreur, PaginationComposant } from '../../partage/elements';
+import { PaginationComposant } from '../../partage/elements';
 import { Icone } from '../../partage/icone';
 import { BadgeNiveau } from '../../partage/niveau';
 import { DateLonguePipe } from '../../partage/outils';
@@ -30,26 +31,19 @@ const ICONES_BADGES: Record<string, string> = {
   verificateur: 'double-coche',
 };
 
+export type PartiePoints = 'resume' | 'badges' | 'historique' | 'bareme';
+
 @Component({
   selector: 'ua-mes-points',
-  imports: [RouterLink, DecimalPipe, MessageErreur, PaginationComposant, Icone, BadgeNiveau, DateLonguePipe],
+  imports: [RouterLink, DecimalPipe, PaginationComposant, Icone, BadgeNiveau, DateLonguePipe],
   template: `
-    <section id="points" class="panneau points" aria-labelledby="titre-points">
-      <div class="tete">
-        <h2 id="titre-points">Mes points</h2>
-        <span class="liens-tete">
-          <a routerLink="/portefeuille" class="lien-classement"><ua-icone nom="portefeuille" [taille]="16" />Mon portefeuille</a>
-          <a routerLink="/classement" class="lien-classement"><ua-icone nom="trophee" [taille]="16" />Voir le classement</a>
-        </span>
-      </div>
-
-      @if (erreur()) {
-        <ua-erreur [message]="erreur()" (reessayer)="charger(page())" />
-      } @else if (d(); as d) {
+    @let d = donnees();
+    @switch (partie()) {
+      @case ('resume') {
         <div class="resume">
           <p class="total">
             <strong class="chiffres">{{ d.points | number }}</strong>
-            <span>{{ d.points === 1 || d.points === -1 ? 'point' : 'points' }}</span>
+            <span>{{ d.points === 1 || d.points === -1 ? 'point gagné' : 'points gagnés' }} au total</span>
           </p>
           <div class="progression">
             <ua-niveau [niveau]="d.niveau" />
@@ -75,6 +69,35 @@ const ICONES_BADGES: Record<string, string> = {
           </div>
         </div>
 
+        @if (d.portefeuille; as p) {
+          <section class="pont" aria-labelledby="titre-pont">
+            <h3 id="titre-pont">Ce que deviennent vos points</h3>
+            <p class="equation">
+              <span><strong class="chiffres">{{ p.gagnes | number }}</strong> gagnés</span>
+              <span class="signe">=</span>
+              <span data-part="disponibles"><strong class="chiffres">{{ p.disponibles | number }}</strong> disponibles</span>
+              <span class="signe">+</span>
+              <span data-part="en_attente"><strong class="chiffres">{{ p.en_attente | number }}</strong> en attente</span>
+              @if (p.reserves) { <span class="signe">+</span><span data-part="reserves"><strong class="chiffres">{{ p.reserves | number }}</strong> demandés</span> }
+              @if (p.payes) { <span class="signe">+</span><span data-part="payes"><strong class="chiffres">{{ p.payes | number }}</strong> déjà payés</span> }
+            </p>
+            <ul class="explications">
+              <li data-part="disponibles"><i aria-hidden="true"></i>
+                <span><strong>Disponibles</strong> : vous pouvez les changer dès maintenant. {{ p.disponibles | number }} points
+                  × {{ p.valeur_point | number }} GNF = <strong class="chiffres">{{ p.disponibles_gnf | number }} GNF</strong>.</span></li>
+              <li data-part="en_attente"><i aria-hidden="true"></i>
+                <span><strong>En attente</strong> : ils deviennent disponibles quand les habitants confirment la réparation (7 jours au plus).</span></li>
+              @if (p.reserves) {
+                <li data-part="reserves"><i aria-hidden="true"></i><span><strong>Demandés</strong> : réservés par votre demande de paiement en cours.</span></li>
+              }
+              @if (p.payes) {
+                <li data-part="payes"><i aria-hidden="true"></i><span><strong>Déjà payés</strong> : {{ p.verse_gnf | number }} GNF reçus.</span></li>
+              }
+            </ul>
+            <a routerLink="/portefeuille" class="btn btn-contour btn-sm"><ua-icone nom="portefeuille" [taille]="16" />Ouvrir mon portefeuille</a>
+          </section>
+        }
+
         <dl class="chiffres-cles">
           <div>
             <dt><ua-icone nom="cercle-coche" [taille]="16" />Problèmes résolus</dt>
@@ -98,13 +121,16 @@ const ICONES_BADGES: Record<string, string> = {
               {{ d.serie.en_cours }} {{ d.serie.en_cours > 1 ? 'semaines' : 'semaine' }}
             </dd>
             <dd class="detail">
-              @if (d.serie.record > d.serie.en_cours) { record : {{ d.serie.record }} · }
+              @if (d.serie.record > d.serie.en_cours) { record : {{ d.serie.record }}, }
               +{{ d.bareme.serie }} toutes les {{ d.bareme.semaines_serie }}
             </dd>
           </div>
         </dl>
+      }
 
-        <h3 class="sous-titre">Badges <span class="compte">{{ badgesObtenus() }} sur {{ d.badges.length }}</span></h3>
+      @case ('badges') {
+        <p class="intro">{{ badgesObtenus() }} badge{{ badgesObtenus() > 1 ? 's' : '' }} obtenu{{ badgesObtenus() > 1 ? 's' : '' }} sur {{ d.badges.length }}.
+          Chaque badge récompense une façon d'aider la ville.</p>
         <ul class="badges">
           @for (b of d.badges; track b.code) {
             <li [class.obtenu]="b.obtenu" [attr.data-badge]="b.code">
@@ -125,34 +151,10 @@ const ICONES_BADGES: Record<string, string> = {
             </li>
           }
         </ul>
+      }
 
-        <details class="bareme">
-          <summary>Comment gagner des points</summary>
-          <ul>
-            <li><span>Problème résolu, priorité faible</span><strong class="chiffres">+{{ d.bareme.faible }}</strong></li>
-            <li><span>Problème résolu, priorité moyenne</span><strong class="chiffres">+{{ d.bareme.moyen }}</strong></li>
-            <li><span>Problème résolu, priorité élevée</span><strong class="chiffres">+{{ d.bareme.eleve }}</strong></li>
-            <li><span>Classé « urgence » par le service</span><strong class="chiffres">+{{ d.bareme.urgence }}</strong></li>
-            <li><span>Quartier peu signalé ce mois-là</span><strong class="chiffres">× 1,5</strong></li>
-            <li><span>Signalement jugé exemplaire par le service</span><strong class="chiffres">+{{ d.bareme.exemplaire }}</strong></li>
-            <li><span>Parmi les {{ d.bareme.confirmations }} premiers à confirmer un problème, une fois résolu</span><strong class="chiffres">+{{ d.bareme.confirmation }}</strong></li>
-            <li><span>{{ d.bareme.semaines_serie }} semaines de suite avec un problème résolu</span><strong class="chiffres">+{{ d.bareme.serie }}</strong></li>
-            <li><span>Réparation vérifiée avec une photo, une fois confirmée</span><strong class="chiffres">+{{ d.bareme.verification }}</strong></li>
-            <li><span>Faux « résolu » démasqué : le service vous donne raison</span><strong class="chiffres">+{{ d.bareme.faux_resolu }}</strong></li>
-            <li><span>Signalement décisif : grâce à vous, le service identifie le responsable d'un dégât</span><strong class="chiffres">+{{ d.bareme.decisif }}</strong></li>
-            <li><span>Signalement validé pour une <a routerLink="/missions">mission</a> : bonus fixé par le service</span><strong class="chiffres">+{{ d.bareme.mission_min }} à {{ d.bareme.mission_max }}</strong></li>
-            <li><span>Signaleur certifié : chaque problème résolu compte une fois et demie (sans cumul avec un quartier peu couvert)</span><strong class="chiffres">× 1,5</strong></li>
-            <li><span>Chaque nouveau niveau</span><strong class="chiffres">+{{ bonusNiveaux() }}</strong></li>
-          </ul>
-          <p class="aide">
-            Aucun point n'est jamais retiré : un rejet ou un doublon ne coûte rien. Si un signalement est retiré du site
-            (faux ou abusif), seuls les points qu'il avait rapportés sont annulés. La priorité est fixée par le service, et un
-            signalement ne rapporte qu'une fois, même s'il est rouvert.
-          </p>
-        </details>
-
+      @case ('historique') {
         @if (d.historique.length) {
-          <h3 class="sous-titre">Historique</h3>
           <ol class="historique" [attr.aria-busy]="chargement()">
             @for (m of d.historique; track m.id) {
               <li [attr.data-motif]="m.motif">
@@ -168,21 +170,47 @@ const ICONES_BADGES: Record<string, string> = {
               </li>
             }
           </ol>
-          <ua-pagination [page]="d.pagination.page" [pages]="d.pagination.pages" (changer)="charger($event)" />
+          <ua-pagination [page]="d.pagination.page" [pages]="d.pagination.pages" (changer)="page.emit($event)" />
+        } @else {
+          <p class="intro">Aucun point pour l'instant. Votre premier signalement résolu vous en rapportera.</p>
         }
-      } @else {
-        <div class="squelette" style="height: 132px; border-radius: var(--r-m); margin-top: 1.1rem"></div>
       }
-    </section>
+
+      @case ('bareme') {
+        <p class="intro">
+          Les points récompensent les signalements utiles. Ils arrivent quand le service a résolu le problème, et deviennent
+          disponibles dans votre portefeuille quand les habitants confirment la réparation.
+        </p>
+        <ul class="bareme">
+          <li><span>Problème résolu, priorité faible</span><strong class="chiffres">+{{ d.bareme.faible }}</strong></li>
+          <li><span>Problème résolu, priorité moyenne</span><strong class="chiffres">+{{ d.bareme.moyen }}</strong></li>
+          <li><span>Problème résolu, priorité élevée</span><strong class="chiffres">+{{ d.bareme.eleve }}</strong></li>
+          <li><span>Classé « urgence » par le service</span><strong class="chiffres">+{{ d.bareme.urgence }}</strong></li>
+          <li><span>Quartier peu signalé ce mois-là</span><strong class="chiffres">× 1,5</strong></li>
+          <li><span>Signalement jugé exemplaire par le service</span><strong class="chiffres">+{{ d.bareme.exemplaire }}</strong></li>
+          <li><span>Parmi les {{ d.bareme.confirmations }} premiers à confirmer un problème, une fois résolu</span><strong class="chiffres">+{{ d.bareme.confirmation }}</strong></li>
+          <li><span>{{ d.bareme.semaines_serie }} semaines de suite avec un problème résolu</span><strong class="chiffres">+{{ d.bareme.serie }}</strong></li>
+          <li><span>Réparation vérifiée avec une photo, une fois confirmée</span><strong class="chiffres">+{{ d.bareme.verification }}</strong></li>
+          <li><span>Faux « résolu » démasqué : le service vous donne raison</span><strong class="chiffres">+{{ d.bareme.faux_resolu }}</strong></li>
+          <li><span>Signalement décisif : grâce à vous, le service identifie le responsable d'un dégât</span><strong class="chiffres">+{{ d.bareme.decisif }}</strong></li>
+          <li><span>Signalement validé pour une <a routerLink="/missions">mission</a> : bonus fixé par le service</span><strong class="chiffres">+{{ d.bareme.mission_min }} à {{ d.bareme.mission_max }}</strong></li>
+          <li><span><a routerLink="/certification">Signaleur certifié</a> : chaque problème résolu compte une fois et demie (sans cumul avec un quartier peu couvert)</span><strong class="chiffres">× 1,5</strong></li>
+          <li><span>Chaque nouveau niveau</span><strong class="chiffres">+{{ bonusNiveaux() }}</strong></li>
+        </ul>
+        <p class="aide regles">
+          Aucun point n'est jamais retiré : un rejet ou un doublon ne coûte rien. Si un signalement est retiré du site
+          (faux ou abusif), seuls les points qu'il avait rapportés sont annulés. La priorité est fixée par le service, et un
+          signalement ne rapporte qu'une fois, même s'il est rouvert. Chaque point disponible vaut
+          {{ d.portefeuille?.valeur_point ?? 10 }} GNF dans votre portefeuille.
+        </p>
+      }
+    }
   `,
   styles: `
-    .points { padding: clamp(1.25rem, 0.9rem + 1.5vw, 1.9rem); scroll-margin-top: calc(var(--entete, 64px) + 1rem); }
-    .tete { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
-    h2 { font-size: var(--t-lg); }
-    .liens-tete { display: inline-flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; }
-    .lien-classement { display: inline-flex; align-items: center; gap: 0.35rem; font-size: var(--t-sm); font-weight: 700; }
+    :host { display: block; }
+    .intro { color: var(--texte-2); font-size: var(--t-sm); max-width: 62ch; }
 
-    .resume { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 1.25rem 1.75rem; margin-top: 1.1rem; }
+    .resume { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 1.25rem 1.75rem; }
     .total { display: flex; flex-direction: column; line-height: 1; }
     .total strong { font-size: var(--t-3xl); font-weight: 800; color: var(--encre); letter-spacing: -0.02em; }
     .total span { margin-top: 0.3rem; color: var(--texte-2); font-size: var(--t-sm); font-weight: 600; }
@@ -191,9 +219,24 @@ const ICONES_BADGES: Record<string, string> = {
     .piste span { display: block; height: 100%; min-width: 4px; border-radius: 5px; background: var(--mangrove);
       transition: width var(--d-long) var(--ease-sortie); }
 
-    /* Trois chiffres en une bande, séparés par un filet (pas trois cartes) */
-    .chiffres-cles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 1.4rem 0 0;
-      border-block: 1px solid var(--trait); }
+    /* Le pont vers le portefeuille : une égalité lisible d'un coup d'œil */
+    .pont { margin-top: 1.4rem; padding: 1rem 1.1rem; border-radius: var(--r-m); background: var(--surface-2); }
+    .pont h3 { font-size: var(--t-md); }
+    .equation { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 0.6rem; margin-top: 0.6rem; font-size: var(--t-sm); color: var(--texte-2); }
+    .equation strong { font-size: var(--t-lg); color: var(--encre); }
+    .equation [data-part='disponibles'] strong { color: var(--mangrove-texte); }
+    .equation [data-part='en_attente'] strong { color: var(--ambre-texte); }
+    .signe { color: var(--texte-3); font-weight: 700; }
+    .explications { list-style: none; margin: 0.7rem 0 0.9rem; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; font-size: var(--t-sm); color: var(--texte-2); }
+    .explications li { display: flex; gap: 0.55rem; align-items: baseline; }
+    .explications i { flex-shrink: 0; width: 10px; height: 10px; border-radius: 3px; background: var(--texte-3); transform: translateY(1px); }
+    .explications [data-part='disponibles'] i { background: var(--mangrove); }
+    .explications [data-part='en_attente'] i { background: var(--signal); }
+    .explications [data-part='reserves'] i { background: var(--lagune); }
+    .explications [data-part='payes'] i { background: var(--encre); }
+    .explications strong { color: var(--encre); }
+
+    .chiffres-cles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 1.4rem 0 0; border-block: 1px solid var(--trait); }
     .chiffres-cles > div { padding: 0.9rem 1rem; border-left: 1px solid var(--trait); min-width: 0; }
     .chiffres-cles > div:first-child { border-left: 0; padding-left: 0; }
     .chiffres-cles dt { display: flex; align-items: center; gap: 0.35rem; color: var(--texte-2); font-size: var(--t-xs); font-weight: 700; }
@@ -205,10 +248,7 @@ const ICONES_BADGES: Record<string, string> = {
     .chiffres-cles .attente { margin-top: 0.35rem; font-size: var(--t-sm); font-weight: 650; color: var(--texte-2); }
     .chiffres-cles .detail { margin-top: 0.15rem; color: var(--texte-3); font-size: var(--t-xs); }
 
-    .sous-titre { display: flex; align-items: baseline; gap: 0.6rem; margin-top: 1.5rem; font-size: var(--t-md); }
-    .compte { color: var(--texte-3); font-size: var(--t-xs); font-weight: 650; }
-
-    .badges { list-style: none; margin: 0.7rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.6rem 1.25rem; }
+    .badges { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.6rem 1.25rem; }
     .badges li { display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.35rem 0; }
     .medaillon { flex-shrink: 0; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
       border: 1.5px dashed var(--trait-fort, var(--trait)); color: var(--texte-3); background: var(--surface); }
@@ -224,14 +264,12 @@ const ICONES_BADGES: Record<string, string> = {
     .avance i { display: block; height: 100%; min-width: 2px; background: var(--texte-3); border-radius: 2px; }
     .date { color: var(--texte-3); }
 
-    .bareme { margin-top: 1.4rem; border: 1.5px solid var(--trait); border-radius: var(--r-m); }
-    .bareme summary { padding: 0.75rem 1rem; font-weight: 700; cursor: pointer; }
-    .bareme ul { list-style: none; margin: 0; padding: 0 1rem; }
-    .bareme li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.45rem 0; border-top: 1px solid var(--trait); font-size: var(--t-sm); }
+    .bareme { list-style: none; margin: 1rem 0 0; padding: 0; border-top: 1px solid var(--trait); }
+    .bareme li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.55rem 0; border-bottom: 1px solid var(--trait); font-size: var(--t-sm); }
     .bareme li strong { flex-shrink: 0; color: var(--mangrove-texte); }
-    .bareme .aide { padding: 0.6rem 1rem 0.9rem; }
+    .regles { margin-top: 0.9rem; max-width: 70ch; }
 
-    .historique { list-style: none; margin: 0.6rem 0 0; padding: 0; }
+    .historique { list-style: none; margin: 0; padding: 0; }
     .historique[aria-busy='true'] { opacity: 0.6; }
     .historique li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.7rem 0; border-top: 1px solid var(--trait); }
     .historique li:first-child { border-top: 0; }
@@ -253,47 +291,23 @@ const ICONES_BADGES: Record<string, string> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MesPointsComposant {
-  private readonly api = inject(Api);
-  private readonly session = inject(Session);
+  readonly donnees = input.required<MesPoints>();
+  readonly partie = input<PartiePoints>('resume');
+  readonly chargement = input(false);
+  readonly page = output<number>();
 
-  protected readonly d = signal<MesPoints | null>(null);
-  protected readonly page = signal(1);
-  protected readonly chargement = signal(false);
-  protected readonly erreur = signal('');
-
-  protected readonly badgesObtenus = computed(() => this.d()?.badges.filter((b) => b.obtenu).length ?? 0);
+  protected readonly badgesObtenus = computed(() => this.donnees().badges.filter((b) => b.obtenu).length);
   /** « +5 à +50 » : bonus du premier et du dernier niveau */
   protected readonly bonusNiveaux = computed(() => {
-    const bonus = (this.d()?.niveaux ?? []).map((n) => n.bonus).filter((b) => b > 0);
+    const bonus = this.donnees().niveaux.map((n) => n.bonus).filter((b) => b > 0);
     return bonus.length ? `${bonus[0]} à ${bonus[bonus.length - 1]}` : '';
   });
   protected readonly bonusSuivant = computed(() => {
-    const d = this.d();
-    return d?.niveaux.find((n) => n.nom === d.niveau.suivant?.nom)?.bonus ?? 0;
+    const d = this.donnees();
+    return d.niveaux.find((n) => n.nom === d.niveau.suivant?.nom)?.bonus ?? 0;
   });
-
-  constructor() {
-    this.charger(1);
-  }
 
   protected icone(code: string) {
     return ICONES_BADGES[code] ?? 'medaille';
-  }
-
-  protected async charger(page: number) {
-    this.page.set(page);
-    this.chargement.set(true);
-    this.erreur.set('');
-    try {
-      const d = await firstValueFrom(this.api.mesPoints(page));
-      this.d.set(d);
-      // Le total du menu du compte suit le dernier état connu
-      const u = this.session.utilisateur();
-      if (u && u.points !== d.points) this.session.definir({ ...u, points: d.points, niveau: d.niveau });
-    } catch {
-      this.erreur.set("Vos points n'ont pas pu être chargés.");
-    } finally {
-      this.chargement.set(false);
-    }
   }
 }
