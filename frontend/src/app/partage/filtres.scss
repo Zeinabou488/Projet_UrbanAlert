@@ -99,23 +99,6 @@
   color: var(--texte-2);
 }
 
-// « Du … au … » : une date par ligne si la place manque, sinon d'un bloc
-.periode {
-  display: grid;
-  gap: 0.5rem;
-  width: 100%;
-}
-
-.date {
-  .mini { min-width: 1.5rem; }
-  input { width: 100%; min-width: 0; }
-}
-
-@container (min-width: 25rem) {
-  .periode { display: inline-flex; align-items: center; width: auto; }
-  .date input { width: 9.5rem; }
-}
-
 .urgence[aria-pressed='true'] {
   background: var(--laterite);
   border-color: var(--laterite);

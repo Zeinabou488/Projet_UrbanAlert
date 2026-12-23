@@ -7,24 +7,33 @@ import { ChangeDetectionStrategy, Component, Pipe, PipeTransform, input } from '
 const RTF = new Intl.RelativeTimeFormat('fr', { numeric: 'auto' });
 const DATE_LONGUE = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 const DATE_HEURE = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+// Lot 9 : versions courtes pour les lignes compactes (« il y a 4 j », « 18 sept. »)
+const RTF_COURT = new Intl.RelativeTimeFormat('fr', { numeric: 'auto', style: 'short' });
+const DATE_COURTE = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' });
+const DATE_COURTE_ANNEE = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
 
-/** « il y a 3 heures », « hier », « le 12 juin 2026 » au-delà d'un mois. */
-export function tempsRelatif(iso: string | null | undefined): string {
+/**
+ * « il y a 3 heures », « hier », « le 12 juin 2026 » au-delà d'un mois.
+ * En court : « il y a 3 h », « hier », « 12 juin » (l'année si ce n'est pas celle en cours).
+ */
+export function tempsRelatif(iso: string | null | undefined, court = false): string {
   if (!iso) return '';
   const date = new Date(iso);
   const secondes = Math.round((date.getTime() - Date.now()) / 1000);
   const abs = Math.abs(secondes);
+  const rtf = court ? RTF_COURT : RTF;
   if (abs < 60) return "à l'instant";
-  if (abs < 3600) return RTF.format(Math.round(secondes / 60), 'minute');
-  if (abs < 86400) return RTF.format(Math.round(secondes / 3600), 'hour');
-  if (abs < 86400 * 30) return RTF.format(Math.round(secondes / 86400), 'day');
+  if (abs < 3600) return rtf.format(Math.round(secondes / 60), 'minute');
+  if (abs < 86400) return rtf.format(Math.round(secondes / 3600), 'hour');
+  if (abs < 86400 * 30) return rtf.format(Math.round(secondes / 86400), 'day');
+  if (court) return (date.getFullYear() === new Date().getFullYear() ? DATE_COURTE : DATE_COURTE_ANNEE).format(date);
   return `le ${DATE_LONGUE.format(date)}`;
 }
 
 @Pipe({ name: 'relatif' })
 export class TempsRelatifPipe implements PipeTransform {
-  transform(iso: string | null | undefined): string {
-    return tempsRelatif(iso);
+  transform(iso: string | null | undefined, court = false): string {
+    return tempsRelatif(iso, court);
   }
 }
 

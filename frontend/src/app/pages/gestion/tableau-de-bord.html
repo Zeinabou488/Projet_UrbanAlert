@@ -298,6 +298,29 @@
     </div>
 
     <div class="colonne">
+      <!-- Lot 9 : mini-carte des dossiers ouverts ; une pastille ouvre la carte de gestion à cet endroit -->
+      <section class="panneau mini-carte" aria-labelledby="titre-mini-carte">
+        <div class="panneau-titre">
+          <h2 id="titre-mini-carte"><ua-icone nom="carte" [taille]="18" />Dossiers ouverts</h2>
+          <a routerLink="/gestion/carte" class="btn btn-fantome btn-sm">Agrandir</a>
+        </div>
+        <div class="fond-mini-carte">
+          @if (carte(); as c) {
+            <ua-carte espace="gestion" [interactive]="false" [bulles]="false" [points]="pointsCarte()" [groupes]="c.groupes" [marges]="[18, 18, 18, 18]"
+              (groupeChoisi)="ouvrirCarte($event)" (pointChoisi)="ouvrirDossier($event)" libelle="Carte des dossiers ouverts" />
+          }
+        </div>
+        @if (carte(); as c) {
+          <p class="legende-mini">
+            <span><i style="--c: #c58a00"></i>En attente</span>
+            <span><i style="--c: #2563c9"></i>En cours</span>
+            <span><i class="retard"></i>En retard</span>
+            <span><i class="urgence"></i>Urgence</span>
+            <strong class="total-mini">{{ c.total | pluriel: 'dossier' }}</strong>
+          </p>
+        }
+      </section>
+
       <section class="panneau" aria-labelledby="titre-communes">
         <div class="panneau-titre"><h2 id="titre-communes">Par commune</h2></div>
         <ul class="barres panneau-pad">

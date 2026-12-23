@@ -22,7 +22,7 @@ export class BadgeStatut {
   template: `
     <span class="jauge" [attr.data-niveau]="niveau()" [title]="'Priorité ' + priorite().libelle.toLowerCase()">
       <span class="barres" aria-hidden="true"><i></i><i></i><i></i></span>
-      <span class="texte">{{ priorite().libelle }}</span>
+      @if (!compact()) { <span class="texte">{{ priorite().libelle }}</span> }
     </span>
   `,
   styles: `
@@ -41,6 +41,8 @@ export class BadgeStatut {
 })
 export class JaugePriorite {
   readonly priorite = input.required<Priorite>();
+  /** Lot 9 : les barres seules (le mot reste dans l'infobulle) */
+  readonly compact = input(false);
   protected readonly niveau = computed(() => ({ faible: 1, moyen: 2, eleve: 3 })[this.priorite().code] ?? 1);
 }
 

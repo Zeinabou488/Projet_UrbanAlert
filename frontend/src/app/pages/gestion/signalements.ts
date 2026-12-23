@@ -24,6 +24,12 @@ import { Traitement } from './traitement';
 
 const LARGEUR_APERCU = '(min-width: 1280px)';
 
+const CLE_DENSITE = 'ua-file-densite';
+
+function lireDensite(): boolean {
+  try { return localStorage.getItem(CLE_DENSITE) === 'compact'; } catch { return false; }
+}
+
 @Component({
   selector: 'ua-page-gestion-signalements',
   imports: [
@@ -63,6 +69,8 @@ export class PageGestionSignalements {
   protected readonly chargement = signal(true);
   protected readonly erreur = signal('');
   private readonly essai = signal(0);
+  /** Lot 9 : lignes compactes (une ligne par dossier), choix gardé par le navigateur */
+  protected readonly compact = signal(lireDensite());
 
   protected readonly onglets = [
     { code: null, libelle: 'Tous', cle: 'total' },
@@ -128,6 +136,11 @@ export class PageGestionSignalements {
   protected choisirAgent(evenement: Event) {
     const valeur = (evenement.target as HTMLSelectElement).value;
     this.changer({ dossier: valeur || null, page: 1 });
+  }
+
+  protected changerDensite(compact: boolean) {
+    this.compact.set(compact);
+    try { localStorage.setItem(CLE_DENSITE, compact ? 'compact' : 'confort'); } catch { /* navigation privée : choix non gardé */ }
   }
 
   protected changer(modif: Partial<Filtres>) {

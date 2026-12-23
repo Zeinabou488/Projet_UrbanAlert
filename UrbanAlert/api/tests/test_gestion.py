@@ -3,6 +3,8 @@
 # Rôles, workflow des statuts, modération, rapports PDF, comptes.
 # ==========================================
 
+from datetime import datetime
+
 from django.conf import settings
 
 from moderation.models import ActionModeration
@@ -138,6 +140,34 @@ class ModerationTests(ApiTestCase):
         self.assertTrue(Signalement.tous.filter(pk=self.signalement.pk).exists())
         action = ActionModeration.objects.get()
         self.assertEqual(action.signalement_numero, self.signalement.pk)
+
+
+class StatistiquesPeriodeTests(ApiTestCase):
+    """Lot 9 : les statistiques se limitent à une période (jours de création compris)."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.admin_service())
+        for jour in ('2026-03-10', '2026-03-20', '2026-05-02'):
+            s = self.creer_signalement()
+            Signalement.objects.filter(pk=s.pk).update(date_creation=datetime.fromisoformat(f'{jour}T10:00:00+00:00'))
+
+    def test_sans_periode_tout_est_compte(self):
+        donnees = self.client.get('/api/gestion/statistiques/').json()
+        self.assertEqual(donnees['compteurs']['total'], 3)
+        self.assertEqual(donnees['periode'], {'debut': None, 'fin': None})
+
+    def test_periode_limite_les_compteurs_et_la_repartition(self):
+        donnees = self.client.get('/api/gestion/statistiques/?date_debut=2026-03-10&date_fin=2026-03-31').json()
+        self.assertEqual(donnees['compteurs']['total'], 2)
+        self.assertEqual(sum(t['nb'] for t in donnees['par_categorie']), 2)
+        self.assertEqual(donnees['periode'], {'debut': '2026-03-10', 'fin': '2026-03-31'})
+        # Une seule borne : à partir du 1er avril
+        self.assertEqual(self.client.get('/api/gestion/statistiques/?date_debut=2026-04-01').json()['compteurs']['total'], 1)
+
+    def test_date_invalide_refusee(self):
+        reponse = self.client.get('/api/gestion/statistiques/?date_debut=pas-une-date')
+        self.assertEqual(reponse.status_code, 400)
 
 
 class RapportsTests(ApiTestCase):

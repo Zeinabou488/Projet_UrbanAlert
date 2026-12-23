@@ -369,3 +369,79 @@
   font-size: var(--t-xs);
   font-weight: 700;
 }
+
+// --- Lot 9 : hauteur des lignes (Confort / Compact) ---
+
+.densite {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--trait-fort);
+  border-radius: var(--r-rond);
+  background: var(--surface);
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    min-height: 30px;
+    padding: 0 0.7rem;
+    border: 0;
+    border-radius: var(--r-rond);
+    background: none;
+    color: var(--texte-2);
+    font: inherit;
+    font-size: var(--t-xs);
+    font-weight: 700;
+    cursor: pointer;
+
+    &:hover { color: var(--encre); }
+    &[aria-pressed='true'] { background: var(--encre); color: #fff; }
+  }
+}
+
+// Compact : une ligne par dossier. Le titre se coupe, le type et la commune
+// passent dans l'infobulle du titre, la prise en charge se réduit à l'avatar.
+@media (min-width: 561px) {
+  .tableau.compact {
+    td { padding-block: 0.3rem; }
+
+    // Le titre prend la place qui reste ; son bloc (largeur 0, au moins
+    // 100 %) ne compte pas dans le calcul des colonnes et se coupe en « … »
+    .col-titre { width: 100%; }
+    .contenu-titre {
+      width: 0;
+      min-width: 100%;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .col-actions { white-space: nowrap; }
+    .col-actions ua-traitement { display: inline-block; vertical-align: middle; }
+
+    .titre-lien { font-size: var(--t-sm); }
+
+    .sous-ligne {
+      display: inline-flex;
+      flex-wrap: nowrap;
+      margin: 0 0 0 0.45rem;
+      vertical-align: 1px;
+
+      .type, .commune { display: none; }
+    }
+
+    &.un-service .sous-ligne ua-categorie { display: none; }
+    .verifie { font-size: 0; }
+
+    .col-statut { white-space: nowrap; }
+    .col-statut > * { display: inline-flex; vertical-align: middle; }
+    .col-statut .prise, .col-statut .libre, .etat-proposition, .etat-refus { margin: 0 0 0 0.35rem; }
+    .prise > span, .etat-proposition:not(.pour-moi) > span, .etat-refus > span { display: none; }
+
+    .date .tres-petit { display: none; }
+  }
+}
+
+@media (max-width: 560px) {
+  .densite { display: none; }
+}

@@ -19,6 +19,7 @@ import { Session } from '../../core/session';
 import { EtatVide, MessageErreur } from '../../partage/elements';
 import { Icone, iconeCategorie } from '../../partage/icone';
 import { DateLonguePipe, PlurielPipe } from '../../partage/outils';
+import { ChoixPeriode, Periode } from '../../partage/periode';
 
 const ICONES: Record<string, string> = {
   nouveau: 'megaphone', commentaire: 'bulle', confirmation: 'main', verification: 'verifie', note: 'note',
@@ -44,7 +45,7 @@ const HEURE = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-dig
 
 @Component({
   selector: 'ua-page-journal',
-  imports: [FormsModule, RouterLink, MessageErreur, EtatVide, Icone, DateLonguePipe, PlurielPipe],
+  imports: [FormsModule, RouterLink, MessageErreur, EtatVide, Icone, DateLonguePipe, PlurielPipe, ChoixPeriode],
   template: `
     <header class="tete-gestion">
       <div>
@@ -84,9 +85,10 @@ const HEURE = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-dig
         }
         <p class="petit maintenant">
           <ua-icone nom="horloge" [taille]="14" />
-          Maintenant : {{ r.ouverts | pluriel: 'dossier ouvert' : 'dossiers ouverts' }},
+          <!-- Un seul bloc de texte : dans la ligne flexible, chaque virgule isolée prendrait un espace avant elle -->
+          <span>Maintenant : {{ r.ouverts | pluriel: 'dossier ouvert' : 'dossiers ouverts' }},
           <span [class.alerte]="r.en_retard">{{ r.en_retard }} en retard</span>,
-          <span [class.alerte]="r.sans_personne">{{ r.sans_personne }} sans personne</span>@if (r.urgences) {, <span class="alerte">{{ r.urgences | pluriel: 'urgence ouverte' : 'urgences ouvertes' }}</span>}
+          <span [class.alerte]="r.sans_personne">{{ r.sans_personne }} sans personne</span>@if (r.urgences) {, <span class="alerte">{{ r.urgences | pluriel: 'urgence ouverte' : 'urgences ouvertes' }}</span>}</span>
         </p>
       </section>
     }
@@ -110,10 +112,8 @@ const HEURE = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-dig
           <input class="controle controle-sm" name="compte" [ngModel]="f().compte" (ngModelChange)="maj('compte', $event)" placeholder="Identifiant" /></label>
         <label class="champ"><span class="etiquette">N° de signalement</span>
           <input class="controle controle-sm" name="numero" inputmode="numeric" [ngModel]="f().numero" (ngModelChange)="maj('numero', $event)" /></label>
-        <label class="champ"><span class="etiquette">Du</span>
-          <input class="controle controle-sm" type="date" name="du" [ngModel]="f().du" (ngModelChange)="maj('du', $event)" /></label>
-        <label class="champ"><span class="etiquette">Au</span>
-          <input class="controle controle-sm" type="date" name="au" [ngModel]="f().au" (ngModelChange)="maj('au', $event)" /></label>
+        <div class="champ"><span class="etiquette" aria-hidden="true">Période</span>
+          <ua-periode etiquette="Période du journal" [debut]="f().du" [fin]="f().au" (changer)="choisirPeriode($event)" /></div>
         <div class="boutons">
           <button type="submit" class="btn btn-sm btn-encre">Filtrer</button>
           @if (filtre()) { <button type="button" class="btn btn-sm btn-fantome" (click)="effacer()">Effacer</button> }
@@ -269,6 +269,12 @@ export class PageJournal {
 
   protected choisirFamille(famille: FamilleJournal | '') {
     this.maj('famille', famille);
+    this.appliquer();
+  }
+
+  /** Lot 9 : une période rapide ou choisie au calendrier s'applique tout de suite */
+  protected choisirPeriode(p: Periode) {
+    this.f.update((f) => ({ ...f, du: p.debut ?? '', au: p.fin ?? '' }));
     this.appliquer();
   }
 

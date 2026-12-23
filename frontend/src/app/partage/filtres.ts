@@ -9,10 +9,12 @@ import { ParamMap } from '@angular/router';
 
 import { Filtres } from '../core/modeles';
 import { ReferentielStore } from '../core/referentiel';
+import { Session } from '../core/session';
 import { Icone } from './icone';
+import { ChoixPeriode } from './periode';
 
 const CLES = [
-  'commune', 'quartier', 'lat', 'lng', 'rayon', 'categorie', 'statut', 'priorite', 'urgence', 'retard', 'perimetre', 'dossier', 'date_debut', 'date_fin', 'recherche', 'tri', 'page',
+  'commune', 'quartier', 'lat', 'lng', 'rayon', 'categorie', 'sous_categorie', 'statut', 'priorite', 'urgence', 'retard', 'perimetre', 'dossier', 'date_debut', 'date_fin', 'recherche', 'tri', 'page',
 ] as const;
 
 /** Lot 7 : rayons de « près de moi » (Q10) */
@@ -83,7 +85,7 @@ export class TriSignalements {
 
 @Component({
   selector: 'ua-filtres',
-  imports: [Icone],
+  imports: [Icone, ChoixPeriode],
   template: `
     @let f = filtres();
     <div class="filtres" role="search">
@@ -125,13 +127,24 @@ export class TriSignalements {
       <div id="filtres-detail" class="detail" [class.ouvert]="ouvert()">
         <!-- Les menus, en colonnes de même largeur : quatre sur une ligne, ou deux par ligne -->
         <div class="choix">
-          <label class="champ-filtre">
-            <span class="lecteur-seul">Catégorie</span>
-            <select class="controle controle-sm" [class.actif]="f.categorie" (change)="changer.emit({ categorie: valeur($event), page: 1 })">
-              <option value="">Toutes les catégories</option>
-              @for (c of referentiel.categories(); track c.id) { <option [value]="c.id" [selected]="egal(c.id, f.categorie)">{{ c.nom }}</option> }
-            </select>
-          </label>
+          <!-- Lot 9 : dans son service, un agent choisit parmi les types de problème du service -->
+          @if (parType()) {
+            <label class="champ-filtre">
+              <span class="lecteur-seul">Type de problème</span>
+              <select class="controle controle-sm" [class.actif]="f.sous_categorie" (change)="changer.emit({ sous_categorie: valeur($event), page: 1 })">
+                <option value="">Tous les types</option>
+                @for (t of types(); track t.id) { <option [value]="t.id" [selected]="egal(t.id, f.sous_categorie)">{{ t.nom }}</option> }
+              </select>
+            </label>
+          } @else {
+            <label class="champ-filtre">
+              <span class="lecteur-seul">Catégorie</span>
+              <select class="controle controle-sm" [class.actif]="f.categorie" (change)="changer.emit({ categorie: valeur($event), page: 1 })">
+                <option value="">Toutes les catégories</option>
+                @for (c of referentiel.categories(); track c.id) { <option [value]="c.id" [selected]="egal(c.id, f.categorie)">{{ c.nom }}</option> }
+              </select>
+            </label>
+          }
           <label class="champ-filtre">
             <span class="lecteur-seul">Commune</span>
             <select class="controle controle-sm" [class.actif]="f.commune" (change)="changer.emit({ commune: valeur($event), quartier: null, page: 1 })">
@@ -177,16 +190,9 @@ export class TriSignalements {
               </label>
             }
             @if (gestion()) {
-              <span class="periode" role="group" aria-label="Période de signalement">
-                <label class="champ-filtre date">
-                  <span class="mini">Du</span>
-                  <input type="date" class="controle controle-sm" [class.actif]="f.date_debut" [value]="f.date_debut ?? ''" (change)="changer.emit({ date_debut: valeur($event), page: 1 })" />
-                </label>
-                <label class="champ-filtre date">
-                  <span class="mini">au</span>
-                  <input type="date" class="controle controle-sm" [class.actif]="f.date_fin" [value]="f.date_fin ?? ''" (change)="changer.emit({ date_fin: valeur($event), page: 1 })" />
-                </label>
-              </span>
+              <!-- Lot 9 : périodes rapides et calendrier aux couleurs du site -->
+              <ua-periode etiquette="Période de signalement" vide="Toutes les dates" [debut]="f.date_debut" [fin]="f.date_fin"
+                (changer)="changer.emit({ date_debut: $event.debut, date_fin: $event.fin, page: 1 })" />
             }
             @if (gestion()) {
               <button type="button" class="puce urgence" [attr.aria-pressed]="!!f.urgence" (click)="changer.emit({ urgence: !f.urgence, page: 1 })">
@@ -227,9 +233,14 @@ export class BarreFiltres {
 
   protected readonly statuts = computed(() => (this.gestion() ? this.referentiel.statuts() : this.referentiel.statutsPublics()));
 
+  /** Lot 9 : « Tous les types » pour un membre de service qui regarde son service */
+  private readonly session = inject(Session);
+  protected readonly parType = computed(() => this.gestion() && this.session.membreService() && this.filtres().perimetre !== 'tous');
+  protected readonly types = computed(() => this.referentiel.categorie(this.session.service()?.id)?.sous_categories ?? []);
+
   protected readonly nbActifs = computed(() => {
     const f = this.filtres();
-    return [f.categorie, f.commune, f.quartier, f.rayon, f.statut, f.priorite, f.urgence, f.retard, f.date_debut, f.date_fin, f.recherche].filter(Boolean).length;
+    return [f.categorie, f.sous_categorie, f.commune, f.quartier, f.rayon, f.statut, f.priorite, f.urgence, f.retard, f.date_debut, f.date_fin, f.recherche].filter(Boolean).length;
   });
 
   constructor() {
@@ -258,7 +269,7 @@ export class BarreFiltres {
   protected effacer(champ: HTMLInputElement) {
     champ.value = '';
     this.changer.emit({
-      categorie: null, commune: null, quartier: null, lat: null, lng: null, rayon: null, statut: null, priorite: null,
+      categorie: null, sous_categorie: null, commune: null, quartier: null, lat: null, lng: null, rayon: null, statut: null, priorite: null,
       urgence: null, retard: null, date_debut: null, date_fin: null, recherche: null, page: 1,
     });
   }

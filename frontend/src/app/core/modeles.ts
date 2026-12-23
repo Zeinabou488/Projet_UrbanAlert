@@ -977,6 +977,8 @@ export interface PageGestion extends Page<SignalementGestion> {
 
 export interface Statistiques {
   service: Categorie | null;
+  /** Lot 9 : période demandée (null : depuis le début) */
+  periode: { debut: string | null; fin: string | null };
   compteurs: CompteursGestion & {
     taux_resolution: number;
     delai_moyen_jours: number | null;

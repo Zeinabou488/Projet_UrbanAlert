@@ -15,8 +15,8 @@
   </div>
   @if (session.membreService()) {
     <div class="perimetre" role="group" aria-label="Signalements affichés">
-      <button type="button" class="puce" [attr.aria-pressed]="f.perimetre !== 'tous'" (click)="changer({ perimetre: null, page: 1 })">Mon service</button>
-      <button type="button" class="puce" [attr.aria-pressed]="f.perimetre === 'tous'" (click)="changer({ perimetre: 'tous', page: 1 })">Tous les services</button>
+      <button type="button" class="puce" [attr.aria-pressed]="f.perimetre !== 'tous'" (click)="changer({ perimetre: null, categorie: null, page: 1 })">Mon service</button>
+      <button type="button" class="puce" [attr.aria-pressed]="f.perimetre === 'tous'" (click)="changer({ perimetre: 'tous', sous_categorie: null, page: 1 })">Tous les services</button>
     </div>
   }
 </header>
@@ -81,6 +81,15 @@
       }
     </p>
     <div class="outils-droite">
+      <!-- Lot 9 : lignes confortables ou compactes, choix gardé par le navigateur -->
+      <div class="densite" role="group" aria-label="Hauteur des lignes">
+        <button type="button" [attr.aria-pressed]="!compact()" (click)="changerDensite(false)" title="Lignes confortables : type, quartier et prise en charge en clair">
+          <ua-icone nom="confort" [taille]="16" /><span class="libelle-densite">Confort</span>
+        </button>
+        <button type="button" [attr.aria-pressed]="compact()" (click)="changerDensite(true)" title="Lignes compactes : une ligne par dossier, détails au survol">
+          <ua-icone nom="compact" [taille]="16" /><span class="libelle-densite">Compact</span>
+        </button>
+      </div>
       @if (selectionPossible() && pagination()?.total) {
         <a class="btn btn-fantome btn-sm" [href]="api.urlExport(f)" download title="Toute la file avec ces filtres (5 000 lignes au maximum)">
           <ua-icone nom="tableur" [taille]="16" />Exporter (CSV)
@@ -96,7 +105,7 @@
     <ua-etat-vide icone="boite" titre="Aucun signalement" texte="Aucun signalement ne correspond à ces critères." />
   } @else {
     <div class="defilement" [class.estompe]="chargement()" [attr.aria-busy]="chargement()">
-      <table class="tableau">
+      <table class="tableau" [class.compact]="compact()" [class.un-service]="session.membreService() && f.perimetre !== 'tous'">
         <thead>
           <tr>
             @if (selectionPossible()) {
@@ -128,18 +137,21 @@
               }
               <td class="col-num texte-3 chiffres">{{ s.id }}</td>
               <td class="col-titre">
-                <a [routerLink]="['/gestion/signalements', s.id]" class="titre-lien">{{ s.titre }}</a>
-                <div class="sous-ligne">
-                  <ua-categorie [categorie]="s.categorie" [compact]="true" />
-                  <span>{{ s.sous_categorie.nom }}</span>
-                  <span class="texte-3">· {{ s.quartier.nom }}, {{ s.commune.nom }}</span>
-                  @if (s.urgence) { <ua-urgence /> }
-                  @if (s.auteur_verifie) {
-                    <span class="verifie" title="Signaleur vérifié (Gardien du quartier ou plus) : en tête de file"><ua-icone nom="verifie" [taille]="14" />Vérifié</span>
-                  }
-                  @if (s.nb_notes) {
-                    <span class="nb-notes" [title]="s.nb_notes + ' note' + (s.nb_notes > 1 ? 's' : '') + ' de l’équipe'"><ua-icone nom="note" [taille]="13" />{{ s.nb_notes }}</span>
-                  }
+                <div class="contenu-titre">
+                  <a [routerLink]="['/gestion/signalements', s.id]" class="titre-lien"
+                    [title]="compact() ? s.titre + ' : ' + s.sous_categorie.nom + ', ' + s.quartier.nom + ', ' + s.commune.nom : ''">{{ s.titre }}</a>
+                  <div class="sous-ligne">
+                    <ua-categorie [categorie]="s.categorie" [compact]="true" />
+                    <span class="type">{{ s.sous_categorie.nom }}</span>
+                    <span class="lieu texte-3">· {{ s.quartier.nom }}<span class="commune">, {{ s.commune.nom }}</span></span>
+                    @if (s.urgence) { <ua-urgence /> }
+                    @if (s.auteur_verifie) {
+                      <span class="verifie" title="Signaleur vérifié (Gardien du quartier ou plus) : en tête de file"><ua-icone nom="verifie" [taille]="14" />Vérifié</span>
+                    }
+                    @if (s.nb_notes) {
+                      <span class="nb-notes" [title]="s.nb_notes + ' note' + (s.nb_notes > 1 ? 's' : '') + ' de l’équipe'"><ua-icone nom="note" [taille]="13" />{{ s.nb_notes }}</span>
+                    }
+                  </div>
                 </div>
               </td>
               <td class="col-statut">
@@ -164,18 +176,18 @@
                   <span class="libre">Personne</span>
                 }
               </td>
-              <td class="col-masquable col-priorite"><ua-priorite [priorite]="s.priorite" /></td>
+              <td class="col-masquable col-priorite"><ua-priorite [priorite]="s.priorite" [compact]="compact()" /></td>
               <td class="col-num chiffres col-masquable col-votes">{{ s.nb_votes }}</td>
               <td class="col-masquable col-echeance date" [class.retard]="s.en_retard">
                 @if (s.statut.code === 'resolu' || s.statut.code === 'rejete') {
                   <span class="texte-3">–</span>
                 } @else if (s.echeance) {
-                  <time [attr.datetime]="s.echeance" [title]="s.echeance | dateLongue">{{ s.echeance | relatif }}</time>
+                  <time [attr.datetime]="s.echeance" [title]="(s.echeance | dateLongue) + (s.en_retard ? ', en retard' : '')">{{ s.echeance | relatif: compact() }}</time>
                   @if (s.en_retard) { <span class="tres-petit">en retard</span> }
                 }
               </td>
               <td class="col-masquable col-signale texte-2 date">
-                <time [attr.datetime]="s.date_creation" [title]="s.date_creation | dateLongue: true">{{ s.date_creation | relatif }}</time>
+                <time [attr.datetime]="s.date_creation" [title]="(s.date_creation | dateLongue: true) + ' par ' + (s.auteur ? s.auteur.username : 'un anonyme')">{{ s.date_creation | relatif: compact() }}</time>
                 <span class="texte-3 tres-petit">{{ s.auteur ? s.auteur.username : 'Anonyme' }}{{ s.anonyme && s.auteur ? ' (anonyme)' : '' }}</span>
               </td>
               <td class="col-actions">

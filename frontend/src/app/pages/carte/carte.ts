@@ -6,27 +6,17 @@
 // ==========================================
 
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
-import { ActivatedRoute, ParamMap, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription, firstValueFrom } from 'rxjs';
 
 import { Api } from '../../core/api';
-import { AnnonceTravaux, CodeStatut, GroupeCarte, PointCarte, Position, ZoneCarte } from '../../core/modeles';
+import { AnnonceTravaux, CodeStatut, GroupeCarte, PointCarte, ZoneCarte } from '../../core/modeles';
 import { Session } from '../../core/session';
 import { ReferentielStore } from '../../core/referentiel';
-import { Carte, CercleCarte } from '../../partage/carte';
+import { Carte, CercleCarte, lireVue } from '../../partage/carte';
 import { PointChaleur } from '../../partage/chaleur';
 import { Icone, iconeCategorie } from '../../partage/icone';
 import { PlurielPipe } from '../../partage/outils';
-
-/** Vue de départ passée dans l'adresse, si elle est plausible (Conakry, zoom 10 à 18). */
-function lireVue(p: ParamMap): { centre: Position; zoom: number } | null {
-  const lat = Number(p.get('lat'));
-  const lng = Number(p.get('lng'));
-  const zoom = Math.round(Number(p.get('zoom') ?? 15));
-  if (!p.has('lat') || !p.has('lng') || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-  if (lat < 9 || lat > 10.5 || lng < -14.5 || lng > -13) return null;
-  return { centre: { lat, lng }, zoom: Number.isFinite(zoom) ? Math.min(18, Math.max(10, zoom)) : 15 };
-}
 
 @Component({
   selector: 'ua-page-carte',

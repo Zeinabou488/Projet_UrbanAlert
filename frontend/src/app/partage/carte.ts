@@ -22,7 +22,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { ParamMap, Router } from '@angular/router';
 import * as L from 'leaflet';
 
 import { GroupeCarte, PointCarte, Position, ZoneCarte } from '../core/modeles';
@@ -139,6 +139,19 @@ function icone(classes: string, couleur: string, delai = 0): L.DivIcon {
   });
 }
 
+/**
+ * Vue de départ passée dans l'adresse, si elle est plausible (Conakry, zoom 10 à 18) :
+ * ?lat=&lng=&zoom=, posé par une pastille de l'accueil ou du tableau de bord.
+ */
+export function lireVue(p: ParamMap): { centre: Position; zoom: number } | null {
+  const lat = Number(p.get('lat'));
+  const lng = Number(p.get('lng'));
+  const zoom = Math.round(Number(p.get('zoom') ?? 15));
+  if (!p.has('lat') || !p.has('lng') || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (lat < 9 || lat > 10.5 || lng < -14.5 || lng > -13) return null;
+  return { centre: { lat, lng }, zoom: Number.isFinite(zoom) ? Math.min(18, Math.max(10, zoom)) : 15 };
+}
+
 @Component({
   selector: 'ua-carte',
   template: `<div #zone class="zone" role="application" [attr.aria-label]="libelle()"></div>`,
@@ -185,6 +198,9 @@ export class Carte {
   readonly cadrer = input<{ lat: number; lng: number; rayon_m: number } | null>(null);
   /** Lot 8 : carte de chaleur (null : aucune). */
   readonly chaleur = input<PointChaleur[] | null>(null);
+  /** Lot 9 : sans bulle, un clic sur un repère émet pointChoisi (mini-carte du tableau de bord) */
+  readonly bulles = input(true);
+  readonly pointChoisi = output<number>();
 
   readonly survol = output<number | null>();
   readonly choix = output<Position>();
@@ -498,7 +514,8 @@ export class Carte {
         title: p.titre,
         riseOnHover: true,
       });
-      repere.bindPopup(() => this.bulle(p), { closeButton: true, autoPanPadding: [24, 24] });
+      if (this.bulles()) repere.bindPopup(() => this.bulle(p), { closeButton: true, autoPanPadding: [24, 24] });
+      else repere.on('click', () => this.pointChoisi.emit(p.id));
       repere.on('mouseover', () => this.survol.emit(p.id));
       repere.on('mouseout', () => this.survol.emit(null));
       repere.addTo(this.couche);
