@@ -1,6 +1,7 @@
 # Confort de la file de traitement (lot 6 bis)
 
-Branche `roles-et-file-suite`, partie de `main` après la pull request #14.
+Branche `roles-et-file-suite`, partie de `main` après la pull request #14 ;
+pull request #15.
 Suite du lot 6 ([roles-et-file.md](roles-et-file.md)). Contenu prévu par la
 feuille de route : aperçu à droite de la liste, sélection multiple, feuille
 de tournée, notes internes, réponses types, export CSV, photo prise avec
