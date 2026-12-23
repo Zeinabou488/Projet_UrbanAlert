@@ -33,7 +33,7 @@ Lots 1 à 9 (faits).
 | 6 bis | Confort de la file : aperçu à droite de la liste, sélection multiple, feuille de tournée, notes internes, réponses types, export CSV, photo prise avec l'appareil ; l'administrateur du service confie, l'agent accepte ou refuse | ✅ Fusionné dans `main` (pull request #15), le 23 décembre 2026. Détail : [confort-de-la-file.md](confort-de-la-file.md) |
 | 7 | Citoyens : profil public, alerte de quartier, suivi, recherche, partage, recherche près de soi, position automatique ; revue des droits par rôle et « non » encadré | ✅ Fusionné dans `main` (pull request #16), le 23 décembre 2026. Détail : [citoyens-et-revue.md](citoyens-et-revue.md) |
 | 8 | Administration : page Services (créer un service, types proposés ou non), annonces de travaux, journal complet et résumé de la veille, barème des points daté, carte de chaleur et palmarès des quartiers, export Open311 | ✅ Fusionné dans `main` (pull request #17), le 23 décembre 2026. Détail : [administration.md](administration.md) |
-| 9 | Design : illustrations dessinées par type de problème, « Tous les types » pour un agent, périodes rapides et calendrier, file Confort / Compact, mini-carte des dossiers ouverts | ✅ Fait le 23 décembre 2026 sur la branche `design` (pull request #18). Détail : [design.md](design.md) |
+| 9 | Design : illustrations dessinées par type de problème, « Tous les types » pour un agent, périodes rapides et calendrier, file Confort / Compact, mini-carte des dossiers ouverts | ✅ Fusionné dans `main` (pull request #18), le 23 décembre 2026. Détail : [design.md](design.md) |
 
 ## Règle générale sur les points (décidée par Ibrahima)
 
