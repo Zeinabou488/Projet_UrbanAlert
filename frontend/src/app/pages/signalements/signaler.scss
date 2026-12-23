@@ -707,3 +707,6 @@ legend { margin-bottom: 0.4rem; padding: 0; }
 .code-mission .code { text-transform: uppercase; letter-spacing: 0.14em; font-weight: 700; }
 .recap-mission { display: inline-flex; align-items: center; gap: 0.35rem; margin-top: 0.3rem; font-weight: 700; color: var(--lagune-texte); }
 .note-mission { max-width: 34rem; margin: 0 auto 1rem; text-align: left; }
+
+// Lot 8 : travaux annoncés (style de .proches, en bleu)
+.travaux-ici { border-color: var(--lagune); background: color-mix(in srgb, var(--lagune) 8%, white); li { display: grid; } }

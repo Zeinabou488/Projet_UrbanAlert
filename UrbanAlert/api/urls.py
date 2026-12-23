@@ -4,11 +4,15 @@
 
 from django.urls import path, re_path
 
+from . import vues_administration as administration
+from . import vues_chaleur as chaleur
 from . import vues_citoyens as citoyens
 from . import vues_compte as compte
 from . import vues_gestion as gestion
 from . import vues_file as file
+from . import vues_journal as journal
 from . import vues_missions as missions
+from . import vues_open311 as open311
 from . import vues_publiques as public
 from . import vues_remuneration as remuneration
 from .outils import route_inconnue
@@ -38,6 +42,15 @@ urlpatterns = [
     path('compte/alertes/', citoyens.alertes, name='api_alertes'),
     path('compte/alertes/<int:quartier>/', citoyens.alerte, name='api_alerte'),
     path('transparence/', public.transparence, name='api_transparence'),
+    # Lot 8 : palmarès des quartiers, carte de chaleur, travaux annoncés, Open311
+    path('transparence/quartiers/', chaleur.palmares, name='api_palmares'),
+    path('carte/chaleur/', chaleur.chaleur, name='api_chaleur'),
+    path('travaux/', administration.travaux_publics, name='api_travaux'),
+    path('travaux/au-point/', administration.travaux_au_point, name='api_travaux_au_point'),
+    path('open311/v2/discovery.json', open311.decouverte, name='api_open311_decouverte'),
+    path('open311/v2/services.json', open311.services, name='api_open311_services'),
+    path('open311/v2/requests.json', open311.demandes, name='api_open311_demandes'),
+    path('open311/v2/requests/<int:pk>.json', open311.une_demande, name='api_open311_demande'),
     path('classement/', public.classement, name='api_classement'),
 
     # Compte
@@ -124,6 +137,20 @@ urlpatterns = [
     path('gestion/contributions/<int:pk>/', missions.gestion_contribution, name='api_contribution'),
     path('gestion/certifications/', missions.gestion_certifications, name='api_certifications'),
     path('gestion/certifications/<int:pk>/', missions.gestion_certification, name='api_decision_certification'),
+    # Lot 8 : administration
+    path('gestion/points/bareme/', administration.bareme, name='api_bareme'),
+    path('gestion/services/', administration.services, name='api_services'),
+    path('gestion/services/<int:pk>/', administration.service, name='api_service'),
+    path('gestion/services/<int:pk>/suppression/', administration.service_suppression, name='api_service_suppression'),
+    path('gestion/services/<int:pk>/types/', administration.types_du_service, name='api_types_du_service'),
+    path('gestion/types/<int:pk>/', administration.type_de_probleme, name='api_type_de_probleme'),
+    path('gestion/travaux/', administration.gestion_travaux, name='api_gestion_travaux'),
+    path('gestion/travaux/<int:pk>/', administration.gestion_annonce, name='api_gestion_annonce'),
+    path('gestion/travaux/<int:pk>/annulation/', administration.gestion_annonce_annulation, name='api_annulation_annonce'),
+    path('gestion/journal/', journal.journal, name='api_journal'),
+    path('gestion/journal/export/', journal.journal_export, name='api_journal_export'),
+    path('gestion/journal/resume/', journal.resume_du_jour, name='api_resume_du_jour'),
+    path('gestion/carte/chaleur/', chaleur.chaleur_gestion, name='api_chaleur_gestion'),
 
     # Toute autre adresse /api/... : 404 en JSON (jamais la page Angular)
     re_path(r'^(?P<chemin>.*)$', route_inconnue),

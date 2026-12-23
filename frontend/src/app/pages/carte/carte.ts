@@ -5,15 +5,16 @@
 // Filtres par catégorie et statut appliqués par le serveur.
 // ==========================================
 
-import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, ParamMap, RouterLink } from '@angular/router';
-import { Subscription } from 'rxjs';
+import { Subscription, firstValueFrom } from 'rxjs';
 
 import { Api } from '../../core/api';
-import { CodeStatut, GroupeCarte, PointCarte, Position, ZoneCarte } from '../../core/modeles';
+import { AnnonceTravaux, CodeStatut, GroupeCarte, PointCarte, Position, ZoneCarte } from '../../core/modeles';
 import { Session } from '../../core/session';
 import { ReferentielStore } from '../../core/referentiel';
-import { Carte } from '../../partage/carte';
+import { Carte, CercleCarte } from '../../partage/carte';
+import { PointChaleur } from '../../partage/chaleur';
 import { Icone, iconeCategorie } from '../../partage/icone';
 import { PlurielPipe } from '../../partage/outils';
 
@@ -32,8 +33,9 @@ function lireVue(p: ParamMap): { centre: Position; zoom: number } | null {
   imports: [RouterLink, Carte, Icone, PlurielPipe],
   template: `
     <div class="plein-ecran">
-      <ua-carte class="carte" coinZoom="topright" [points]="points()" [groupes]="groupes()" [animer]="true"
+      <ua-carte class="carte" coinZoom="topright" [points]="vue() === 'chaleur' ? [] : points()" [groupes]="vue() === 'chaleur' ? [] : groupes()" [animer]="true"
         [ajuster]="premierChargement() && !vueDemandee" [centre]="vueDemandee?.centre ?? null" [zoom]="vueDemandee?.zoom ?? 12"
+        [chaleur]="vue() === 'chaleur' ? chaleur() : null" [cercles]="cerclesTravaux()"
         (zoneChange)="zone.set($event)" libelle="Carte de tous les signalements" />
 
       <section class="panneau-filtres" [class.replie]="replie()" aria-label="Filtres de la carte">
@@ -52,6 +54,26 @@ function lireVue(p: ParamMap): { centre: Position; zoom: number } | null {
 
         @if (!replie()) {
           <div class="corps" animate.enter="entree-fondu">
+            <!-- Lot 8 : repères ou carte de chaleur ; travaux annoncés -->
+            <div class="vues" role="group" aria-label="Affichage">
+              <button type="button" class="vue" [attr.aria-pressed]="vue() === 'reperes'" (click)="vue.set('reperes')">
+                <ua-icone nom="repere" [taille]="15" />Repères
+              </button>
+              <button type="button" class="vue" [attr.aria-pressed]="vue() === 'chaleur'" (click)="vue.set('chaleur')">
+                <ua-icone nom="flamme" [taille]="15" />Carte de chaleur
+              </button>
+            </div>
+            @if (vue() === 'chaleur') {
+              <div class="legende-chaleur" aria-hidden="true"><span>Peu</span><i></i><span>Beaucoup de signalements</span></div>
+            }
+            @if (travaux().length) {
+              <label class="case travaux">
+                <input type="checkbox" [checked]="avecTravaux()" (change)="avecTravaux.set(!avecTravaux())" />
+                <span><ua-icone nom="chantier" [taille]="15" />Travaux annoncés ({{ travaux().length }})</span>
+                <a routerLink="/travaux" class="petit">Voir la liste</a>
+              </label>
+            }
+
             <div class="groupe" role="group" aria-label="Statut">
               @for (s of statuts; track s.code) {
                 <button type="button" class="puce" [attr.aria-pressed]="statut() === s.code" (click)="statut.set(statut() === s.code ? null : s.code)">
@@ -108,6 +130,20 @@ export class PageCarte {
   protected readonly masquees = signal(new Set<number>());
   protected readonly replie = signal(window.matchMedia('(max-width: 640px)').matches);
   protected readonly premierChargement = signal(true);
+  // --- Lot 8 ---
+  protected readonly vue = signal<'reperes' | 'chaleur'>('reperes');
+  protected readonly chaleur = signal<PointChaleur[] | null>(null);
+  private requeteChaleur?: Subscription;
+  protected readonly travaux = signal<AnnonceTravaux[]>([]);
+  protected readonly avecTravaux = signal(true);
+  protected readonly cerclesTravaux = computed<CercleCarte[]>(() =>
+    this.avecTravaux()
+      ? this.travaux().map((a) => ({
+          lat: a.latitude, lng: a.longitude, rayon_m: a.rayon_m, couleur: a.service.couleur,
+          titre: `${a.nature_libelle} : ${a.titre}`, lien: `/travaux#annonce-${a.id}`, actif: a.etat === 'en_cours',
+        }))
+      : [],
+  );
   /** Ouverte depuis une pastille de l'accueil : ?lat=&lng=&zoom= */
   protected readonly vueDemandee = lireVue(inject(ActivatedRoute).snapshot.queryParamMap);
 
@@ -126,7 +162,30 @@ export class PageCarte {
       const masquees = this.masquees();
       untracked(() => this.charger(zone, statut, urgence, masquees));
     });
-    inject(DestroyRef).onDestroy(() => this.requete?.unsubscribe());
+    // Carte de chaleur : toute la ville, mêmes filtres (pas de chargement par zone)
+    effect(() => {
+      const vue = this.vue();
+      const statut = this.statut();
+      const urgence = this.urgences();
+      const masquees = this.masquees();
+      if (vue === 'chaleur') untracked(() => this.chargerChaleur(statut, urgence, masquees));
+    });
+    inject(DestroyRef).onDestroy(() => {
+      this.requete?.unsubscribe();
+      this.requeteChaleur?.unsubscribe();
+    });
+    firstValueFrom(this.api.travaux()).then((r) => this.travaux.set(r.annonces)).catch(() => { /* carte utilisable sans */ });
+  }
+
+  private chargerChaleur(statut: CodeStatut | null, urgence: boolean, masquees: Set<number>) {
+    const categories = masquees.size
+      ? this.referentiel.categories().map((c) => c.id).filter((id) => !masquees.has(id)).join(',') || '0'
+      : null;
+    this.requeteChaleur?.unsubscribe();
+    this.requeteChaleur = this.api.chaleur({ statut, urgence, categories }).subscribe({
+      next: (r) => this.chaleur.set(r.points),
+      error: () => this.chaleur.set([]),
+    });
   }
 
   private charger(zone: ZoneCarte | undefined, statut: CodeStatut | null, urgence: boolean, masquees: Set<number>) {

@@ -174,6 +174,7 @@ def sous_categorie(sc):
         'priorite_defaut': sc.priorite_defaut,
         'sensible': sc.sensible,
         'sans_reparation': sc.sans_reparation,
+        'active': sc.active,
     }
 
 
@@ -598,7 +599,7 @@ def verification_publique(s, utilisateur):
     """Bloc « Est-ce vraiment réparé ? » d'un signalement résolu (None sinon)."""
     from interactions import verifications as v
     from interactions.models import Verification
-    from points.services import POINTS_VERIFICATION
+    from points.services import bareme_au
 
     if not v.est_resolu(s):
         return None
@@ -629,7 +630,7 @@ def verification_publique(s, utilisateur):
         } if regle else None,
         'invite': connecte and utilisateur.pk in ids,
         'est_auteur': connecte and s.utilisateur_id == utilisateur.pk,
-        'points_photo': POINTS_VERIFICATION,
+        'points_photo': bareme_au()['verification'],
     }
 
 

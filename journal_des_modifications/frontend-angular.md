@@ -161,6 +161,10 @@ et le rôle. Voir [roles-et-file.md](roles-et-file.md).
 | `/gestion/reponses-types` | **Lot 6 bis, administrateur du service** (choix du service pour l'administrateur général) : réponses types par usage (note « en cours », note « résolu », motif de rejet, réponse du service), « Fournie » pour celles du site, ajouter, modifier, retirer ; les repères `{numero}`, `{type}`, `{quartier}`, `{commune}`, `{service}` |
 | `/gestion/equipe` | **Mon équipe (lot 6, administrateur du service ; « Équipes » pour l'administrateur général, avec le choix du service)** : une fiche par agent (charge, téléphone, secteur, dernière connexion, « Première connexion à faire »), « Ses dossiers », modifier, nouveau mot de passe provisoire, désactiver ; « Ajouter un agent » puis fenêtre « Compte créé » avec l'identifiant et le mot de passe provisoire à copier |
 | `/gestion/utilisateurs` | Comptes **(administrateur général)** : **créer un compte** (rôle dont « Administrateur de service », service, mot de passe initial généré et **provisoire**), modifier rôle et service, filtres par rôle et service, état « Mot de passe provisoire » |
+| `/gestion/travaux` | **Lot 8, Travaux annoncés** (administrateur du service ; tous les services pour l'administrateur général) : en cours et à venir, puis terminées et annulées, carte des zones ; fenêtre **Nouvelle annonce** (fenêtre large) : nature, titre, ce qui change, début et fin, repère, zone sur la carte avec le curseur du rayon, quartiers à prévenir par commune, types concernés ; Modifier, Annuler avec un motif |
+| `/gestion/journal` | **Lot 8, Journal** (administrateurs) : résumé de la veille en tête, familles (Modération, Équipe, Administration, Habitants), filtres compte, numéro, du… au… et service (administrateur général) gardés dans l'adresse, fil groupé par jour, « Voir les plus anciens », Exporter en CSV |
+| `/gestion/services` | **Lot 8, Services (administrateur général)** : une carte par service ; « Gérer » : nom, nom du service, couleur, icône, description, tableau des types (Proposé, Sensible, Sans réparation, délai, priorité), ajouter un type ; **Nouveau service** ; supprimer un service jamais utilisé |
+| `/gestion/reglages` | **Lot 8, Réglages des points (administrateur général)** : les dix montants du barème avec un motif, historique des versions et de ce qui a changé ; réglages de la rémunération |
 
 ### Barre de filtres (liste publique, file de gestion, comptes)
 
@@ -444,3 +448,33 @@ Détail dans [citoyens-et-revue.md](citoyens-et-revue.md).
 - **Gestion** : « Confier à… » classe les agents du moins chargé au plus
   chargé (`libelleAgent` dans `pages/gestion/barre-selection.ts`).
 - **Accueil** : encadré jaune collé à gauche, ville entière à sa droite.
+
+## 12. Lot 8 : administration (récapitulatif)
+
+Détail dans [administration.md](administration.md).
+
+- **Menu de gestion** : « Travaux annoncés » (après Missions) et
+  « Journal » (après Rapports PDF) pour les administrateurs ; « Services »
+  et « Réglages des points » (avant Comptes) pour l'administrateur général.
+  Site public : « Travaux annoncés » (`/travaux`, `pages/travaux/travaux.ts`)
+  dans le menu mobile et le pied de page (pas dans l'en-tête, déjà plein).
+- **Carte de chaleur** (`partage/chaleur.ts`) : couche Leaflet faite
+  maison, sans bibliothèque de plus. Chaque signalement dépose une tache
+  floue sur un canevas, l'intensité est ramenée au point le plus chaud de
+  la vue puis recolorée avec une rampe d'une seule famille chaude (jaune
+  pâle → brun), lisible sur le plan comme sur le satellite. Entrée
+  `[chaleur]` du composant carte. Taille CSS fixée sur le canevas : la
+  règle générale `max-width: 100%` l'écrasait à 0 pixel dans le calque.
+- **Carte publique** : « Repères / Carte de chaleur » avec sa légende,
+  case « Travaux annoncés » (zones en cercle). **Carte de gestion** :
+  « Affichage : Repères / Chaleur » ; en chaleur, la légende des statuts et
+  le choix « Couleur » laissent place à la légende de chaleur.
+- **Composant carte** : une carte sans repère (travaux) se recadre sur ses
+  cercles quand ils arrivent.
+- **Fenêtre de dialogue** : entrée `large` (820 pixels au lieu de 560)
+  pour les formulaires sur deux colonnes.
+- **Formulaire « Signaler »** : encadré bleu « Des travaux sont annoncés
+  ici » sous la carte quand le repère tombe dans une zone de travaux du
+  type choisi ; les types qui ne sont plus proposés n'apparaissent plus.
+- **Transparence** : « Palmarès des quartiers » (trois listes de cinq,
+  premier en jaune), selon la période choisie en haut de la page.

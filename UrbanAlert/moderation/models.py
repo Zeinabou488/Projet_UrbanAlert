@@ -37,7 +37,23 @@ class ActionModeration(models.Model):
         ('mission',      'Signalement de mission validé ou refusé'),
         ('prise_en_charge', 'Prise en charge ou attribution'),
         ('sur_place',    'Équipe sur place'),
+        # Lot 8 : journal complet de l'administration (sans signalement)
+        ('service',      'Service créé ou modifié'),
+        ('sous_categorie', 'Type de problème ajouté ou modifié'),
+        ('delai',        'Délai ou priorité par défaut modifiés'),
+        ('bareme',       'Barème des points modifié'),
+        ('reglages',     'Réglages de la rémunération modifiés'),
+        ('compte',       'Compte créé, modifié ou désactivé'),
+        ('paiement',     'Demande de paiement tranchée'),
+        ('certification', 'Demande de certification tranchée'),
+        ('mission_gestion', 'Mission publiée ou clôturée'),
+        ('annonce',      'Annonce de travaux'),
     ]
+    # Lot 8 : familles du journal (filtre de la page Journal)
+    ADMINISTRATION = (
+        'service', 'sous_categorie', 'delai', 'bareme', 'reglages', 'compte', 'paiement',
+        'certification', 'mission_gestion', 'annonce',
+    )
 
     # Signalement concerné par l'action.
     # SET_NULL et non CASCADE : quand un signalement est supprimé,
@@ -63,6 +79,15 @@ class ActionModeration(models.Model):
         related_name='actions_moderation'
     )
 
+    # Lot 8 : service concerné (pour le journal d'un administrateur de
+    # service) et cible d'une action sans signalement (« Barème des points »,
+    # « Compte ibravoir1 », « Annonce : coupure d'eau à Kipé »…)
+    categorie = models.ForeignKey(
+        'signalements.CategorieProbleme', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='actions_journal',
+    )
+    cible = models.CharField(max_length=200, blank=True, default='')
+
     # Type d'action effectuée
     type_action = models.CharField(
         max_length=20,
@@ -73,7 +98,7 @@ class ActionModeration(models.Model):
     motif = models.TextField(blank=True, null=True)
 
     # Date de l'action
-    date_action = models.DateTimeField(auto_now_add=True)
+    date_action = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:
         verbose_name = "Action de modération"

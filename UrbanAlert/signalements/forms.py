@@ -82,6 +82,11 @@ class SignalementForm(forms.ModelForm):
     def __init__(self, *args, utilisateur=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.utilisateur = utilisateur
+        # Lot 8 : un type de problème retiré par l'administration n'est plus proposé
+        self.fields['sous_categorie'].queryset = SousCategorie.objects.filter(active=True)
+        self.fields['sous_categorie'].error_messages['invalid_choice'] = (
+            "Ce type de problème n'est plus proposé : choisissez-en un autre."
+        )
 
     class Meta:
         model = Signalement

@@ -32,6 +32,12 @@ export class ReferentielStore {
     return this.chargement;
   }
 
+  /** Lot 8 : après un changement de services ou de types (page Services). */
+  recharger(): Promise<Referentiel> {
+    this.chargement = null;
+    return this.charger();
+  }
+
   categorie(id: number | null | undefined) {
     return this.categories().find((c) => c.id === id);
   }

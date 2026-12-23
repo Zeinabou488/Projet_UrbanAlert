@@ -25,8 +25,8 @@ public, sans jamais publier de plaque ni de nom.
 | Dossier PDF (Q26) | Le service télécharge le **dossier du signalement** à transmettre (AGEROUTE, police) : problème, position, auteur, cause, suivi, photos, réponses, historique |
 | Page Transparence (Q23) | « **N dégâts réparés aux frais du responsable** », dégâts dont la cause est connue, responsables identifiés, véhicules immobilisés, conduites dangereuses, véhicules en cause. Des totaux seulement |
 
-Restent pour plus tard : le **partage WhatsApp et Facebook** (lot 7, Q27) et
-l'export **Open311** (lot 8).
+Faits depuis : le **partage WhatsApp et Facebook** (lot 7, Q27) et
+l'export **Open311** (lot 8, voir [administration.md](administration.md)).
 
 ## Conduite dangereuse : rien à réparer
 

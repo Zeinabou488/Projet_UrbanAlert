@@ -59,8 +59,8 @@ python manage.py generer_demo --supprimer      # les retire, sans rien recréer
 
 ## 3. Les signalements créés
 
-Résultat de la dernière génération, le 23 décembre 2026 (lot 7), dans
-la base `alert` (résumé affiché par la commande ; 652 signalements en base,
+Résultat de la dernière génération, le 23 décembre 2026 (lot 8), dans
+la base `alert` (résumé affiché par la commande ; 685 signalements en base,
 missions comprises) :
 
 | Service | Signalements | Résolus | En cours | En attente | Rejetés | En retard |
@@ -70,15 +70,30 @@ missions comprises) :
 | Électricité et éclairage | 77 | 43 | 9 | 15 | 10 | 14 |
 | Assainissement | 90 | 64 | 9 | 10 | 7 | 18 |
 | Propreté urbaine | 85 | 51 | 16 | 12 | 6 | 24 |
-| Urbanisme | 70 | 38 | 15 | 11 | 6 | 8 |
-| Environnement | 60 | 33 | 16 | 8 | 3 | 18 |
-| Santé publique | 58 | 34 | 9 | 8 | 7 | 15 |
-| Sécurité publique | 68 | 42 | 9 | 9 | 8 | 14 |
-| **Total** | **643** | **377 (59 %)** | **101 (16 %)** | **105 (16 %)** | **60 (9 %)** | **140** |
+| Urbanisme | 70 | 41 | 18 | 7 | 4 | 14 |
+| Environnement | 74 | 53 | 7 | 9 | 5 | 12 |
+| Santé publique | 71 | 49 | 7 | 9 | 6 | 13 |
+| Sécurité publique | 74 | 45 | 13 | 12 | 4 | 17 |
+| **Total** | **676** | **418 (62 %)** | **97 (14 %)** | **106 (16 %)** | **55 (8 %)** | **141** |
 
-Avec : 1 545 changements de statut, 1 017 photos, 1 653 soutiens,
-676 commentaires, 6 845 notifications, 1 086 lignes du journal de
-modération (111 des 211 signalements ouverts ont un agent).
+Avec : 1 646 changements de statut, 1 090 photos, 1 747 soutiens,
+698 commentaires, 7 460 notifications, 1 139 lignes du journal de
+modération (108 des 203 signalements ouverts ont un agent).
+
+**Administration** (lot 8) : **10 annonces de travaux**, une ou deux par
+service, à partir de modèles réalistes (réfection de chaussée avec route
+fermée, coupure d'eau pour une conduite, coupure d'électricité pour un
+transformateur, curage des caniveaux, collecte des encombrants, plantation
+d'arbres…) : 4 en cours, 3 à venir, 2 terminées et 1 annulée avec son
+motif. Elles sont placées de préférence dans des quartiers suivis : à la
+dernière génération, **12 habitants** ont reçu la notification. Une
+**deuxième version du barème** entre en vigueur cinq semaines avant la fin
+(le 18 novembre : vérification 3 → 5, série 20 → 25) ; les gains d'avant
+gardent l'ancien barème. **57 lignes d'administration** au journal
+(agents ajoutés par l'administrateur du service, délais réglés, missions
+publiées et clôturées, annonces publiées et annulées) et le **résumé de la
+veille** reçu ce matin par chacun des 9 administrateurs de service. Voir
+[administration.md](administration.md).
 
 **Discussions** (lot 7) : sous environ 30 % des signalements, une vraie
 conversation à plusieurs voix, adaptée au moment : avant la prise en
@@ -230,7 +245,8 @@ conservés tels quels).
   qu'un compte de démonstration a envoyés à la main** en testant le site
   (avant, ils restaient en base sans auteur), les missions publiées par les
   agents de démonstration, leurs
-  lignes de journal, le dossier des photos et celui des vidéos
+  lignes de journal, leurs annonces de travaux et le barème de
+  démonstration (lot 8 : seul le barème d'origine reste), le dossier des photos et celui des vidéos
   (`prive/videos/demo/`). Les vrais comptes et les
   signalements n° 1 à 9 ne sont pas touchés.
 - `--reinitialiser` fait la même chose puis recrée tout, dans une seule

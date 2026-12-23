@@ -45,19 +45,15 @@ from django.db.models import Count, F, Q, Sum
 from django.db.models.functions import ExtractHour
 from django.utils import timezone
 
-from .models import BadgeObtenu, MouvementPoints
+from .models import BadgeObtenu, BaremePoints, MouvementPoints
 
 # --- Barème ---
-BAREME = {'faible': 10, 'moyen': 25, 'eleve': 50}
-BONUS_URGENCE = 25
-POINTS_EXEMPLAIRE = 5
-POINTS_CONFIRMATION = 1
+# Lot 8 : les montants sont réglés par l'administrateur général (modèle
+# BaremePoints, une version datée par changement). Un gain vaut le barème en
+# vigueur à sa date : changer le barème ne touche pas les points déjà gagnés.
+# Ces règles-ci restent fixes :
 CONFIRMATIONS_RECOMPENSEES = 5
-POINTS_SERIE = 20
 SEMAINES_SERIE = 4
-POINTS_VERIFICATION = 3
-POINTS_FAUX_RESOLU = 10
-POINTS_DECISIF = 10  # lot 4 bis : le signalement a permis d'identifier le responsable
 # Lot 5 : signaleur certifié × 1,5 sur les problèmes résolus (sans cumul avec
 # le quartier peu couvert) ; bonus de mission fixé par chaque mission
 MULTIPLICATEUR_CERTIFIE = 1.5
@@ -173,6 +169,22 @@ def niveau_de(utilisateur):
     return niveau(utilisateur.nb_resolus, fiabilite(utilisateur.nb_resolus, utilisateur.nb_juges))
 
 
+def bareme_au(moment=None):
+    """Montants du barème en vigueur à ce moment (maintenant par défaut)."""
+    moment = moment or timezone.now()
+    version = BaremePoints.objects.filter(en_vigueur_le__lte=moment).first()
+    if version is None:
+        version = BaremePoints.objects.order_by('en_vigueur_le', 'id').first()
+    if version is None:
+        return {nom: defaut for nom, _, defaut in BaremePoints.CHAMPS}
+    return version.valeurs()
+
+
+def moment_du_gain(signalement):
+    """Date qui fixe le barème d'un gain lié à ce signalement : sa résolution, sinon maintenant."""
+    return signalement.date_resolution or timezone.now()
+
+
 def multiplier(points):
     """× 1,5, arrondi au point supérieur à partir de ,5 (25 → 38)."""
     return (points * 3 + 1) // 2
@@ -184,7 +196,8 @@ def bareme(signalement):
     son auteur (signaleur certifié à l'envoi) : × 1,5 une seule fois, même si
     le quartier était aussi peu couvert.
     """
-    points = BAREME.get(signalement.priorite, BAREME['moyen']) + (BONUS_URGENCE if signalement.est_urgence else 0)
+    b = bareme_au(moment_du_gain(signalement))
+    points = b.get(signalement.priorite, b['moyen']) + (b['urgence'] if signalement.est_urgence else 0)
     return multiplier(points) if signalement.quartier_peu_couvert or signalement.auteur_certifie else points
 
 
@@ -274,14 +287,12 @@ def catalogue_badges(utilisateur, valeurs=None):
 
 
 def regles():
-    """Barème et niveaux, tels que les pages les expliquent."""
+    """Barème en vigueur et niveaux, tels que les pages les expliquent."""
     return {
         'bareme': {
-            **BAREME, 'urgence': BONUS_URGENCE, 'exemplaire': POINTS_EXEMPLAIRE,
-            'confirmation': POINTS_CONFIRMATION, 'confirmations': CONFIRMATIONS_RECOMPENSEES,
-            'serie': POINTS_SERIE, 'semaines_serie': SEMAINES_SERIE, 'quartier_peu_couvert': 1.5,
-            'verification': POINTS_VERIFICATION, 'faux_resolu': POINTS_FAUX_RESOLU,
-            'decisif': POINTS_DECISIF, 'certifie': MULTIPLICATEUR_CERTIFIE,
+            **bareme_au(), 'confirmations': CONFIRMATIONS_RECOMPENSEES,
+            'semaines_serie': SEMAINES_SERIE, 'quartier_peu_couvert': 1.5,
+            'certifie': MULTIPLICATEUR_CERTIFIE,
             'mission_min': BONUS_MISSION_MIN, 'mission_max': BONUS_MISSION_MAX,
         },
         'niveaux': [
@@ -526,10 +537,11 @@ def verifications(signalement):
     for v in retenues:
         if not gagne_des_points(v.utilisateur):
             continue
+        b = bareme_au(v.date_decision or v.date)
         if v.reponse == Verification.OUI and v.photo:
-            verifiees[v.utilisateur_id] = verifiees.get(v.utilisateur_id, 0) + POINTS_VERIFICATION
+            verifiees[v.utilisateur_id] = verifiees.get(v.utilisateur_id, 0) + b['verification']
         elif v.reponse == Verification.NON:
-            faux[v.utilisateur_id] = faux.get(v.utilisateur_id, 0) + POINTS_FAUX_RESOLU
+            faux[v.utilisateur_id] = faux.get(v.utilisateur_id, 0) + b['faux_resolu']
     titre = f"« {signalement.titre[:80]} »"
     return (
         aligner(signalement, MouvementPoints.VERIFICATION, verifiees,
@@ -572,7 +584,8 @@ def confirmations(signalement):
                     break
                 if vote.utilisateur_id not in elus and gagne_des_points(vote.utilisateur):
                     elus.append(vote.utilisateur_id)
-        attendus = {uid: POINTS_CONFIRMATION for uid in elus}
+        montant = bareme_au(moment_du_gain(signalement))['confirmation']
+        attendus = {uid: montant for uid in elus}
 
     mouvements = []
     titre = f"« {signalement.titre[:80]} »"
@@ -622,6 +635,7 @@ def ajuster(signalement, notifier_auteur=True):
 
     auteur = signalement.utilisateur
     resolu = signalement.statut.code == STATUT_RESOLU
+    b = bareme_au(moment_du_gain(signalement))
     mouvements = []
     with transaction.atomic():
         if gagne_des_points(auteur):
@@ -632,13 +646,13 @@ def ajuster(signalement, notifier_auteur=True):
             )
             mouvements += gain_unique(
                 auteur.pk, signalement, MouvementPoints.EXEMPLAIRE, MouvementPoints.EXEMPLAIRE,
-                POINTS_EXEMPLAIRE, resolu and signalement.est_exemplaire,
+                b['exemplaire'], resolu and signalement.est_exemplaire,
                 f"Signalement jugé exemplaire par le service : « {signalement.titre[:80]} »",
             )
             # Lot 4 bis : le signalement a permis d'identifier le responsable du dégât
             mouvements += gain_unique(
                 auteur.pk, signalement, MouvementPoints.DECISIF, MouvementPoints.DECISIF,
-                POINTS_DECISIF, signalement_decisif(signalement),
+                b['decisif'], signalement_decisif(signalement),
                 f"Signalement décisif, le responsable a été identifié : « {signalement.titre[:80]} »",
             )
             # Lot 5 : signalement validé pour une mission (bonus de la mission)
@@ -709,7 +723,7 @@ def ajuster_utilisateur(utilisateur_id):
         versees = MouvementPoints.objects.filter(utilisateur_id=utilisateur_id, motif=MouvementPoints.SERIE).count()
         for _ in range(valeurs['series_completes'] - versees):
             bilan['mouvements'].append(ecrire(
-                utilisateur_id, None, MouvementPoints.SERIE, MouvementPoints.SERIE, POINTS_SERIE,
+                utilisateur_id, None, MouvementPoints.SERIE, MouvementPoints.SERIE, bareme_au()['serie'],
                 f"{SEMAINES_SERIE} semaines de suite avec un problème résolu",
             ))
 

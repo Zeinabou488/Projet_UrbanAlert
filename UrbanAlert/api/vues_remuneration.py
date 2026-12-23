@@ -10,6 +10,7 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
 
 from localisation.models import Quartier
+from moderation.services import journaliser_admin
 from points.services import gagne_des_points
 from remuneration.models import DemandePaiement, Reglages
 from remuneration.releve import generer_releve, mois_du_releve
@@ -275,9 +276,17 @@ def paiement(request, pk):
     if decision == 'valider':
         d = valider(pk, request.user)
         message = f"Paiement de {d.utilisateur.username} effectué (simulé) : {d.reference}."
+        journaliser_admin(
+            request.user, 'paiement', f"Demande de {d.utilisateur.username}",
+            f"Payée (simulé) : {d.points} points, {d.montant} GNF, référence {d.reference}",
+        )
     elif decision == 'refuser':
         d = refuser(pk, request.user, corps.get('motif'))
         message = f"Demande de {d.utilisateur.username} refusée."
+        journaliser_admin(
+            request.user, 'paiement', f"Demande de {d.utilisateur.username}",
+            f"Refusée ({d.points} points) : {d.motif_refus}",
+        )
     else:
         raise RequeteInvalide("Décision attendue : valider ou refuser.")
     return reponse_paiements(request, message=message)
@@ -289,5 +298,10 @@ def reglages_paiements(request):
     valeurs = {champ: entier(corps[champ], champ) for champ in CHAMPS_REGLAGES if champ in corps}
     if not valeurs:
         raise RequeteInvalide("Aucun réglage à modifier.")
+    avant = Reglages.charger()
+    anciens = {champ: getattr(avant, champ) for champ in valeurs}
     modifier_reglages(request.user, valeurs)
+    changes = [f"{champ.replace('_', ' ')} {anciens[champ]} → {v}" for champ, v in valeurs.items() if anciens[champ] != v]
+    if changes:
+        journaliser_admin(request.user, 'reglages', "Réglages de la rémunération", ', '.join(changes).capitalize())
     return reponse_paiements(request, message="Réglages enregistrés.")

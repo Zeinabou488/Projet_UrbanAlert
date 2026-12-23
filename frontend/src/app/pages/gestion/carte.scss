@@ -326,3 +326,12 @@
 
   .legende { bottom: 24px; gap: 0.25rem 0.6rem; }
 }
+
+// Lot 8 : légende de la carte de chaleur (même rampe que la couche)
+.rampe-chaleur {
+  align-self: center;
+  width: 110px;
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ffeda0, #fec44f, #fe9929, #d95f0e, #8c2d04);
+}

@@ -136,6 +136,7 @@ cd frontend && npx ng test --watch=false             # 31 tests Angular
 | `python manage.py alerter_retards` | Prévenir les services de leurs nouveaux retards et envoyer le récapitulatif aux administrateurs (à lancer **une fois par jour**) |
 | `python manage.py alerter_retards --simulation` | Voir ce qui serait envoyé, sans rien envoyer |
 | `python manage.py confirmer_resolutions` | Confirmer les réparations dont les 7 jours de vérification par les habitants sont passés sans contestation, et payer les +3 points (à lancer **une fois par jour**, voir [reparation-confirmee.md](reparation-confirmee.md)) |
+| `python manage.py resume_quotidien` | Lot 8 : envoyer le **résumé de la veille** à chaque administrateur de service (son service) et à l'administrateur général (toute la plateforme), dans les notifications ; jamais deux fois le même (à lancer **chaque matin** ; `--simulation` pour voir sans envoyer, `--jour AAAA-MM-JJ` pour un autre jour ; voir [administration.md](administration.md)) |
 | `python manage.py changepassword <nom>` | Changer le mot de passe d'un compte |
 | `python manage.py nettoyer_donnees` | Simulation du nettoyage des données (voir [base-de-donnees.md](base-de-donnees.md)) |
 | `python manage.py nettoyer_donnees --appliquer` | Appliquer ce nettoyage |
@@ -155,6 +156,7 @@ Exemple de tâches planifiées (`crontab -e`), tous les jours à 7 h :
 ```
 0 7 * * * cd /chemin/vers/UrbanAlert && ../env/bin/python manage.py alerter_retards
 5 7 * * * cd /chemin/vers/UrbanAlert && ../env/bin/python manage.py confirmer_resolutions
+10 7 * * * cd /chemin/vers/UrbanAlert && ../env/bin/python manage.py resume_quotidien
 ```
 
 ## 7. Réglages du `.env`

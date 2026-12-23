@@ -19,7 +19,7 @@ dossier de présentation, pour personne, tant que l'outil n'est pas sûr.
 
 ## Ordre de travail validé
 
-Lots 1 à 7 (faits), puis lots 8 et 9.
+Lots 1 à 8 (faits), puis lot 9.
 
 | Lot | Contenu | État |
 |---|---|---|
@@ -32,6 +32,7 @@ Lots 1 à 7 (faits), puis lots 8 et 9.
 | 6 | Rôles (administrateur de service, agent) et file de travail : « Je m'en occupe », un seul agent par dossier, « Confier à… », « Je suis sur place » à moins de 200 m, contestations tranchées par l'administrateur du service, signaleurs vérifiés en tête de file, Mon équipe et mot de passe provisoire | ✅ Fusionné dans `main` (pull request #14), le 23 décembre 2026. Détail : [roles-et-file.md](roles-et-file.md) |
 | 6 bis | Confort de la file : aperçu à droite de la liste, sélection multiple, feuille de tournée, notes internes, réponses types, export CSV, photo prise avec l'appareil ; l'administrateur du service confie, l'agent accepte ou refuse | ✅ Fusionné dans `main` (pull request #15), le 23 décembre 2026. Détail : [confort-de-la-file.md](confort-de-la-file.md) |
 | 7 | Citoyens : profil public, alerte de quartier, suivi, recherche, partage, recherche près de soi, position automatique ; revue des droits par rôle et « non » encadré | ✅ Fusionné dans `main` (pull request #16), le 23 décembre 2026. Détail : [citoyens-et-revue.md](citoyens-et-revue.md) |
+| 8 | Administration : page Services (créer un service, types proposés ou non), annonces de travaux, journal complet et résumé de la veille, barème des points daté, carte de chaleur et palmarès des quartiers, export Open311 | ✅ Fait sur la branche `administration` (pull request à venir). Détail : [administration.md](administration.md) |
 | 8 | Administration : services, annonces de travaux, carte de chaleur, journal, réglages des points | À faire |
 | 9 | Design | À faire |
 
@@ -144,8 +145,8 @@ Précisions apportées en le construisant :
 - Le code du téléphone n'est affiché qu'en développement (`SMS_SIMULES`) ;
   en production, il faudra une passerelle SMS.
 - Les réglages (valeur du point, seuil, budget, fiabilité minimum) sont
-  déjà modifiables sur la page Paiements ; le lot 8 gardera les réglages
-  des autres points.
+  modifiables sur la page Paiements et, depuis le lot 8, sur la page
+  Réglages des points avec le barème.
 
 ## Lot 4 bis : dégâts causés par un tiers et conduites dangereuses
 
@@ -269,7 +270,10 @@ Fusionné dans `main` (pull request #16) : détail complet dans
 - Plus tard : description vocale, langues nationales, application hors
   réseau.
 
-## Lot 8 : administration
+## Lot 8 : administration ✅
+
+Fait le 23 décembre 2026 avec les réponses Q29 à Q32 ; détail dans
+[administration.md](administration.md).
 
 Page Services (nom, couleur, icône, sous-catégories, sensibilité),
 **annonces de travaux** des services (carte publique, proposées avant
@@ -328,3 +332,12 @@ répondu à chaque proposition.
 | Q26 | Dossier PDF d'un signalement à transmettre ; Open311 plus tard ? | Oui | Lot 4 bis (PDF), lot 8 (Open311) |
 | Q27 | Partage WhatsApp et Facebook avec un bel aperçu du lien ? | Oui, au lot 7 comme prévu | ✅ Lot 7 |
 | Q28 | But du projet ? | Passer d'un projet scolaire à une plateforme nationale ; **pas de dossier de présentation pour l'instant**, on travaille d'abord l'outil | — |
+
+## Questions répondues (23 décembre 2026, lot 8)
+
+| N° | Question | Réponse | Appliquée |
+|---|---|---|---|
+| Q29 | Page Services : modifier seulement les services existants, ou aussi en créer ? | **Aussi créer un service** (l'administrateur général) | ✅ Lot 8 |
+| Q30 | Un nouveau barème des points vaut-il pour les points déjà gagnés ? | **Seulement pour l'avenir** : chaque gain garde le barème du jour où il est gagné | ✅ Lot 8 |
+| Q31 | Que reçoit l'administrateur d'un service ? | **Tout ce qui concerne son service** : le fil complet (quel agent a pris quel signalement, etc.) et un résumé | ✅ Lot 8 (journal et résumé de la veille) |
+| Q32 | Carte de chaleur et palmarès des quartiers : pour qui ? | **Pour tout le monde** : habitants, agents, administrateurs de service, administrateur général | ✅ Lot 8 |

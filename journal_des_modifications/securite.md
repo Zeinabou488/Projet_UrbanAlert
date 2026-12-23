@@ -350,3 +350,29 @@ Détail dans [citoyens-et-revue.md](citoyens-et-revue.md).
 - **Position automatique** : demandée seulement sur téléphone ou si la
   permission est déjà accordée ; elle ne déplace jamais un repère déjà
   placé.
+
+## 16. Administration (lot 8)
+
+Détail dans [administration.md](administration.md).
+
+- **Droits vérifiés par le serveur** : services, barème et réglages pour
+  l'administrateur général seulement (403) ; annonces de travaux pour
+  l'administrateur **de leur service** (ni agent ni habitant) ; journal et
+  résumé pour les administrateurs, celui d'un service **forcé sur son
+  service** quel que soit le filtre demandé.
+- **Journal** : chaque action d'administration est écrite (comptes,
+  agents, délais, services, barème, réglages, paiements, certifications,
+  missions, annonces), **jamais un mot de passe** ; l'auteur d'un
+  signalement anonyme reste caché, sauf pour l'administrateur général.
+  Export CSV aux formules neutralisées, 5 000 lignes au plus.
+- **Barème** : montants bornés (0 à 500), jamais rétroactif : un gain déjà
+  versé ne change pas.
+- **Services** : suppression refusée dès qu'un service a servi ; un type
+  qui n'est plus proposé est refusé par le serveur au moment de l'envoi
+  (pas seulement caché dans le formulaire).
+- **Annonces** : zone dans Conakry, 90 jours au plus, textes bornés ;
+  notifications sans email.
+- **Carte de chaleur et palmarès** : seulement les signalements publics
+  (jamais un sensible ou un rejeté) ; côté gestion, le périmètre du compte.
+- **Open311** : lecture seule (POST refusé, 405), aucun nom de compte,
+  ni plaque, ni vidéo, ni signalement sensible ou rejeté.

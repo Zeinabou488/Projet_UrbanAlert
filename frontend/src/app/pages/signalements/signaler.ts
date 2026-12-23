@@ -14,7 +14,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { Api, SignalementEnvoye } from '../../core/api';
-import { CodeVehicule, ErreurApi, MissionDuCitoyen, Position, SignalementProche } from '../../core/modeles';
+import { AnnonceTravaux, CodeVehicule, ErreurApi, MissionDuCitoyen, Position, SignalementProche } from '../../core/modeles';
 import { Notifications } from '../../core/notifications';
 import { ReferentielStore } from '../../core/referentiel';
 import { Session } from '../../core/session';
@@ -152,6 +152,9 @@ export class PageSignaler {
   protected readonly cree = signal<SignalementEnvoye | null>(null);
   /** Signalements ouverts à moins de 100 m, même catégorie : doublons possibles. */
   protected readonly proches = signal<SignalementProche[]>([]);
+  /** Lot 8 : travaux annoncés qui couvrent le repère (pour le type choisi) */
+  protected readonly travaux = signal<AnnonceTravaux[]>([]);
+  private requeteTravaux = 0;
   private requeteProches = 0;
   protected readonly descriptionMin = DESCRIPTION_MIN;
   protected readonly descriptionMax = computed(() => this.referentiel.donnees()?.description_max ?? 3000);
@@ -162,7 +165,8 @@ export class PageSignaler {
   protected readonly iconeCat = iconeCategorie;
 
   protected readonly categorie = computed(() => this.referentiel.categorie(this.f().categorie));
-  protected readonly sousCategories = computed(() => this.categorie()?.sous_categories ?? []);
+  // Lot 8 : un type retiré par l'administration n'est plus proposé
+  protected readonly sousCategories = computed(() => (this.categorie()?.sous_categories ?? []).filter((s) => s.active !== false));
   protected readonly quartiers = computed(() => this.referentiel.quartiers(this.f().commune));
   protected readonly sousCategorie = computed(() => this.sousCategories().find((s) => s.id === this.f().sousCategorie) ?? null);
   protected readonly nomSousCategorie = computed(() => this.sousCategorie()?.nom ?? '');
@@ -209,6 +213,11 @@ export class PageSignaler {
     effect(() => {
       const { position, categorie } = this.f();
       untracked(() => this.chercherProches(position, categorie));
+    });
+    // Lot 8 : des travaux sont-ils annoncés à cet endroit ?
+    effect(() => {
+      const { position, sousCategorie } = this.f();
+      untracked(() => this.chercherTravaux(position, sousCategorie));
     });
     effect(() => {
       try {
@@ -323,6 +332,20 @@ export class PageSignaler {
       if (numero === this.requeteProches) this.proches.set(r.resultats);
     } catch {
       if (numero === this.requeteProches) this.proches.set([]);
+    }
+  }
+
+  private async chercherTravaux(position: Position | null, sousCategorie: number | null) {
+    const numero = ++this.requeteTravaux;
+    if (!position) {
+      this.travaux.set([]);
+      return;
+    }
+    try {
+      const r = await firstValueFrom(this.api.travauxAuPoint(position.lat, position.lng, sousCategorie));
+      if (numero === this.requeteTravaux) this.travaux.set(r.annonces);
+    } catch {
+      if (numero === this.requeteTravaux) this.travaux.set([]);
     }
   }
 

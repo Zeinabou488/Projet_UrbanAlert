@@ -133,7 +133,7 @@ export class PaginationComposant {
   selector: 'ua-dialogue',
   imports: [Icone],
   template: `
-    <dialog #boite class="dialogue" (close)="ouvert.set(false)" (click)="clicFond($event)" [attr.aria-labelledby]="'titre-' + id">
+    <dialog #boite class="dialogue" [class.large]="large()" (close)="ouvert.set(false)" (click)="clicFond($event)" [attr.aria-labelledby]="'titre-' + id">
       <div class="contenu">
         <header>
           <h2 [id]="'titre-' + id">{{ titre() }}</h2>
@@ -148,6 +148,7 @@ export class PaginationComposant {
   styles: `
     .dialogue { text-align: start; white-space: normal; font-weight: 400; width: min(560px, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 0; border: 0; border-radius: var(--r-l);
       background: var(--surface); color: var(--texte); box-shadow: var(--ombre-3); }
+    .dialogue.large { width: min(820px, calc(100vw - 2rem)); }
     .dialogue[open] { animation: entree-pop var(--d-moyen) var(--ease-ressort); }
     .dialogue::backdrop { background: rgb(15 42 61 / 0.5); backdrop-filter: blur(2px); animation: entree-fondu var(--d-moyen) var(--ease); }
     .contenu { display: flex; flex-direction: column; gap: 1rem; padding: 1.4rem 1.5rem 1.5rem; }
@@ -160,6 +161,8 @@ export class Dialogue {
   private static suivant = 0;
   protected readonly id = ++Dialogue.suivant;
   readonly titre = input.required<string>();
+  /** Formulaire sur deux colonnes (carte comprise) : 820 px au lieu de 560 px. */
+  readonly large = input(false);
   readonly ouvert = model(false);
   private readonly boite = viewChild.required<ElementRef<HTMLDialogElement>>('boite');
 

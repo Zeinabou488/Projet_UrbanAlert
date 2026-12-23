@@ -131,9 +131,22 @@ def journaliser(signalement, admin, type_action, motif):
         signalement=signalement,
         signalement_numero=signalement.pk,
         signalement_titre=signalement.titre[:200],
+        categorie_id=signalement.sous_categorie.categorie_id,
         admin=admin,
         type_action=type_action,
         motif=motif or None,
+    )
+
+
+def journaliser_admin(admin, type_action, cible, motif='', categorie=None):
+    """
+    Lot 8 : action d'administration sans signalement (compte, service,
+    barème, réglages, paiement, certification, mission, annonce). `categorie`
+    : le service concerné, pour que son administrateur la voie.
+    """
+    return ActionModeration.objects.create(
+        admin=admin, type_action=type_action, cible=str(cible)[:200], motif=motif or None,
+        categorie_id=categorie if isinstance(categorie, int) else getattr(categorie, 'pk', None),
     )
 
 

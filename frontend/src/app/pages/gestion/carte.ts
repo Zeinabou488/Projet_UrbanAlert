@@ -16,6 +16,7 @@ import { CodePriorite, CodeStatut, EtatCarte, GroupeCarte, PointCarte, ZoneCarte
 import { ReferentielStore } from '../../core/referentiel';
 import { Session } from '../../core/session';
 import { Carte } from '../../partage/carte';
+import { PointChaleur } from '../../partage/chaleur';
 import { Icone } from '../../partage/icone';
 import { NomServicePipe, PlurielPipe } from '../../partage/outils';
 
@@ -118,14 +119,25 @@ const LISTE_MAX = 80;
           </label>
         </div>
 
-        <div class="couleur" role="group" aria-label="Couleur des repères">
-          <span class="mini">Couleur</span>
+        <!-- Lot 8 : carte de chaleur, mêmes filtres -->
+        <div class="couleur" role="group" aria-label="Affichage">
+          <span class="mini">Affichage</span>
           <div class="segments">
-            @for (m of modes(); track m.code) {
-              <button type="button" [attr.aria-pressed]="couleur() === m.code" (click)="couleur.set(m.code)">{{ m.libelle }}</button>
-            }
+            <button type="button" [attr.aria-pressed]="!chaleurActive()" (click)="chaleurActive.set(false)">Repères</button>
+            <button type="button" [attr.aria-pressed]="chaleurActive()" (click)="chaleurActive.set(true)">Chaleur</button>
           </div>
         </div>
+
+        @if (!chaleurActive()) {
+          <div class="couleur" role="group" aria-label="Couleur des repères">
+            <span class="mini">Couleur</span>
+            <div class="segments">
+              @for (m of modes(); track m.code) {
+                <button type="button" [attr.aria-pressed]="couleur() === m.code" (click)="couleur.set(m.code)">{{ m.libelle }}</button>
+              }
+            </div>
+          </div>
+        }
 
         <div class="tete-liste">
           <h2>Dans cette zone</h2>
@@ -174,16 +186,21 @@ const LISTE_MAX = 80;
       </aside>
 
       <div class="zone-carte">
-        <ua-carte class="carte" espace="gestion" coinZoom="topright" [points]="pointsColores()" [groupes]="groupes()"
+        <ua-carte class="carte" espace="gestion" coinZoom="topright" [points]="chaleurActive() ? [] : pointsColores()" [groupes]="chaleurActive() ? [] : groupes()"
+          [chaleur]="chaleurActive() ? chaleur() : null"
           [selection]="selection()" [ajuster]="premierChargement()" (zoneChange)="zone.set($event)" (survol)="survole.set($event)"
           libelle="Carte des signalements à traiter" />
 
         <div class="legende" aria-label="Légende">
-          @for (l of legende(); track l.libelle) {
-            <span><i class="pastille" [style.background]="l.couleur"></i>{{ l.libelle }}</span>
+          @if (chaleurActive()) {
+            <span>Peu</span><i class="rampe-chaleur"></i><span>Beaucoup de signalements</span>
+          } @else {
+            @for (l of legende(); track l.libelle) {
+              <span><i class="pastille" [style.background]="l.couleur"></i>{{ l.libelle }}</span>
+            }
+            <span><i class="pastille anneau"></i>En retard</span>
+            <span><i class="pastille onde"></i>Urgence</span>
           }
-          <span><i class="pastille anneau"></i>En retard</span>
-          <span><i class="pastille onde"></i>Urgence</span>
         </div>
       </div>
     </div>
@@ -219,6 +236,10 @@ export class PageCarteGestion {
   protected readonly selection = signal<number | null>(null);
   protected readonly survole = signal<number | null>(null);
   private requete?: Subscription;
+  // Lot 8 : carte de chaleur
+  protected readonly chaleurActive = signal(false);
+  protected readonly chaleur = signal<PointChaleur[] | null>(null);
+  private requeteChaleur?: Subscription;
 
   /** Agent sur son service : filtre par type de problème ; sinon par service. */
   protected readonly parType = computed(() => this.session.membreService() && this.perimetre() === 'service');
@@ -272,6 +293,25 @@ export class PageCarteGestion {
       };
       untracked(() => this.charger(filtres, zone));
     });
+    // Carte de chaleur : tout le périmètre, mêmes filtres que les repères
+    effect(() => {
+      if (!this.chaleurActive()) return;
+      const filtres = {
+        etat: this.etat(),
+        perimetre: this.perimetre() === 'tous' ? 'tous' : null,
+        sous_categorie: this.parType() ? this.sousCategorie() : null,
+        categorie: this.parType() ? null : this.categorie(),
+        priorite: this.priorite(),
+      };
+      untracked(() => {
+        this.requeteChaleur?.unsubscribe();
+        this.requeteChaleur = this.api.chaleurGestion(filtres).subscribe({
+          next: (r) => this.chaleur.set(r.points),
+          error: () => this.chaleur.set([]),
+        });
+      });
+    });
+    inject(DestroyRef).onDestroy(() => this.requeteChaleur?.unsubscribe());
     // Le mode « service » n'existe pas pour un agent sur son seul service
     effect(() => {
       if (this.parType() && this.couleur() === 'service') this.couleur.set('statut');

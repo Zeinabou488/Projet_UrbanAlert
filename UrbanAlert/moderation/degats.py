@@ -14,7 +14,8 @@ from django.utils import timezone
 
 from notifications.models import Notification
 from notifications.services import notifier, suiveurs
-from points.services import POINTS_DECISIF, ajuster as ajuster_points, gagne_des_points
+from points.models import MouvementPoints
+from points.services import ajuster as ajuster_points, gagne_des_points
 from signalements.models import STATUT_REJETE, CauseDegat, ReponseService, VideoSignalement
 from .services import ActionInterdite, ActionRefusee, journaliser, nom_service, verifier_droits, verrouiller
 
@@ -115,16 +116,22 @@ def enregistrer_suivi(signalement, valeurs, admin):
         )
 
         if vient_d_etre_identifie:
-            # Signalement décisif : +10 points pour l'auteur, et un merci du service
+            # Signalement décisif : des points pour l'auteur (barème en vigueur), et un merci du service
             ajuster_points(signalement)
             auteur = signalement.utilisateur
+            gagnes = 0
+            if auteur is not None:
+                gagnes = sum(MouvementPoints.objects.filter(
+                    utilisateur=auteur, signalement=signalement, nature=MouvementPoints.DECISIF,
+                ).values_list('points', flat=True))
             if auteur is not None and gagne_des_points(auteur):
                 notifier(
                     [auteur], Notification.REMERCIEMENT,
                     "Merci : votre signalement a permis d'identifier le responsable",
                     message=(
                         f"{nom_service(signalement)} vous remercie : grâce à « {signalement.titre[:80]} », "
-                        f"le responsable du dégât a été identifié. Vous gagnez {POINTS_DECISIF} points."
+                        f"le responsable du dégât a été identifié."
+                        + (f" Vous gagnez {gagnes} points." if gagnes else "")
                     ),
                     signalement=signalement, lien=f'/signalements/{signalement.pk}', sauf=admin,
                 )

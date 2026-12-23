@@ -76,6 +76,22 @@ python manage.py nettoyer_donnees        # simulation : affiche ce qui serait co
   `sauvegardes/alert-avant-lot7-2026-12-23.dump` puis
   `sauvegardes/alert-avant-demo-lot7-2026-12-23.dump` avant la nouvelle
   démonstration). Détail dans [citoyens-et-revue.md](citoyens-et-revue.md).
+- **Administration** (lot 8) ajoute la nouvelle application `travaux`
+  (dans `INSTALLED_APPS`) et 5 migrations, toutes des ajouts :
+  `points/0007` (table `BaremePoints` : les dix montants et leur date
+  d'entrée en vigueur ; crée le barème d'origine, daté du 1er janvier 2000),
+  `moderation/0012` (journal : `categorie` et `cible`, nouveaux types
+  d'action d'administration, date indexée ; chaque ligne existante est
+  rattachée au service de son signalement), `signalements/0016`
+  (`active` sur les types de problèmes, vrai par défaut),
+  `notifications/0010` (types « Travaux annoncés » et « Résumé du jour »),
+  `travaux/0001` (table `AnnonceTravaux` : fin après le début, rayon de
+  50 m à 3 km). Une annonce est protégée par son service (`PROTECT`) ; une
+  ligne du journal garde sa trace si le service disparaît (`SET_NULL`). La
+  base `alert` d'Ibrahima a été migrée le 23 décembre 2026 (sauvegardes
+  `sauvegardes/alert-avant-lot8-2026-12-23.dump` puis
+  `sauvegardes/alert-avant-demo-lot8-2026-12-23.dump` avant la nouvelle
+  démonstration). Détail dans [administration.md](administration.md).
 
 ---
 

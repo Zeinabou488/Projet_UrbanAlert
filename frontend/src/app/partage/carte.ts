@@ -3,8 +3,9 @@
 // - mode « affichage » : repères des signalements (couleur de catégorie,
 //   onde rouge pour les urgences ouvertes), survol et sélection
 // - mode « choix » : l'utilisateur place un repère (limité à Conakry)
-// - cercles : zones des missions (lot 5) ; rayonChoix trace le cercle
-//   autour du repère placé (création d'une mission)
+// - cercles : zones des missions (lot 5) et des travaux annoncés (lot 8) ;
+//   rayonChoix trace le cercle autour du repère placé
+// - chaleur : carte de chaleur des signalements (lot 8)
 // Le contenu des bulles est construit en DOM (jamais de HTML injecté).
 // ==========================================
 
@@ -26,6 +27,7 @@ import * as L from 'leaflet';
 
 import { GroupeCarte, PointCarte, Position, ZoneCarte } from '../core/modeles';
 import { ReferentielStore } from '../core/referentiel';
+import { CoucheChaleur, PointChaleur } from './chaleur';
 
 export const CENTRE_CONAKRY: L.LatLngTuple = [9.6, -13.62];
 // Lot 7 : on se déplace sur toute la Guinée, sans en sortir (les
@@ -181,6 +183,8 @@ export class Carte {
   readonly rayonChoix = input<number | null>(null);
   /** Zone à montrer en entier (mission choisie dans « Signaler ») */
   readonly cadrer = input<{ lat: number; lng: number; rayon_m: number } | null>(null);
+  /** Lot 8 : carte de chaleur (null : aucune). */
+  readonly chaleur = input<PointChaleur[] | null>(null);
 
   readonly survol = output<number | null>();
   readonly choix = output<Position>();
@@ -202,6 +206,7 @@ export class Carte {
   private couche = L.layerGroup();
   private coucheCercles = L.layerGroup();
   private cercleChoix?: L.Circle;
+  private coucheChaleur?: CoucheChaleur;
   private reperes = new globalThis.Map<number, L.Marker>();
   private repereChoix?: L.Marker;
   private premierAffichage = true;
@@ -229,7 +234,11 @@ export class Carte {
 
     effect(() => {
       const cercles = this.cercles();
-      untracked(() => this.dessinerCercles(cercles));
+      untracked(() => {
+        this.dessinerCercles(cercles);
+        // Carte sans repères (travaux annoncés) : cadrée sur les zones dès qu'elles arrivent
+        if (cercles.length && !this.points().length && !this.groupes().length) this.recadrer([]);
+      });
     });
 
     effect(() => {
@@ -241,6 +250,25 @@ export class Carte {
       const zone = this.cadrer();
       untracked(() => this.cadrerZone(zone, true));
     });
+
+    effect(() => {
+      const chaleur = this.chaleur();
+      untracked(() => this.dessinerChaleur(chaleur));
+    });
+  }
+
+  private dessinerChaleur(points: PointChaleur[] | null) {
+    if (!this.carte) return;
+    if (!points) {
+      this.coucheChaleur?.remove();
+      this.coucheChaleur = undefined;
+      return;
+    }
+    if (!this.coucheChaleur) {
+      this.coucheChaleur = new CoucheChaleur(points).addTo(this.carte);
+    } else {
+      this.coucheChaleur.definir(points);
+    }
   }
 
   private cadrerZone(zone: { lat: number; lng: number; rayon_m: number } | null, animer: boolean) {
@@ -318,6 +346,7 @@ export class Carte {
     });
 
     this.dessinerCercles(this.cercles());
+    this.dessinerChaleur(this.chaleur());
     this.dessiner(this.points(), this.groupes());
     this.placer(this.position(), true);
     if (!this.position()) this.cadrerZone(this.cadrer(), false);

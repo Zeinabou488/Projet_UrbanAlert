@@ -13,9 +13,13 @@ Code : application `UrbanAlert/api/`.
 | `vues_compte.py` | Connexion, déconnexion, inscription, activation, profil, confirmation d'une nouvelle adresse, notifications, mots de passe |
 | `vues_gestion.py` | Espace des services et de l'administrateur général |
 | `vues_missions.py` | Missions et signaleurs certifiés (lot 5) : liste et fiche publiques, places, certification et attestation, publication, tableau de suivi, validation des envois, clôture, décisions de certification |
+| `vues_administration.py` | Lot 8 : barème des points, services et types de problèmes, annonces de travaux (publiques et gestion) |
+| `vues_journal.py` | Lot 8 : journal complet (fil, filtres, export CSV) et résumé du jour |
+| `vues_chaleur.py` | Lot 8 : carte de chaleur (publique et gestion), palmarès des quartiers |
+| `vues_open311.py` | Lot 8 : export Open311 (GeoReport v2), lecture seule |
 | `serialiseurs.py` | Transformation des objets Django en dictionnaires JSON |
 | `outils.py` | Réponses d'erreur communes, pagination, échec CSRF en JSON |
-| `tests/` | 131 tests (voir plus bas) |
+| `tests/` | 320 tests (voir plus bas) |
 
 La logique métier est sortie des vues pour être réutilisable et testable :
 
@@ -82,6 +86,10 @@ Toutes les erreurs ont la même forme :
 | DELETE | `/api/commentaires/<id>/` | Supprimer son commentaire |
 | GET | `/api/mes-signalements/` | Signalements de l'utilisateur connecté, y compris ceux retirés avec leur motif |
 | GET | `/api/transparence/` | Chiffres par service et par commune (`periode` : `30`, `90`, `365` ou vide) ; par service et au global : `faux_resolus`, `note_moyenne`, `nb_notes` ; bloc `degats` (dégâts dont la cause est connue, responsables identifiés, réparés aux frais du responsable, véhicules immobilisés, conduites dangereuses, véhicules en cause) sur la période ; bloc `remuneration` (total versé, dons, citoyens payés, 12 derniers mois, 5 cagnottes de quartier), toutes périodes |
+| GET | `/api/transparence/quartiers/` | **Lot 8, palmarès des quartiers** (`periode` : `30`, `90`, `365` ou vide) : `mobilises`, `mieux_repares` (5 signalements au moins), `plus_vite` (délai médian, 3 résolus au moins), 5 quartiers chacun ; jamais de « pire » |
+| GET | `/api/carte/chaleur/` | **Lot 8** : `{points: [[lat, lng, poids]], total}` des signalements publics, mêmes filtres que la carte (`statut`, `urgence`, `categories`) ; poids 1, + 0,5 pour une urgence, + 0,2 par confirmation (5 au plus) ; 5 000 points au plus |
+| GET | `/api/travaux/` | **Lot 8** : annonces de travaux en cours et à venir (`service` pour filtrer) |
+| GET | `/api/travaux/au-point/` | **Lot 8** : `lat`, `lng`, `sous_categorie` facultatif : annonces en cours ou qui commencent dans les 3 jours dont la zone contient le point (formulaire « Signaler ») |
 | GET | `/api/classement/` | Les 20 citoyens qui ont le plus de points (`rang`, `utilisateur`, `points`, `resolus`, `niveau`, `est_moi`), `participants`, la place du citoyen connecté (`moi`), le barème, les niveaux (conditions, bonus, avantages) et `fiabilite_minimum`. Filtres facultatifs : `periode` (`tout` ou `mois`), `commune`, `quartier`, `service` (une valeur invalide est ignorée). Jamais la liste des signalements |
 | GET | `/api/missions/` | **Missions (lot 5)** : `?etat=ouvertes` (par défaut) ou `terminees` ; missions, compteurs, règles, statut de certification de la personne connectée. Voir [missions-et-certifies.md](missions-et-certifies.md) |
 | GET | `/api/missions/<code>/` | Fiche d'une mission (code corrigé : minuscules, espaces et tirets acceptés) : conditions pour participer, `peut_participer`, `peut_quitter`, mes envois, signalements validés |
@@ -188,6 +196,28 @@ la file porte `proposition`, `refus`, `pour_moi` et `nb_notes`. Détail :
 | POST | `/api/gestion/contributions/<id>/` | `{"decision": "valider" \| "refuser", "motif"}` : bonus disponible tout de suite, ou refus motivé (5 caractères au moins) ; validation refusée au-delà de l'objectif |
 | GET | `/api/gestion/certifications/` | **Administrateur général** : `?etat=demandee` (par défaut), `certifie` ou `autres` |
 | POST | `/api/gestion/certifications/<id>/` | `{"decision": "certifier" \| "refuser" \| "retirer", "motif"}` (motif obligatoire pour refuser et retirer) |
+| GET / POST | `/api/gestion/points/bareme/` | **Lot 8, administrateur général** : barème en vigueur, champs (libellé, minimum 0, maximum 500), historique des versions avec leurs différences / nouveau barème (les dix montants et `motif`) : en vigueur tout de suite, **seulement pour l'avenir** |
+| GET / POST | `/api/gestion/services/` | **Lot 8, administrateur général** : services avec types, chiffres, responsables et `supprimable`, icônes possibles / créer un service (`nom`, `service`, `couleur`, `icone`, `description`, `types` : au moins un ; « Autre » ajouté) |
+| POST | `/api/gestion/services/<id>/` | Modifier un service |
+| POST | `/api/gestion/services/<id>/suppression/` | Seulement un service jamais utilisé (aucun signalement, compte, mission ni annonce) |
+| POST | `/api/gestion/services/<id>/types/` | Nouveau type (`nom`, `description`, `delai_jours`, `priorite_defaut`, `sensible`, `sans_reparation`), placé avant « Autre » |
+| POST | `/api/gestion/types/<id>/` | Modifier un type ; `active: false` = plus proposé (un service garde au moins un type proposé) |
+| GET / POST | `/api/gestion/travaux/` | **Lot 8, administrateur de service** (général : tous) : annonces du service, natures, limites / publier (`nature`, `titre`, `description`, `debut`, `fin`, `lieu`, `latitude`, `longitude`, `rayon_m`, `quartiers`, `sous_categories`, `categorie` pour l'administrateur général) ; renvoie `prevenus` |
+| GET / POST | `/api/gestion/travaux/<id>/` | Une annonce / la modifier |
+| POST | `/api/gestion/travaux/<id>/annulation/` | `{"motif"}` (5 caractères au moins) ; habitants prévenus |
+| GET | `/api/gestion/journal/` | **Lot 8** : fil de 50 événements (`famille` : `moderation`, `equipe`, `administration`, `habitants` ; `service` pour l'administrateur général ; `compte`, `numero`, `du`, `au` ; `avant` = curseur de la page suivante) ; l'administrateur d'un service ne voit que le sien |
+| GET | `/api/gestion/journal/export/` | Même filtres, CSV (`;`, 5 000 lignes au plus, formules neutralisées) |
+| GET | `/api/gestion/journal/resume/` | Résumé d'un jour (`jour`, hier par défaut ; `service` pour l'administrateur général) : chiffres et phrase |
+| GET | `/api/gestion/carte/chaleur/` | **Lot 8** : chaleur avec les filtres de la carte de gestion (`perimetre=tous`, `etat`, type, priorité) |
+
+### Open311 (lot 8)
+
+Lecture seule, sans connexion, au format GeoReport v2 : `GET
+/api/open311/v2/discovery.json`, `services.json` (types proposés et non
+sensibles), `requests.json` (`service_request_id`, `service_code`,
+`start_date`, `end_date`, `status` = `open` ou `closed` ; 90 derniers jours
+par défaut, 1 000 au plus), `requests/<id>.json`. Erreurs au format de la
+norme (`[{code, description}]`) ; un POST reçoit 405.
 
 ## Service de l'interface par Django
 
@@ -201,14 +231,14 @@ la file porte `proposition`, `refus`, `pour_moi` et `nb_notes`. Détail :
 - Les fichiers d'Angular (polices, images) sont dans `/ressources/` et non
   `/media/`, pour ne pas se mélanger avec les photos des signalements.
 
-## Tests (282)
+## Tests (320)
 
 | Fichier | Nombre | Ce qui est vérifié |
 |---|---|---|
 | `api/tests/test_public.py` | 33 | Référentiel, filtres et recherche (400 si filtre invalide), liste à nombre de requêtes constant, carte, rejetés et corbeille invisibles au public (sauf le rejet pour son auteur), auteur anonyme jamais envoyé, commentaires masqués absents, soumission avec photos allégées, 5 photos refusées, honeypot, faux fichier image, limite anti-spam, position hors Conakry refusée, votes (pas d'auto-vote, retrait possible), commentaires (longueur, limite, suppression par l'auteur), CSRF refusé en JSON, 404 JSON pour `/api/` inconnu, pages Angular servies par Django |
 | `api/tests/test_gestion.py` | 19 | Accès par rôle (visiteur, citoyen, agent de service, administrateur), superutilisateur protégé, impossible de se désactiver soi-même, désactivation puis réactivation, workflow des statuts (réouverture avec note, rejet seulement par la modération), actions proposées selon le workflow, motif obligatoire, rejet journalisé, corbeille avec journal conservé, PDF stockés hors de `/media/` et refusés aux citoyens |
 | `api/tests/test_services.py` | 34 | File limitée au service et compteurs du périmètre affiché, lecture seule ailleurs (`hors_service`), administrateur qui agit partout, tableaux de bord (service et général), agent sans service refusé, priorité et urgence décidées par le service, transfert, masquage journalisé, booléens stricts, photo « après » obligatoire, notifications à l'auteur et aux soutiens, image piégée refusée sans être décodée, le citoyen ne choisit ni priorité ni urgence, description limitée à 3 000 caractères, sous-catégorie sensible non publiée, signalements proches, doublons, anonymat préservé dans les commentaires, notification lue seulement quand on l'ouvre (pas celle d'un autre compte, plus de « tout lire »), agent de service qui ne peut pas signaler, lien de la notification de retrait, confirmation d'une nouvelle adresse (jeton falsifié refusé), préférence emails, création d'un agent par l'administrateur, seul un superutilisateur nomme un administrateur, délais réglés par le service, alerte des retards une seule fois, transparence |
-| `api/tests/test_demo.py` | 10 | Commande `generer_demo` : refusée si `DEBUG=False`, comptes des services (administrateurs et 2 ou 3 agents par service) et des citoyens avec leurs mots de passe, prises en charge cohérentes, signalements cohérents (dates, photo « après » pour chaque résolu, historique, doublons, notifications, fichiers), réponses des habitants cohérentes (photo pour chaque « non », notes de l'auteur seulement, contestés jamais confirmés), portefeuilles cohérents (points disponibles datés, aucun solde négatif, numéros vérifiés uniques), dégâts causés par un tiers (véhicule de chaque conduite dangereuse, +10 décisifs, vidéos privées), missions (envois dans la zone, bonus des seuls validés, places et objectif respectés), relance refusée puis réinitialisation et suppression, vrais comptes jamais touchés |
+| `api/tests/test_demo.py` | 11 | Commande `generer_demo` : refusée si `DEBUG=False`, comptes des services (administrateurs et 2 ou 3 agents par service) et des citoyens avec leurs mots de passe, prises en charge cohérentes, signalements cohérents (dates, photo « après » pour chaque résolu, historique, doublons, notifications, fichiers), réponses des habitants cohérentes (photo pour chaque « non », notes de l'auteur seulement, contestés jamais confirmés), portefeuilles cohérents (points disponibles datés, aucun solde négatif, numéros vérifiés uniques), dégâts causés par un tiers (véhicule de chaque conduite dangereuse, +10 décisifs, vidéos privées), missions (envois dans la zone, bonus des seuls validés, places et objectif respectés), relance refusée puis réinitialisation et suppression, vrais comptes jamais touchés ; lot 8 : annonces (états, service, quartier), barème daté, journal d'administration rattaché au service, résumés |
 | `api/tests/test_verifications.py` | 12 | Réparation confirmée par les habitants : invitations, Sentinelle, une seule réponse, confirmation (tous oui ou 7 jours, commande `confirmer_resolutions`), note de l'auteur publiée, « non » sans photo refusé, contestation au tableau de bord et sur la carte, celui qui a résolu ne tranche pas, contestation confirmée (+10, rouvert) ou refusée (rien retiré), réouverture qui confirme, retrait du site, barème et badge |
 | `api/tests/test_remuneration.py` | 16 | Rémunération simulée : points en attente puis disponibles, reprise, vérification du téléphone (essais comptés, un numéro par compte, jamais de code hors développement), conditions, agents exclus, annulation, validation par l'administrateur général, refus motivé, budget du mois, fiabilité, alerte « même agent » non bloquante, réglages, relevé PDF, Transparence |
 | `api/tests/test_degats.py` | 13 | Dégâts causés par un tiers et conduites dangereuses : cause et vidéo à l'envoi (GPS effacé), refus (cause incomplète, date future, plaque, vidéo trop longue, trop lourde ou fausse), plaque cachée au public, vidéo privée puis publique (lecture par morceaux), sensible jamais publiée, suivi et +10 décisif une seule fois, réponse du service et masquage, conduite traitée sans photo ni vérification, dossier PDF, Transparence |
@@ -219,6 +249,7 @@ la file porte `proposition`, `refus`, `pour_moi` et `nb_notes`. Détail :
 | `api/tests/test_carte_gestion.py` | 7 | Carte de gestion : refusée au visiteur et au citoyen, ouverts du service par défaut (rejetés du service visibles), « tous les services » en lecture seule sans les rejets des autres, retards, urgences et compteurs, filtres par type et par zone, administrateur, carte publique inchangée |
 | `api/tests/test_compte.py` | 10 | Inscription puis activation par le lien, email en double, téléphone invalide, connexion, blocage après 5 échecs, déconnexion en POST uniquement, mot de passe oublié (même réponse pour une adresse inconnue), changement de mot de passe sans déconnexion, profil |
 | `api/tests/test_revue_droits.py` | 11 | Lot 7, revue des droits : « Moi aussi » pour les habitants seulement, l'administrateur général ne signale plus, « Je suis sur place » pour les agents, « en cours » et « résolu » par l'agent (sauf service sans agent actif), réouverture par l'administrateur, badge du service sur les commentaires ; « non » encadré (moins de 200 m, motif, simple avis après 2 refus en 90 jours, transformé en contestation par le service, pause de 30 jours après 3) |
+| `api/tests/test_administration.py` | 37 | Lot 8 : barème (droits, bornes, motif, seulement pour l'avenir, historique, journal) ; services (créer avec « Autre », modifier, types placés avant « Autre », type plus proposé refusé au formulaire, au moins un type, suppression d'un service jamais utilisé) ; annonces (droits par service, zone, durée, dates, quartiers prévenus, annulation, au point) ; journal (familles, service imposé à son administrateur, anonymat, curseur, CSV) ; résumé du jour et commande `resume_quotidien` (une seule fois) ; chaleur, palmarès sans « pire », Open311 (types, filtres, 404, 405, rien de privé) |
 | `api/tests/test_citoyens.py` | 21 | Lot 7, citoyens : suivre et ne plus suivre, suivi d'office de l'auteur et des soutiens, comptes de service exclus, nouvelles reçues, doublon qui fait suivre l'original ; alertes de quartier (5 au plus, notification à la création, ni l'auteur ni les sensibles) ; recherche par numéro, mots et quartiers ; profil public (sans les anonymes, masquable, absent pour les services) ; « près de moi » trié par distance, quartier, « en attente ou en cours » ; agents classés par charge ; aperçu du lien pour WhatsApp et Facebook (titre, photo, quartier, statut ; rien pour un rejeté) |
 
 Ces tests remplacent les anciens `tests.py` des applications `signalements`,

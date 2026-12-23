@@ -26,6 +26,7 @@ from missions.models import (
     Mission,
     Participation,
 )
+from moderation.services import journaliser_admin
 from missions.services import (
     CHARTE,
     DUREE_MAX_JOURS,
@@ -304,6 +305,10 @@ def attestation(request):
 def gestion_missions(request):
     if request.method == 'POST':
         m = creer_mission(donnees(request), request.user)
+        journaliser_admin(
+            request.user, 'mission_gestion', f"Mission « {m.titre} » ({m.code})",
+            f"Mission publiée : {m.bonus} points par signalement validé", m.categorie_id,
+        )
         return JsonResponse({
             'id': m.pk, 'code': m.code,
             'message': f"Mission publiée. Code à communiquer aux habitants : {m.code}.",
@@ -414,6 +419,11 @@ def gestion_mission(request, pk):
 @api('POST', acces='gestionnaire')
 def gestion_mission_cloture(request, pk):
     mission = cloturer(pk, donnees(request).get('bilan', ''), request.user)
+    journaliser_admin(
+        request.user, 'mission_gestion', f"Mission « {mission.titre} » ({mission.code})",
+        f"Mission clôturée : {mission.bilan}" if getattr(mission, 'bilan', '') else "Mission clôturée",
+        mission.categorie_id,
+    )
     n = mission.participations.count()
     message = "Mission clôturée" + (
         " : les participants sont prévenus." if n > 1 else " : le participant est prévenu." if n else "."
@@ -505,6 +515,12 @@ def gestion_certification(request, pk):
     if decision not in ('certifier', 'refuser', 'retirer'):
         raise RequeteInvalide("Décision attendue : certifier, refuser ou retirer.")
     c = decider_certification(pk, decision, corps.get('motif', ''), request.user)
+    libelles = {'certifier': "Signaleur certifié", 'refuser': "Demande refusée", 'retirer': "Certification retirée"}
+    motif = (corps.get('motif') or '').strip()
+    journaliser_admin(
+        request.user, 'certification', f"Certification de {c.utilisateur.username}",
+        libelles[decision] + (f" : {motif}" if motif else ''),
+    )
     messages = {
         'certifier': f"{c.utilisateur.username} est signaleur certifié (attestation {c.numero}).",
         'refuser': f"Demande de {c.utilisateur.username} refusée.",
