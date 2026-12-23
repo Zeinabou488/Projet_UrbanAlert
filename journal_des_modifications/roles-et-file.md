@@ -1,6 +1,7 @@
 # Rôles des services et file de traitement (lot 6, première partie)
 
-Branche `roles-et-file`.
+Branche `roles-et-file`, fusionnée dans `main` le 23 décembre 2026
+(pull request #14).
 Règles décidées par Ibrahima (feuille de route, lot 6, questions Q4, Q18 et
 Q19, point 14 du lot 2), puis quatre choix faits au début du lot, le
 22 décembre 2026 :

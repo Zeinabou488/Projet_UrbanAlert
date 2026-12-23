@@ -19,8 +19,8 @@ dossier de présentation, pour personne, tant que l'outil n'est pas sûr.
 
 ## Ordre de travail validé
 
-Lots 1 à 5 (faits), lot 6 première partie (pull request en cours), puis
-lot 6 bis et lots 7 à 9.
+Lots 1 à 5 et lot 6 première partie (faits), puis lot 6 bis et lots 7
+à 9.
 
 | Lot | Contenu | État |
 |---|---|---|
@@ -30,7 +30,7 @@ lot 6 bis et lots 7 à 9.
 | 4 | Rémunération simulée | ✅ Fusionné dans `main` (pull request #11) |
 | 4 bis | Dégâts causés par un tiers et conduites dangereuses : « Je sais ce qui a causé ce dégât », vidéo, suivi « casseur-payeur », réponse du service, signalement décisif, dossier PDF | ✅ Fusionné dans `main` (pull request #12), le 22 décembre 2026. Détail : [degats-et-conduites.md](degats-et-conduites.md) |
 | 5 | Missions et signaleurs certifiés : missions sur une zone en cercle, code de mission, validation par l'agent, bonus disponible tout de suite, tableau de suivi ; signaleur certifié, × 1,5, attestation PDF | ✅ Fusionné dans `main` (pull request #13), le 22 décembre 2026. Détail : [missions-et-certifies.md](missions-et-certifies.md) |
-| 6 | Rôles (administrateur de service, agent) et file de travail : « Je m'en occupe », un seul agent par dossier, « Confier à… », « Je suis sur place » à moins de 200 m, contestations tranchées par l'administrateur du service, signaleurs vérifiés en tête de file, Mon équipe et mot de passe provisoire | 🔄 Fait sur la branche `roles-et-file`, pull request en cours (22 décembre 2026). Détail : [roles-et-file.md](roles-et-file.md) |
+| 6 | Rôles (administrateur de service, agent) et file de travail : « Je m'en occupe », un seul agent par dossier, « Confier à… », « Je suis sur place » à moins de 200 m, contestations tranchées par l'administrateur du service, signaleurs vérifiés en tête de file, Mon équipe et mot de passe provisoire | ✅ Fusionné dans `main` (pull request #14), le 23 décembre 2026. Détail : [roles-et-file.md](roles-et-file.md) |
 | 6 bis | Confort de la file : aperçu à droite de la liste, sélection multiple, feuille de tournée, notes internes, réponses types, export CSV, photo prise avec l'appareil | À faire |
 | 7 | Citoyens : profil public, alerte de quartier, suivi, recherche, partage, recherche près de soi, position automatique | À faire |
 | 8 | Administration : services, annonces de travaux, carte de chaleur, journal, réglages des points | À faire |
@@ -215,7 +215,7 @@ avec trois autres choix : accès des agents par **mot de passe provisoire**,
 **un seul agent** par dossier, **agents de démonstration** créés par
 `generer_demo`. Détail : [roles-et-file.md](roles-et-file.md).
 
-**Première partie (faite, pull request en cours)** :
+**Première partie (faite, fusionnée par la pull request #14)** :
 
 - ✅ **Quatre comptes** : administrateur principal, **administrateur de
   service**, **agent**, citoyen. Les comptes de service actuels (`ibra*`)
