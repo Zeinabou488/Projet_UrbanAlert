@@ -285,12 +285,23 @@ Détail du lot 6 : [roles-et-file.md](roles-et-file.md).
 | Marquer une sous-catégorie « sensible » | — | — | — | Oui |
 | Créer et gérer les agents | — | — | Ceux de son service | Tous |
 | Créer et gérer les comptes | — | — | — | Oui |
+| Services : créer, modifier, supprimer un service jamais utilisé ; ajouter, renommer ou ne plus proposer un type de problème (lot 8) | — | — | — | Oui |
+| Annonces de travaux : publier, modifier, annuler (lot 8) | Voir et être prévenu (alertes de quartier) | Voir | Son service | Tous |
+| Journal complet et résumé de la veille (lot 8) | — | — | Tout son service | Toute la plateforme |
+| Barème des points et réglages de la rémunération (lot 8) | — | — | — | Oui |
+| Carte de chaleur, palmarès des quartiers (lot 8) | Oui | Oui | Oui | Oui |
 
 Un compte de service **suit et traite** les signalements, il n'en crée pas :
 le bouton « Signaler » et « Mes signalements » n'apparaissent pas pour lui,
 les adresses `/signaler` et `/mes-signalements` le renvoient vers l'espace de
 gestion, et le serveur refuse l'envoi (403). Un agent qui constate un
 problème hors de son travail le signale avec un compte citoyen personnel.
+
+Depuis le lot 8, l'administrateur général peut **créer un nouveau service**
+(page Services) : il reçoit d'office le type « Autre (à préciser dans la
+description) ». Un type de problème qui n'est **plus proposé** disparaît
+du formulaire « Signaler », ses signalements restent. Détail :
+[administration.md](administration.md).
 
 Chaque service a son espace de gestion : tableau de bord, file de traitement,
 retards, statistiques et rapports PDF, limités à sa catégorie. Les

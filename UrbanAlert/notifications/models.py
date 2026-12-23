@@ -36,6 +36,8 @@ class Notification(models.Model):
     SUR_PLACE = 'sur_place'        # une équipe est sur place (auteur, administrateur du service ; lot 6)
     NOTE = 'note'                  # sa note interne retirée par l'administrateur du service (lot 6 bis)
     ALERTE = 'alerte'              # nouveau signalement dans un quartier suivi (lot 7)
+    TRAVAUX = 'travaux'            # travaux annoncés dans un quartier suivi (lot 8)
+    RESUME = 'resume'              # résumé quotidien du service (lot 8)
     TYPES = [
         (NOUVEAU, 'Nouveau signalement'),
         (STATUT, 'Changement de statut'),
@@ -57,6 +59,8 @@ class Notification(models.Model):
         (SUR_PLACE, 'Équipe sur place'),
         (NOTE, 'Note interne retirée'),
         (ALERTE, 'Alerte de quartier'),
+        (TRAVAUX, 'Travaux annoncés'),
+        (RESUME, 'Résumé du jour'),
     ]
 
     destinataire = models.ForeignKey(

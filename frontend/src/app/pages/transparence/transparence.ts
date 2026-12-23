@@ -9,7 +9,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { Api } from '../../core/api';
-import { Transparence } from '../../core/modeles';
+import { Palmares, Transparence } from '../../core/modeles';
 import { MessageErreur } from '../../partage/elements';
 import { Icone, iconeCategorie } from '../../partage/icone';
 
@@ -166,6 +166,49 @@ type Periode = '30' | '90' | '365' | '';
           </div>
         </section>
 
+        <!-- Lot 8 : palmarès des quartiers (ce qui marche, jamais de « pire quartier ») -->
+        @if (palmares(); as p) {
+          <section class="bloc palmares" aria-labelledby="titre-palmares">
+            <h2 id="titre-palmares">Palmarès des quartiers</h2>
+            <p class="texte-2 intro">Les quartiers où les habitants se mobilisent le plus, et ceux où les problèmes sont le mieux et le plus vite réparés.</p>
+            <div class="podiums">
+              <article class="podium">
+                <h3><ua-icone nom="utilisateurs" [taille]="18" />Les plus mobilisés</h3>
+                <p class="texte-3 petit">Signalements, confirmations et vérifications des habitants</p>
+                <ol>
+                  @for (q of p.mobilises; track q.id; let i = $index) {
+                    <li><span class="rang chiffres">{{ i + 1 }}</span><span class="nom">{{ q.nom }} <small>{{ q.commune }}</small></span>
+                      <span class="score chiffres">{{ q.total }}</span></li>
+                  } @empty { <li class="texte-3 petit">Pas encore assez de données.</li> }
+                </ol>
+              </article>
+              <article class="podium">
+                <h3><ua-icone nom="cercle-coche" [taille]="18" />Les mieux réparés</h3>
+                <p class="texte-3 petit">Part des problèmes résolus (au moins {{ p.minimums.mieux_repares }} signalements)</p>
+                <ol>
+                  @for (q of p.mieux_repares; track q.id; let i = $index) {
+                    <li><span class="rang chiffres">{{ i + 1 }}</span><span class="nom">{{ q.nom }} <small>{{ q.commune }}</small></span>
+                      <span class="score chiffres">{{ q.taux }} %</span></li>
+                  } @empty { <li class="texte-3 petit">Pas encore assez de données.</li> }
+                </ol>
+              </article>
+              <article class="podium">
+                <h3><ua-icone nom="chrono" [taille]="18" />Réparés le plus vite</h3>
+                <p class="texte-3 petit">Délai médian de réparation (au moins {{ p.minimums.plus_vite }} problèmes résolus)</p>
+                <ol>
+                  @for (q of p.plus_vite; track q.id; let i = $index) {
+                    <li><span class="rang chiffres">{{ i + 1 }}</span><span class="nom">{{ q.nom }} <small>{{ q.commune }}</small></span>
+                      <span class="score chiffres">{{ duree(q.jours) }}</span></li>
+                  } @empty { <li class="texte-3 petit">Pas encore assez de données.</li> }
+                </ol>
+              </article>
+            </div>
+            <p class="petit texte-3">
+              Où se concentrent les signalements ? Ouvrez la <a routerLink="/carte">carte</a> et choisissez « Carte de chaleur ».
+            </p>
+          </section>
+        }
+
         @let g = d.degats;
         <section class="bloc degats" aria-labelledby="titre-degats">
           <h2 id="titre-degats">Dégâts causés par un véhicule</h2>
@@ -300,6 +343,18 @@ type Periode = '30' | '90' | '365' | '';
     .note { display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap; }
     .note ua-icone { flex-shrink: 0; }
     .bloc { margin-bottom: 2.5rem; }
+    .podiums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin: 1rem 0 0.75rem; }
+    .podium { padding: 1rem 1.1rem; border: 1px solid var(--trait); border-radius: var(--r-l); background: var(--surface); }
+    .podium h3 { display: flex; align-items: center; gap: 0.4rem; font-size: var(--t-md); margin: 0; }
+    .podium > p { margin: 0.2rem 0 0.7rem; }
+    .podium ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+    .podium li { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; }
+    .rang { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--surface-2);
+      font-size: var(--t-xs); font-weight: 700; }
+    .podium li:first-child .rang { background: var(--signal); color: var(--encre); }
+    .nom small { display: block; color: var(--texte-3); font-size: var(--t-xs); }
+    .podium .score { font-weight: 700; }
+    @media (max-width: 900px) { .podiums { grid-template-columns: 1fr; } }
     .phrase-cle { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.7rem; margin-top: 1rem; }
     .phrase-cle strong { font-size: var(--t-3xl); font-weight: 800; line-height: 1; color: var(--mangrove-texte); }
     .phrase-cle span { font-size: var(--t-lg); font-weight: 700; color: var(--texte); }
@@ -403,6 +458,7 @@ export class PageTransparence {
   private readonly api = inject(Api);
   protected readonly iconeCat = iconeCategorie;
   protected readonly d = signal<Transparence | null>(null);
+  protected readonly palmares = signal<Palmares | null>(null);
 
   /** « 2,5 j », « moins d'1 j » (réglé le jour même), « – » sans résolution */
   protected duree(jours: number | null): string {
@@ -431,7 +487,12 @@ export class PageTransparence {
     this.erreur.set('');
     this.chargement.set(true);
     try {
-      this.d.set(await firstValueFrom(this.api.transparence(periode)));
+      const [d, palmares] = await Promise.all([
+        firstValueFrom(this.api.transparence(periode)),
+        firstValueFrom(this.api.palmares(periode)).catch(() => null),
+      ]);
+      this.d.set(d);
+      this.palmares.set(palmares);
     } catch (e) {
       this.erreur.set((e as { erreur: string }).erreur);
     } finally {

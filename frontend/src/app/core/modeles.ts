@@ -38,6 +38,8 @@ export interface SousCategorie {
   sensible: boolean;
   /** Conduite dangereuse (lot 4 bis) : véhicule obligatoire, rien à réparer */
   sans_reparation: boolean;
+  /** Lot 8 : faux si l'administration l'a retiré du formulaire */
+  active?: boolean;
 }
 
 export interface Lieu {
@@ -1402,4 +1404,154 @@ export interface ListeCertifications {
   certifications: CertificationGestion[];
   fiabilite_minimum: number;
   message?: string;
+}
+
+// --- Administration (lot 8) ---
+
+export type ChampBareme =
+  | 'faible' | 'moyen' | 'eleve' | 'urgence' | 'exemplaire' | 'confirmation'
+  | 'verification' | 'faux_resolu' | 'decisif' | 'serie';
+
+export interface VersionBareme {
+  id: number;
+  valeurs: Record<ChampBareme, number>;
+  en_vigueur_le: string;
+  motif: string;
+  modifie_par: string | null;
+}
+
+export interface Bareme {
+  champs: { nom: ChampBareme; libelle: string; origine: number }[];
+  valeurs: Record<ChampBareme, number>;
+  en_vigueur: VersionBareme | null;
+  historique: VersionBareme[];
+  minimum: number;
+  maximum: number;
+  fixes: { confirmations: number; semaines_serie: number; certifie: number; quartier_peu_couvert: number };
+  message?: string;
+}
+
+export interface TypeService extends SousCategorie {
+  active: boolean;
+  ordre: number;
+  signalements: number;
+  ouverts: number;
+}
+
+export interface ServiceAdmin extends Categorie {
+  description: string;
+  ordre: number;
+  signalements: number;
+  ouverts: number;
+  agents: number;
+  responsables: string[];
+  supprimable: boolean;
+  types: TypeService[];
+}
+
+export interface ListeServices {
+  services: ServiceAdmin[];
+  icones: string[];
+  priorites: Priorite[];
+  limites: { types_max: number; nom_max: number; service_max: number };
+  message?: string;
+  cree?: number;
+}
+
+export type NatureTravaux = 'travaux' | 'coupure_eau' | 'coupure_electricite' | 'route_fermee' | 'collecte' | 'autre';
+export type EtatAnnonce = 'a_venir' | 'en_cours' | 'terminee' | 'annulee';
+
+export interface AnnonceTravaux {
+  id: number;
+  nature: NatureTravaux;
+  nature_libelle: string;
+  titre: string;
+  description: string;
+  lieu: string;
+  latitude: number;
+  longitude: number;
+  rayon_m: number;
+  debut: string;
+  fin: string;
+  etat: EtatAnnonce;
+  service: Categorie;
+  quartiers: { id: number; nom: string; commune: string }[];
+  sous_categories: Lieu[];
+  annulee_le: string | null;
+  motif_annulation: string;
+  /** Gestion seulement */
+  cree_par?: string | null;
+  date_creation?: string;
+  peut_gerer?: boolean;
+}
+
+export interface ListeTravauxGestion {
+  actives: AnnonceTravaux[];
+  passees: AnnonceTravaux[];
+  natures: { code: NatureTravaux; libelle: string }[];
+  limites: { rayon_min: number; rayon_max: number; duree_max_jours: number };
+  peut_choisir_service: boolean;
+  service: Categorie | null;
+}
+
+export type FamilleJournal = 'moderation' | 'equipe' | 'administration' | 'habitants';
+
+export interface EvenementJournal {
+  famille: FamilleJournal;
+  type: string;
+  libelle: string;
+  texte: string;
+  par: string | null;
+  signalement: { id: number; titre: string; existe?: boolean } | null;
+  cible: string;
+  service: Categorie | null;
+  date: string;
+}
+
+export interface Journal {
+  evenements: EvenementJournal[];
+  /** Curseur de la page suivante (null : fin du journal) */
+  avant: string | null;
+  familles: { code: FamilleJournal; libelle: string }[];
+  services: Categorie[];
+  service: Categorie | null;
+}
+
+export interface ResumeJour {
+  jour: string;
+  nouveaux: number;
+  urgences_nouvelles: number;
+  prises: { nom: string; n: number }[];
+  nb_prises: number;
+  en_cours: number;
+  resolus: { nom: string; n: number }[];
+  nb_resolus: number;
+  rejetes: number;
+  non: number;
+  commentaires: number;
+  confirmations: number;
+  ouverts: number;
+  en_retard: number;
+  sans_personne: number;
+  urgences: number;
+  texte: string;
+}
+
+export interface QuartierPalmares {
+  id: number;
+  nom: string;
+  commune: string;
+}
+
+export interface Palmares {
+  periode: string;
+  mobilises: (QuartierPalmares & { signalements: number; confirmations: number; verifications: number; total: number })[];
+  mieux_repares: (QuartierPalmares & { total: number; resolus: number; taux: number })[];
+  plus_vite: (QuartierPalmares & { resolus: number; jours: number })[];
+  minimums: { mieux_repares: number; plus_vite: number };
+}
+
+export interface Chaleur {
+  points: [number, number, number][];
+  total: number;
 }

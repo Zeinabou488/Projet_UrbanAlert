@@ -9,6 +9,14 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, throwError } from 'rxjs';
 
 import {
+  AnnonceTravaux,
+  Bareme,
+  Chaleur,
+  Journal,
+  ListeServices,
+  ListeTravauxGestion,
+  Palmares,
+  ResumeJour,
   AlertesQuartier,
   EtatSuivi,
   ProfilCitoyen,
@@ -377,4 +385,36 @@ export class Api {
   activerCompte(id: number, actif: boolean) {
     return this.post<UtilisateurGestion>(`gestion/utilisateurs/${id}/activation/`, { actif });
   }
+
+  // --- Lot 8 : administration ---
+  bareme() { return this.get<Bareme>('gestion/points/bareme/'); }
+  changerBareme(corps: Record<string, number | string>) { return this.post<Bareme>('gestion/points/bareme/', corps); }
+  services() { return this.get<ListeServices>('gestion/services/'); }
+  creerService(corps: Record<string, unknown>) { return this.post<ListeServices>('gestion/services/', corps); }
+  modifierService(id: number, corps: Record<string, unknown>) { return this.post<ListeServices>(`gestion/services/${id}/`, corps); }
+  supprimerService(id: number) { return this.post<ListeServices>(`gestion/services/${id}/suppression/`, {}); }
+  ajouterType(service: number, corps: Record<string, unknown>) {
+    return this.post<ListeServices>(`gestion/services/${service}/types/`, corps);
+  }
+  modifierType(id: number, corps: Record<string, unknown>) { return this.post<ListeServices>(`gestion/types/${id}/`, corps); }
+  travaux(service?: number) { return this.get<{ annonces: AnnonceTravaux[] }>('travaux/', parametres({ service })); }
+  travauxAuPoint(lat: number, lng: number, sous_categorie?: number | null) {
+    return this.get<{ annonces: AnnonceTravaux[] }>('travaux/au-point/', parametres({ lat, lng, sous_categorie }));
+  }
+  travauxGestion() { return this.get<ListeTravauxGestion>('gestion/travaux/'); }
+  publierAnnonce(corps: Record<string, unknown>) {
+    return this.post<{ annonce: AnnonceTravaux; message: string }>('gestion/travaux/', corps);
+  }
+  modifierAnnonce(id: number, corps: Record<string, unknown>) {
+    return this.post<{ annonce: AnnonceTravaux; message: string }>(`gestion/travaux/${id}/`, corps);
+  }
+  annulerAnnonce(id: number, motif: string) {
+    return this.post<{ annonce: AnnonceTravaux; message: string }>(`gestion/travaux/${id}/annulation/`, { motif });
+  }
+  journal(filtres: Record<string, unknown>) { return this.get<Journal>('gestion/journal/', parametres(filtres)); }
+  urlExportJournal(filtres: Record<string, unknown>) { return `/api/gestion/journal/export/?${parametres(filtres)}`; }
+  resumeDuJour(filtres: Record<string, unknown>) { return this.get<ResumeJour>('gestion/journal/resume/', parametres(filtres)); }
+  palmares(periode = '') { return this.get<Palmares>('transparence/quartiers/', parametres({ periode })); }
+  chaleur(filtres: Record<string, unknown>) { return this.get<Chaleur>('carte/chaleur/', parametres(filtres)); }
+  chaleurGestion(filtres: Record<string, unknown>) { return this.get<Chaleur>('gestion/carte/chaleur/', parametres(filtres)); }
 }

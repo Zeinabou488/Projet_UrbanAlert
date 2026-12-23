@@ -265,6 +265,47 @@ class GenererDemoTests(TestCase):
         # Aucun citoyen de la démo n'est certifié : la mission réservée reste sans participant
         self.assertFalse(Participation.objects.filter(mission__reservee_certifies=True).exists())
 
+    def test_administration_coherente(self):
+        """Lot 8 : annonces de travaux, barème daté, journal d'administration, résumé de la veille."""
+        from moderation.models import ActionModeration
+        from points.models import BaremePoints
+        from points.services import bareme_au
+        from travaux.models import AnnonceTravaux
+
+        self.lancer()
+        annonces = list(AnnonceTravaux.objects.select_related('cree_par'))
+        self.assertGreaterEqual(len(annonces), 8)
+        etats = {a.etat for a in annonces}
+        self.assertTrue({'en_cours', 'a_venir', 'terminee', 'annulee'} <= etats)
+        for a in annonces:
+            self.assertLess(a.debut, a.fin)
+            self.assertLess(a.date_creation, a.debut + (a.fin - a.debut))
+            # Publiée par l'administrateur du service concerné
+            self.assertEqual(a.cree_par.service_id, a.categorie_id)
+            self.assertEqual(a.quartiers.count(), 1)
+            if a.annulee_le:
+                self.assertGreaterEqual(len(a.motif_annulation), 5)
+                self.assertGreater(a.annulee_le, a.date_creation)
+        # Le barème a changé en cours de route : les gains d'avant gardent l'ancien
+        self.assertEqual(BaremePoints.objects.count(), 2)
+        self.assertEqual(bareme_au()['verification'], 5)
+        ancien = BaremePoints.objects.order_by('en_vigueur_le').first()
+        self.assertEqual(bareme_au(ancien.en_vigueur_le)['verification'], 3)
+        # Journal d'administration : chaque ligne (hors barème) rattachée à son service
+        admin = ActionModeration.objects.filter(type_action__in=ActionModeration.ADMINISTRATION)
+        self.assertTrue(admin.filter(type_action='annonce').exists())
+        self.assertTrue(admin.filter(type_action='compte').exists())
+        self.assertFalse(admin.exclude(type_action='bareme').filter(categorie__isnull=True).exists())
+        for action in admin.exclude(type_action='bareme').select_related('admin'):
+            self.assertEqual(action.admin.service_id, action.categorie_id)
+        # Les habitants prévenus suivaient le quartier avant la publication
+        for n in Notification.objects.filter(type=Notification.TRAVAUX).select_related('destinataire'):
+            self.assertTrue(n.lien.startswith('/travaux#annonce-'))
+        # Résumé de la veille : au plus un par administrateur de service
+        resumes = Notification.objects.filter(type=Notification.RESUME)
+        self.assertLessEqual(resumes.count(), CategorieProbleme.objects.count())
+        self.assertFalse(resumes.exclude(destinataire__role__nom='Administrateur de service').exists())
+
     def test_relance_reinitialisation_et_suppression(self):
         self.lancer()
         with self.assertRaises(CommandError):
@@ -280,7 +321,14 @@ class GenererDemoTests(TestCase):
         self.assertFalse(Utilisateur.objects.filter(email__endswith=DEMO).exists())
         self.assertFalse(Signalement.tous.exists())
         from missions.models import Mission
+        from moderation.models import ActionModeration
+        from points.models import BaremePoints
+        from travaux.models import AnnonceTravaux
         self.assertFalse(Mission.objects.exists())
+        # Lot 8 : annonces, journal d'administration et barème de démonstration retirés
+        self.assertFalse(AnnonceTravaux.objects.exists())
+        self.assertFalse(ActionModeration.objects.exists())
+        self.assertEqual(BaremePoints.objects.count(), 1)
         self.assertFalse((Path(DOSSIER_MEDIA) / 'signalements' / 'demo').exists())
         self.assertFalse((Path(DOSSIER_PRIVE) / 'videos' / 'demo').exists())
 

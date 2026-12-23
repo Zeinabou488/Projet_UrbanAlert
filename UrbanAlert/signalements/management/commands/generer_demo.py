@@ -66,7 +66,7 @@ from missions.services import dans_la_zone, nouveau_code
 from moderation.models import ActionModeration, NoteInterne
 from notifications.models import Notification
 from notifications.services import lien_signalement
-from points.models import BadgeObtenu, MouvementPoints
+from points.models import BadgeObtenu, BaremePoints, MouvementPoints
 from points.services import CONFIRMATIONS_RECOMPENSEES, NIVEAUX, fiabilite, recalculer_tout
 from remuneration.models import DemandePaiement, Reglages
 from remuneration.services import PREFIXES_REFERENCE, SIMULATION, gnf, telephone_masque
@@ -89,7 +89,10 @@ from signalements.models import (
     StatutSignalement,
     VideoSignalement,
 )
+from moderation.resume import resume as resume_du_jour, texte as texte_du_resume
 from moderation.services import nom_affiche
+from travaux.models import AnnonceTravaux
+from travaux.services import message_publication, motif_publication, titre_publication
 from utilisateurs.models import ROLE_ADMIN_SERVICE, ROLE_ADMINISTRATEUR, ROLE_AGENT, Role, Utilisateur
 
 from . import _textes_demo as textes
@@ -101,8 +104,10 @@ MODELES_GENERES = (
     Vote, Commentaire, Notification, Verification, DemandePaiement,
     CauseDegat, VideoSignalement, ReponseService, NoteInterne,
     Mission, Participation, ContributionMission, Certification,
-    Suivi, AlerteQuartier,
+    Suivi, AlerteQuartier, AnnonceTravaux,
 )
+# Lot 8 : marque des lignes de démonstration sans compte (barème)
+MARQUE_DEMO = "(démonstration)"
 
 DOMAINE_EMAIL = 'demo.urbanalert.test'
 DOSSIER_PHOTOS = 'signalements/demo'
@@ -219,6 +224,11 @@ def supprimer_demo():
     Signalement.tous.filter(pk__in=ids).delete()
     # Lot 5 : missions publiées par les agents de démonstration
     Mission.objects.filter(creee_par__in=comptes).delete()
+    # Lot 8 : annonces, journal d'administration et barème de démonstration
+    AnnonceTravaux.objects.filter(cree_par__in=comptes).delete()
+    ActionModeration.objects.filter(admin__in=comptes, signalement__isnull=True).delete()
+    ActionModeration.objects.filter(type_action='bareme', motif__contains=MARQUE_DEMO).delete()
+    BaremePoints.objects.filter(motif__contains=MARQUE_DEMO).delete()
     nb_comptes = comptes.count()
     comptes.delete()
     # Les numéros repartent après le dernier signalement conservé : une
@@ -428,6 +438,7 @@ def simuler_missions(generateur):
             contributions.append(c)
             actions.append(ActionModeration(
                 signalement=s, signalement_numero=s.pk, signalement_titre=s.titre[:200], admin=agent,
+                categorie_id=s.sous_categorie.categorie_id,
                 type_action='mission', motif=journal, date_action=decision,
             ))
 
@@ -683,6 +694,156 @@ def simuler_citoyens(generateur):
         'masques': len(masques), 'alertes': len(alertes), 'suivis': len(suivis),
         'notifications': len(notifications),
     }
+
+
+def simuler_bareme(generateur):
+    """
+    Lot 8 : une version du barème entrée en vigueur il y a cinq semaines
+    (photos de vérification et séries mieux payées). Les gains d'avant
+    gardent l'ancien barème : c'est ce que montre l'historique.
+    """
+    quand = generateur.fin - timedelta(days=35)
+    quand = quand.replace(hour=9, minute=0, second=0, microsecond=0)
+    origine = {nom: defaut for nom, _, defaut in BaremePoints.CHAMPS}
+    BaremePoints.objects.create(
+        **{**origine, 'verification': 5, 'serie': 25}, en_vigueur_le=quand,
+        motif=f"Encourager les photos de vérification et la régularité {MARQUE_DEMO}",
+    )
+    ActionModeration.objects.create(
+        admin=None, type_action='bareme', cible="Barème des points", date_action=quand,
+        motif=(
+            "Réparation vérifiée, photo à l'appui : 3 → 5 ; série de 4 semaines avec un problème résolu : 20 → 25. "
+            f"Motif : Encourager les photos de vérification et la régularité {MARQUE_DEMO}"
+        ),
+    )
+    return quand
+
+
+def simuler_administration(generateur):
+    """
+    Lot 8 : annonces de travaux (en cours, à venir, terminées, une annulée)
+    avec les habitants abonnés prévenus ; journal d'administration (agents
+    ajoutés, délais réglés, missions publiées et clôturées, annonces) ;
+    résumé de la veille pour chaque administrateur de service.
+    """
+    hasard, fin = generateur.hasard, generateur.fin
+    par_icone = {c.icone: c for c in generateur.categories}
+    publics = list(Signalement.objects.publics().filter(latitude__isnull=False).select_related('quartier'))
+    abonnes = {}
+    for a in AlerteQuartier.objects.select_related('utilisateur'):
+        abonnes.setdefault(a.quartier_id, []).append(a)
+    actions, notifications = [], []
+    totaux = {'annonces': 0, 'en_cours': 0, 'a_venir': 0, 'annulees': 0, 'prevenus': 0, 'journal': 0, 'resumes': 0}
+
+    def journal(admin, type_action, cible, motif, date, categorie):
+        actions.append(ActionModeration(
+            admin=admin, type_action=type_action, cible=cible[:200], motif=motif, date_action=date, categorie=categorie,
+        ))
+
+    # --- Agents ajoutés à l'équipe par l'administrateur du service ---
+    for categorie in generateur.categories:
+        chef = generateur.agents[categorie.pk]
+        for i, agent in enumerate(generateur.equipes[categorie.pk]):
+            journal(
+                chef, 'compte', f"Agent {agent.first_name} {agent.last_name} ({agent.username})",
+                "Agent ajouté à l'équipe", agent.date_joined + timedelta(hours=2 + i), categorie,
+            )
+
+    # --- Délais réglés (la valeur d'aujourd'hui est celle d'après) ---
+    for categorie in generateur.categories:
+        chef = generateur.agents[categorie.pk]
+        types = list(categorie.sous_categories.all())
+        for sc in hasard.sample(types, min(len(types), hasard.choice((0, 1, 1, 2)))):
+            avant = sc.delai_jours + hasard.choice((-2, 2, 3)) if sc.delai_jours > 3 else sc.delai_jours + 2
+            quand = generateur.debut + timedelta(days=hasard.uniform(10, 100), hours=hasard.uniform(8, 17))
+            journal(
+                chef, 'delai', f"Type de problème « {sc.nom} »",
+                f"Délai {avant} → {sc.delai_jours} jours ({hasard.choice(textes.MOTIFS_DELAI)})", quand, categorie,
+            )
+
+    # --- Missions publiées et clôturées ---
+    for m in Mission.objects.filter(creee_par__in=list(generateur.agents.values())).select_related('categorie'):
+        journal(
+            m.creee_par, 'mission_gestion', f"Mission « {m.titre} » ({m.code})",
+            f"Mission publiée : {m.bonus} points par signalement validé", m.date_creation, m.categorie,
+        )
+        if m.date_cloture:
+            journal(
+                m.cloturee_par or m.creee_par, 'mission_gestion', f"Mission « {m.titre} » ({m.code})",
+                f"Mission clôturée : {m.bilan}" if m.bilan else "Mission clôturée", m.date_cloture, m.categorie,
+            )
+
+    # --- Annonces de travaux ---
+    for modele in textes.ANNONCES:
+        categorie = par_icone.get(modele['icone'])
+        if categorie is None:
+            continue
+        chef = generateur.agents[categorie.pk]
+        lieux = [s for s in publics if s.sous_categorie.categorie_id == categorie.pk] or publics
+        # De préférence là où des habitants suivent le quartier : ils reçoivent l'annonce
+        lieux = [s for s in lieux if s.quartier_id in abonnes] or lieux
+        repere = hasard.choice(lieux)
+        debut_j, fin_j = modele['jours']
+        debut = (fin + timedelta(days=debut_j)).replace(hour=7, minute=0, second=0, microsecond=0)
+        fin_annonce = (fin + timedelta(days=fin_j)).replace(hour=18, minute=0, second=0, microsecond=0)
+        publiee = (debut - timedelta(days=hasard.choice((1, 2, 3)))).replace(
+            hour=hasard.randint(8, 16), minute=hasard.randint(0, 59),
+        )
+        publiee = min(publiee, fin - timedelta(hours=3))
+        annonce = AnnonceTravaux.objects.create(
+            categorie=categorie, nature=modele['nature'], titre=modele['titre'], description=modele['description'],
+            lieu=modele['lieu'],
+            latitude=repere.latitude, longitude=repere.longitude, rayon_m=modele['rayon_m'],
+            debut=debut, fin=fin_annonce, cree_par=chef, date_creation=publiee, date_modification=publiee,
+        )
+        annonce.quartiers.set([repere.quartier])
+        totaux['annonces'] += 1
+        journal(chef, 'annonce', f"Annonce : {annonce.titre}", motif_publication(annonce), publiee, categorie)
+        prevenus = [a.utilisateur for a in abonnes.get(repere.quartier_id, []) if a.date < publiee]
+        for u in prevenus:
+            notifications.append(Notification(
+                destinataire=u, type=Notification.TRAVAUX,
+                titre=titre_publication(annonce), message=message_publication(annonce),
+                lien=f'/travaux#annonce-{annonce.pk}', date_creation=publiee,
+                lue=publiee < fin - timedelta(days=3) and hasard.random() < 0.8,
+            ))
+        totaux['prevenus'] += len(prevenus)
+        if modele['moment'] == 'annulee':
+            annulee = min(publiee + timedelta(hours=hasard.uniform(20, 40)), fin - timedelta(hours=1))
+            AnnonceTravaux.objects.filter(pk=annonce.pk).update(
+                annulee_le=annulee, annulee_par=chef, motif_annulation=modele['motif_annulation'],
+            )
+            journal(chef, 'annonce', f"Annonce : {annonce.titre}", f"Annonce annulée : {modele['motif_annulation']}", annulee, categorie)
+            for u in prevenus:
+                notifications.append(Notification(
+                    destinataire=u, type=Notification.TRAVAUX, titre=f"Annonce annulée : « {annonce.titre} »"[:200],
+                    message=f"{categorie.service or categorie.nom} annule cette annonce. Motif : {modele['motif_annulation']}",
+                    lien=f'/travaux#annonce-{annonce.pk}', date_creation=annulee, lue=False,
+                ))
+            totaux['annulees'] += 1
+        elif debut <= fin <= fin_annonce:
+            totaux['en_cours'] += 1
+        elif debut > fin:
+            totaux['a_venir'] += 1
+
+    # --- Résumé de la veille, reçu ce matin par chaque administrateur de service ---
+    hier = timezone.localdate(fin) - timedelta(days=1)
+    matin = timezone.make_aware(datetime.combine(timezone.localdate(fin), time(7, 15)))
+    if matin < fin:
+        for categorie in generateur.categories:
+            chef = generateur.agents[categorie.pk]
+            notifications.append(Notification(
+                destinataire=chef, type=Notification.RESUME,
+                titre=f"Résumé du {hier:%d/%m} : {categorie.service or categorie.nom}",
+                message=texte_du_resume(resume_du_jour(hier, categorie.pk)),
+                lien=f'/gestion/journal?du={hier.isoformat()}&au={hier.isoformat()}', date_creation=matin, lue=False,
+            ))
+            totaux['resumes'] += 1
+
+    ActionModeration.objects.bulk_create(actions)
+    Notification.objects.bulk_create(notifications, batch_size=1000)
+    totaux['journal'] = len(actions)
+    return totaux
 
 
 @contextmanager
@@ -1782,6 +1943,7 @@ class Generateur:
             actions.append(ActionModeration(
                 signalement=signalement, signalement_numero=signalement.pk,
                 signalement_titre=signalement.titre[:200], admin=admin,
+                categorie_id=plan.categorie.pk,
                 type_action=type_action, motif=motif, date_action=moment,
             ))
 
@@ -2140,10 +2302,12 @@ class Command(BaseCommand):
             plans = generateur.planifier_tout()
             totaux = generateur.enregistrer(plans)
             totaux['missions'] = simuler_missions(generateur)
+            totaux['bareme'] = simuler_bareme(generateur)
             totaux['points'] = attribuer_points()
             dater_disponibilites()
             totaux['paiements'] = simuler_paiements(generateur)
             totaux['citoyens'] = simuler_citoyens(generateur)
+            totaux['administration'] = simuler_administration(generateur)
         generateur.ecrire_photos()
         self.bilan(generateur, plans, totaux)
 
@@ -2195,6 +2359,13 @@ class Command(BaseCommand):
         self.stdout.write(
             f"Citoyens (lot 7) : {c['alertes']} alertes de quartier, {c['suivis']} signalements suivis, "
             f"{c['notifications']} notifications d'alerte et de suivi, {c['masques']} profils masqués."
+        )
+        a = totaux['administration']
+        self.stdout.write(
+            f"Administration (lot 8) : {a['annonces']} annonces de travaux ({a['en_cours']} en cours, "
+            f"{a['a_venir']} à venir, {a['annulees']} annulée(s)), {a['prevenus']} habitants prévenus, "
+            f"{a['journal']} lignes au journal d'administration, barème modifié le {totaux['bareme']:%d/%m}, "
+            f"{a['resumes']} résumés de la veille."
         )
         self.stdout.write(self.style.SUCCESS(
             f"{len(plans)} signalements du {generateur.debut:%d/%m/%Y} au {generateur.fin:%d/%m/%Y}. "

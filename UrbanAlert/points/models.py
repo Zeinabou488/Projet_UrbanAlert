@@ -105,3 +105,57 @@ class BadgeObtenu(models.Model):
 
     def __str__(self):
         return f"{self.utilisateur} : {self.code}"
+
+
+class BaremePoints(models.Model):
+    """
+    Lot 8 : barème des points réglé par l'administrateur général.
+    Chaque changement crée une nouvelle version datée, jamais modifiée :
+    un gain vaut toujours le barème en vigueur à la date de ce gain, donc
+    changer le barème ne touche pas les points déjà gagnés (choix
+    d'Ibrahima du 23 décembre 2026). La première version reprend les
+    valeurs d'origine (en vigueur depuis le début).
+    """
+
+    # Champs réglables : (nom, libellé, valeur d'origine)
+    CHAMPS = [
+        ('faible', "Problème résolu, gravité faible", 10),
+        ('moyen', "Problème résolu, gravité moyenne", 25),
+        ('eleve', "Problème résolu, gravité élevée", 50),
+        ('urgence', "En plus si c'était une urgence", 25),
+        ('exemplaire', "Signalement jugé exemplaire", 5),
+        ('confirmation', "Chacun des 5 premiers qui ont confirmé", 1),
+        ('verification', "Réparation vérifiée, photo à l'appui", 3),
+        ('faux_resolu', "Faux « résolu » démasqué", 10),
+        ('decisif', "Signalement décisif (responsable du dégât identifié)", 10),
+        ('serie', "Série de 4 semaines avec un problème résolu", 20),
+    ]
+    MINIMUM, MAXIMUM = 0, 500
+
+    faible = models.PositiveSmallIntegerField(default=10)
+    moyen = models.PositiveSmallIntegerField(default=25)
+    eleve = models.PositiveSmallIntegerField(default=50)
+    urgence = models.PositiveSmallIntegerField(default=25)
+    exemplaire = models.PositiveSmallIntegerField(default=5)
+    confirmation = models.PositiveSmallIntegerField(default=1)
+    verification = models.PositiveSmallIntegerField(default=3)
+    faux_resolu = models.PositiveSmallIntegerField(default=10)
+    decisif = models.PositiveSmallIntegerField(default=10)
+    serie = models.PositiveSmallIntegerField(default=20)
+
+    en_vigueur_le = models.DateTimeField(db_index=True)
+    motif = models.CharField(max_length=300, blank=True)
+    modifie_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+    )
+
+    class Meta:
+        verbose_name = "Version du barème des points"
+        verbose_name_plural = "Versions du barème des points"
+        ordering = ['-en_vigueur_le', '-id']
+
+    def __str__(self):
+        return f"Barème du {self.en_vigueur_le:%d/%m/%Y}"
+
+    def valeurs(self):
+        return {nom: getattr(self, nom) for nom, _, _ in self.CHAMPS}

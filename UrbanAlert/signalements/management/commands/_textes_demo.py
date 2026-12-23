@@ -516,3 +516,88 @@ NOTES_INTERNES = [
     "Un riverain propose de garder le matériel chez lui pendant les travaux.",
     "Travaux à faire avec l'entreprise partenaire.",
 ]
+
+
+# ------------------------------------------
+# Lot 8 : annonces de travaux (par icône du service)
+# moment : en_cours, a_venir, terminee, annulee ; jours = (début, fin)
+# comptés depuis la fin de la démonstration
+# ------------------------------------------
+ANNONCES = [
+    {
+        'icone': 'route', 'nature': 'route_fermee', 'moment': 'en_cours', 'jours': (-2, 4), 'rayon_m': 600,
+        'titre': "Réfection de la chaussée : route fermée entre deux carrefours",
+        'description': "La chaussée est refaite sur toute la largeur. Circulation fermée de 7 h à 18 h, "
+                       "déviation par les rues parallèles. Piétons : passage maintenu côté marché.",
+        'lieu': "Entre le grand carrefour et le marché",
+    },
+    {
+        'icone': 'route', 'nature': 'travaux', 'moment': 'a_venir', 'jours': (2, 9), 'rayon_m': 400,
+        'titre': "Rebouchage des nids-de-poule sur l'axe principal",
+        'description': "L'équipe de la voirie rebouche les nids-de-poule signalés ces dernières semaines. "
+                       "Circulation alternée, ralentissez près des engins.",
+        'lieu': "Axe principal du quartier",
+    },
+    {
+        'icone': 'gouttes', 'nature': 'coupure_eau', 'moment': 'en_cours', 'jours': (-1, 1), 'rayon_m': 1200,
+        'titre': "Coupure d'eau pour remplacer une conduite principale",
+        'description': "Une conduite principale est remplacée. L'eau est coupée de 6 h à 20 h ; des camions-citernes "
+                       "passent devant l'école à 10 h et à 16 h. Gardez une réserve pour la journée.",
+        'lieu': "Secteur du château d'eau",
+    },
+    {
+        'icone': 'gouttes', 'nature': 'coupure_eau', 'moment': 'terminee', 'jours': (-25, -24), 'rayon_m': 900,
+        'titre': "Coupure d'eau pour raccorder le nouveau réservoir",
+        'description': "Raccordement du nouveau réservoir au réseau. L'eau revient dans la soirée, d'abord trouble : "
+                       "laissez couler quelques minutes avant de la boire.",
+        'lieu': "Autour du nouveau réservoir",
+    },
+    {
+        'icone': 'eclair', 'nature': 'coupure_electricite', 'moment': 'a_venir', 'jours': (1, 2), 'rayon_m': 1500,
+        'titre': "Coupure d'électricité pour changer un transformateur",
+        'description': "Le transformateur du quartier est remplacé. Courant coupé de 8 h à 15 h. "
+                       "Débranchez les appareils sensibles avant la coupure.",
+        'lieu': "Poste de transformation du quartier",
+    },
+    {
+        'icone': 'eclair', 'nature': 'travaux', 'moment': 'annulee', 'jours': (3, 5), 'rayon_m': 500,
+        'titre': "Remplacement des lampadaires de la corniche",
+        'description': "Les lampadaires en panne de la corniche sont remplacés par des lampes solaires.",
+        'lieu': "Corniche",
+        'motif_annulation': "Livraison des lampes solaires retardée : nouvelle date annoncée dès réception.",
+    },
+    {
+        'icone': 'vagues', 'nature': 'travaux', 'moment': 'en_cours', 'jours': (-3, 6), 'rayon_m': 700,
+        'titre': "Curage des caniveaux avant les grandes pluies",
+        'description': "Les caniveaux sont curés rue par rue. Ne jetez rien dedans pendant les travaux ; "
+                       "les déchets retirés sont enlevés le soir même.",
+        'lieu': "Rues basses, près du canal",
+    },
+    {
+        'icone': 'poubelle', 'nature': 'collecte', 'moment': 'a_venir', 'jours': (3, 4), 'rayon_m': 1000,
+        'titre': "Grand nettoyage du samedi : collecte des encombrants",
+        'description': "Journée de salubrité : déposez les encombrants devant chez vous avant 8 h, les camions "
+                       "passent toute la matinée. Les habitants volontaires sont les bienvenus.",
+        'lieu': "Tout le quartier",
+    },
+    {
+        'icone': 'batiment', 'nature': 'travaux', 'moment': 'terminee', 'jours': (-30, -20), 'rayon_m': 300,
+        'titre': "Démolition d'un bâtiment menaçant ruine",
+        'description': "Démolition sécurisée d'un bâtiment déclaré dangereux. Périmètre interdit autour du chantier.",
+        'lieu': "Rue derrière la mosquée",
+    },
+    {
+        'icone': 'feuille', 'nature': 'travaux', 'moment': 'en_cours', 'jours': (-5, 10), 'rayon_m': 500,
+        'titre': "Plantation d'arbres le long du boulevard",
+        'description': "Des arbres sont plantés le long du boulevard. Les trottoirs sont en partie occupés ; "
+                       "merci de ne pas garer de véhicule sur les fosses de plantation.",
+        'lieu': "Boulevard principal",
+    },
+]
+
+# Délais réglés par les administrateurs des services (journal d'administration)
+MOTIFS_DELAI = [
+    "délai trop court pour commander les pièces",
+    "l'équipe est renforcée : on peut aller plus vite",
+    "priorité de la saison des pluies",
+]

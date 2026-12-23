@@ -213,6 +213,27 @@
           @if (err['mission']) { <p class="erreur-champ" role="alert">{{ err['mission'] }}</p> }
         }
 
+        @if (travaux().length) {
+          <section class="proches travaux-ici" aria-labelledby="titre-travaux" animate.enter="entree-glisse">
+            <h3 id="titre-travaux"><ua-icone nom="chantier" [taille]="18" />Des travaux sont annoncés ici</h3>
+            <ul>
+              @for (a of travaux(); track a.id) {
+                <li>
+                  <strong>{{ a.nature_libelle }} : {{ a.titre }}</strong>
+                  <span class="texte-2 petit">
+                    {{ a.service.service || a.service.nom }}, {{ a.etat === 'a_venir' ? 'à partir du' : 'jusqu’au' }}
+                    {{ (a.etat === 'a_venir' ? a.debut : a.fin) | dateLongue: true }}@if (a.lieu) {, {{ a.lieu }}}
+                  </span>
+                </li>
+              }
+            </ul>
+            <p class="aide">
+              Le service est déjà au courant. Signalez quand même si votre problème est différent ou s'il dure
+              après la fin annoncée. <a routerLink="/travaux" target="_blank">Tous les travaux annoncés</a>
+            </p>
+          </section>
+        }
+
         @if (proches().length) {
           <section class="proches" aria-labelledby="titre-proches" animate.enter="entree-glisse">
             <h3 id="titre-proches"><ua-icone nom="doublon" [taille]="18" />Déjà signalé tout près ?</h3>

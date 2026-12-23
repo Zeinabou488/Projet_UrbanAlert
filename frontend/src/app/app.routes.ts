@@ -40,6 +40,12 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/transparence/transparence').then((m) => m.PageTransparence),
       },
       {
+        // Lot 8 : travaux, coupures et routes fermées annoncés par les services
+        path: 'travaux',
+        title: 'Travaux annoncés',
+        loadComponent: () => import('./pages/travaux/travaux').then((m) => m.PageTravaux),
+      },
+      {
         path: 'missions',
         title: 'Missions de la ville',
         loadComponent: () => import('./pages/missions/missions').then((m) => m.PageMissions),
@@ -236,6 +242,31 @@ export const routes: Routes = [
         title: 'Signaleurs certifiés',
         canActivate: [administrateur],
         loadComponent: () => import('./pages/gestion/certifications').then((m) => m.PageCertifications),
+      },
+      // Lot 8 : administration
+      {
+        path: 'journal',
+        title: 'Journal',
+        canActivate: [responsable],
+        loadComponent: () => import('./pages/gestion/journal').then((m) => m.PageJournal),
+      },
+      {
+        path: 'travaux',
+        title: 'Annonces de travaux',
+        canActivate: [responsable],
+        loadComponent: () => import('./pages/gestion/travaux').then((m) => m.PageTravauxGestion),
+      },
+      {
+        path: 'services',
+        title: 'Services',
+        canActivate: [administrateur],
+        loadComponent: () => import('./pages/gestion/services').then((m) => m.PageServices),
+      },
+      {
+        path: 'reglages',
+        title: 'Réglages des points',
+        canActivate: [administrateur],
+        loadComponent: () => import('./pages/gestion/reglages').then((m) => m.PageReglages),
       },
     ],
   },

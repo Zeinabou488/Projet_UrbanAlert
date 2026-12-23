@@ -194,6 +194,10 @@ class SousCategorie(models.Model):
     # Ordre d'affichage dans la catégorie (« Autre » en dernier)
     ordre = models.PositiveSmallIntegerField(default=0)
 
+    # Lot 8 : un type retiré n'est plus proposé dans « Signaler » ; ses
+    # signalements restent visibles et traités (jamais d'effacement)
+    active = models.BooleanField(default=True)
+
     class Meta:
         verbose_name = "Sous-catégorie"
         verbose_name_plural = "Sous-catégories"

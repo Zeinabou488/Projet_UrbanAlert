@@ -43,7 +43,7 @@ from moderation.degats import enregistrer_suivi, masquer_reponse, publier_video,
 from moderation.notes import peut_voir_notes
 from moderation.models import ReponseType
 from moderation.prise_en_charge import attribuer, distance_lisible, liberer_dossiers, proposer, repondre, sur_place
-from moderation.services import STATUTS_AGENT, clore_reserve_aux_agents, nom_affiche, resolu_par
+from moderation.services import STATUTS_AGENT, clore_reserve_aux_agents, journaliser_admin, nom_affiche, resolu_par
 from points.services import NIVEAUX_VERIFIES
 from rapports.models import RapportPDF
 from rapports.pdf_generator import generer_pdf_rapport
@@ -155,7 +155,10 @@ def journal_visible(utilisateur):
     actions = ActionModeration.objects.select_related('admin')
     if utilisateur.est_administrateur:
         return actions
-    return actions.filter(signalement__sous_categorie__categorie_id=utilisateur.service_id)
+    # Lot 8 : aussi les actions d'administration sur son service (comptes, annonces…)
+    return actions.filter(
+        Q(signalement__sous_categorie__categorie_id=utilisateur.service_id) | Q(categorie_id=utilisateur.service_id)
+    )
 
 
 def action(a):
@@ -914,11 +917,25 @@ def delai(request, pk):
     if priorite_defaut not in dict(PRIORITES):
         return erreur("Priorité inconnue.", 400, champs={'priorite_defaut': ["Priorité inconnue."]})
 
+    avant = (sous_categorie.delai_jours, sous_categorie.priorite_defaut, sous_categorie.sensible)
     sous_categorie.delai_jours = jours
     sous_categorie.priorite_defaut = priorite_defaut
     if utilisateur.est_administrateur and 'sensible' in corps:
         sous_categorie.sensible = booleen(corps.get('sensible'), 'sensible')
     sous_categorie.save()
+    apres = (sous_categorie.delai_jours, sous_categorie.priorite_defaut, sous_categorie.sensible)
+    if avant != apres:
+        details = []
+        if avant[0] != apres[0]:
+            details.append(f"délai {avant[0]} → {apres[0]} jours")
+        if avant[1] != apres[1]:
+            details.append(f"priorité par défaut {dict(PRIORITES)[avant[1]].lower()} → {dict(PRIORITES)[apres[1]].lower()}")
+        if avant[2] != apres[2]:
+            details.append("devenu sensible" if apres[2] else "n'est plus sensible")
+        journaliser_admin(
+            utilisateur, 'delai', f"Type de problème « {sous_categorie.nom} »", ', '.join(details).capitalize(),
+            sous_categorie.categorie_id,
+        )
     return JsonResponse(ser.sous_categorie(sous_categorie))
 
 
@@ -1146,6 +1163,12 @@ def creer_compte(request):
             "Seul un superutilisateur peut créer un autre administrateur.", 403, 'interdit'
         )
     nouveau = form.save()
+    journaliser_admin(
+        request.user, 'compte', f"Compte {nouveau.username}",
+        f"Compte créé : {nouveau.role.nom if nouveau.role_id else 'citoyen'}"
+        + (f", {nouveau.service.service or nouveau.service.nom}" if nouveau.service_id else ''),
+        nouveau.service_id,
+    )
     return JsonResponse(ser.utilisateur_gestion(comptes().get(pk=nouveau.pk)), status=201)
 
 
@@ -1170,8 +1193,19 @@ def utilisateur(request, pk):
         return erreur(
             "Seul un superutilisateur peut nommer un administrateur.", 403, 'interdit'
         )
-    ancien_service = Utilisateur.objects.get(pk=pk).service_id
+    avant = Utilisateur.objects.select_related('role').get(pk=pk)
+    ancien_service = avant.service_id
     modifie = form.save()
+    changements = []
+    if avant.role_id != modifie.role_id:
+        changements.append(f"rôle : {avant.role.nom if avant.role_id else 'citoyen'} → {nom_role or 'citoyen'}")
+    if ancien_service != modifie.service_id:
+        changements.append("service changé")
+    journaliser_admin(
+        request.user, 'compte', f"Compte {modifie.username}",
+        "Compte modifié" + (f" ({', '.join(changements)})" if changements else ''),
+        modifie.service_id or ancien_service,
+    )
     if modifie.service_id != ancien_service or nom_role not in ROLES_SERVICE:
         # Lot 6 : ses dossiers ouverts retournent dans la file de l'ancien service
         liberer_dossiers(modifie, request.user, "changement de service ou de rôle")
@@ -1189,6 +1223,10 @@ def activation_compte(request, pk):
         return erreur("Seul un superutilisateur peut gérer ce compte.", 403, 'interdit')
     cible.is_active = actif
     cible.save(update_fields=['is_active'])
+    journaliser_admin(
+        request.user, 'compte', f"Compte {cible.username}", "Compte réactivé" if actif else "Compte désactivé",
+        cible.service_id,
+    )
     if not actif:
         liberer_dossiers(cible, request.user, "compte désactivé")
     return JsonResponse(ser.utilisateur_gestion(comptes().get(pk=pk)))
@@ -1281,6 +1319,9 @@ def creer_agent(request):
     agent.set_password(mot_de_passe)
     agent.mot_de_passe_provisoire = True
     agent.save()
+    journaliser_admin(
+        request.user, 'compte', f"Agent {nom_affiche(agent)} ({agent.username})", "Agent ajouté à l'équipe", service,
+    )
     return JsonResponse({
         'membre': fiche_membre(agent, avec_charge=True),
         'identifiant': agent.username,
@@ -1313,6 +1354,10 @@ def membre(request, pk):
             cible.refresh_from_db()
             return erreurs_formulaire(form)
         cible = form.save()
+        journaliser_admin(
+            request.user, 'compte', f"Agent {nom_affiche(cible)} ({cible.username})", "Fiche de l'agent modifiée",
+            cible.service_id,
+        )
     return JsonResponse(fiche_membre(membre_gere(request, pk), avec_charge=True))
 
 
@@ -1326,6 +1371,10 @@ def membre_activation(request, pk):
     cible.is_active = actif
     cible.save(update_fields=['is_active'])
     liberes = 0 if actif else liberer_dossiers(cible, request.user, "compte désactivé")
+    journaliser_admin(
+        request.user, 'compte', f"Agent {nom_affiche(cible)} ({cible.username})",
+        "Agent réactivé" if actif else f"Agent désactivé ({liberes} dossier(s) remis dans la file)", cible.service_id,
+    )
     return JsonResponse({
         'membre': fiche_membre(membre_gere(request, pk), avec_charge=True),
         'dossiers_liberes': liberes,
@@ -1340,8 +1389,14 @@ def membre_mot_de_passe(request, pk):
         return erreur("Changez votre propre mot de passe depuis votre profil.", 400, 'soi_meme')
     if not cible.is_active:
         return erreur("Réactivez d'abord ce compte.", 400, 'inactif')
+    mot_de_passe = donner_mot_de_passe_provisoire(cible)
+    # Le mot de passe n'est jamais écrit au journal : seulement le fait
+    journaliser_admin(
+        request.user, 'compte', f"Agent {nom_affiche(cible)} ({cible.username})",
+        "Nouveau mot de passe provisoire donné", cible.service_id,
+    )
     return JsonResponse({
         'membre': fiche_membre(cible, avec_charge=True),
         'identifiant': cible.username,
-        'mot_de_passe': donner_mot_de_passe_provisoire(cible),
+        'mot_de_passe': mot_de_passe,
     })

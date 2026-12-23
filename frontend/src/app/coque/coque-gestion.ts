@@ -37,6 +37,7 @@ import { Avatar } from '../partage/outils';
           <a routerLink="/gestion/carte" routerLinkActive="actif"><ua-icone nom="carte" />Carte</a>
           @if (session.responsable()) {
             <a routerLink="/gestion/missions" routerLinkActive="actif"><ua-icone nom="cible" />Missions</a>
+            <a routerLink="/gestion/travaux" routerLinkActive="actif"><ua-icone nom="chantier" />Travaux annoncés</a>
           }
           <a routerLink="/gestion/notifications" routerLinkActive="actif"><ua-icone nom="cloche" />Notifications
             @if (session.nonLues()) { <span class="nb">{{ session.nonLues() }}</span> }</a>
@@ -47,8 +48,11 @@ import { Avatar } from '../partage/outils';
             <a routerLink="/gestion/statistiques" routerLinkActive="actif"><ua-icone nom="graphique" />Statistiques</a>
             <a routerLink="/gestion/delais" routerLinkActive="actif"><ua-icone nom="echeance" />Délais</a>
             <a routerLink="/gestion/rapports" routerLinkActive="actif"><ua-icone nom="document" />Rapports PDF</a>
+            <a routerLink="/gestion/journal" routerLinkActive="actif"><ua-icone nom="activite" />Journal</a>
           }
           @if (session.administrateur()) {
+            <a routerLink="/gestion/services" routerLinkActive="actif"><ua-icone nom="institution" />Services</a>
+            <a routerLink="/gestion/reglages" routerLinkActive="actif"><ua-icone nom="medaille" />Réglages des points</a>
             <a routerLink="/gestion/utilisateurs" routerLinkActive="actif"><ua-icone nom="utilisateurs" />Comptes</a>
             <a routerLink="/gestion/paiements" routerLinkActive="actif"><ua-icone nom="billet" />Paiements</a>
             <a routerLink="/gestion/certifications" routerLinkActive="actif"><ua-icone nom="bouclier-ok" />Certifications</a>
