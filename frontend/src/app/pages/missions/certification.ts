@@ -99,6 +99,21 @@ import { DateLonguePipe } from '../../partage/outils';
           </ul>
         </section>
 
+        <section class="panneau panneau-pad" aria-labelledby="titre-attribution">
+          <h2 id="titre-attribution">Comment les points sont attribués</h2>
+          <ol class="etapes-points">
+            <li><strong>Vous signalez un problème.</strong> Quand le service le résout, vous recevez des points selon sa
+              priorité, et davantage si le service le classe « urgence ».</li>
+            <li><strong>Les points restent en attente</strong> 7 jours au plus, le temps que les habitants confirment la
+              réparation. Ils deviennent alors disponibles.</li>
+            <li><strong>Des bonus s'ajoutent</strong> : quartier peu signalé, signalement jugé exemplaire, parmi les premiers
+              à confirmer un problème, réparation vérifiée avec une photo, mission, nouveau niveau, et × 1,5 une fois certifié.</li>
+            <li><strong>Les points disponibles se changent</strong> en crédit, en mobile money ou en don pour votre quartier,
+              depuis <a routerLink="/portefeuille">votre portefeuille</a>. Aucun point n'est jamais retiré.</li>
+          </ol>
+          <a routerLink="/profil" fragment="bareme" class="btn btn-contour btn-sm"><ua-icone nom="aide" [taille]="16" />Voir le barème complet</a>
+        </section>
+
         @if (d.statut !== 'certifie' && d.statut !== 'demandee') {
           <section class="panneau panneau-pad">
             <h2>Conditions</h2>
@@ -154,6 +169,9 @@ import { DateLonguePipe } from '../../partage/outils';
     .refus { background: var(--laterite-pale); color: var(--laterite-texte); }
     .refus .sceau { background: var(--surface); color: var(--laterite-texte); }
     .avantages, .conditions { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.7rem; }
+    .etapes-points { margin: 0 0 1rem; padding-left: 1.3rem; display: grid; gap: 0.6rem; color: var(--texte-2); }
+    .etapes-points li::marker { color: var(--encre); font-weight: 800; }
+    .etapes-points strong { color: var(--encre); }
     .avantages li, .conditions li { display: flex; gap: 0.65rem; align-items: flex-start; }
     .avantages ua-icone { flex-shrink: 0; color: var(--mangrove-texte); margin-top: 0.1rem; }
     .avantages strong { color: var(--encre); }

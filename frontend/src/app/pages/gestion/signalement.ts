@@ -30,6 +30,7 @@ import { Dialogue, EtatVide, MessageErreur } from '../../partage/elements';
 import { Icone } from '../../partage/icone';
 import { Avatar, DateLonguePipe, NomServicePipe, TempsRelatifPipe, nomService } from '../../partage/outils';
 import { ChoixReponse } from '../../partage/reponses-types';
+import { libelleAgent } from './barre-selection';
 import { NotesDossier } from './notes';
 import { PropositionDossier } from './proposition';
 import { ICONES_JOURNAL } from './tableau-de-bord';
@@ -108,6 +109,7 @@ export class PageGestionSignalement {
     this.reponsesActuelles().filter((v) => v.reponse === 'non' && v.etat === 'en_attente'),
   );
   protected readonly etoiles = [1, 2, 3, 4, 5];
+  protected readonly libelleAgent = libelleAgent;
 
   protected readonly sousCategoriesCible = computed(() => this.referentiel.categorie(this.cibleCategorie())?.sous_categories ?? []);
   protected readonly titreFenetre = computed(
@@ -257,6 +259,24 @@ export class PageGestionSignalement {
       this.notifications.erreur((e as ErreurApi).erreur);
     } finally {
       this.envoiExemplaire.set(false);
+    }
+  }
+
+  // --- Lot 7 : un simple avis « toujours là » devient une contestation ---
+
+  protected readonly envoiAvis = signal(false);
+
+  protected async retenirAvis(verification: number) {
+    const s = this.s();
+    if (!s) return;
+    this.envoiAvis.set(true);
+    try {
+      this.miseAJour(await firstValueFrom(this.api.retenirAvis(s.id, verification)));
+      this.notifications.succes('Avis transformé en contestation : tranchez-la après vérification.');
+    } catch (e) {
+      this.notifications.erreur((e as ErreurApi).erreur);
+    } finally {
+      this.envoiAvis.set(false);
     }
   }
 

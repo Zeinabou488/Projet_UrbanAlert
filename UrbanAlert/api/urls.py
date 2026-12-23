@@ -4,6 +4,7 @@
 
 from django.urls import path, re_path
 
+from . import vues_citoyens as citoyens
 from . import vues_compte as compte
 from . import vues_gestion as gestion
 from . import vues_file as file
@@ -29,6 +30,13 @@ urlpatterns = [
     path('signalements/<int:pk>/video/', public.video, name='api_video'),
     path('commentaires/<int:pk>/', public.supprimer_commentaire, name='api_commentaire'),
     path('mes-signalements/', public.mes_signalements, name='api_mes_signalements'),
+    # Lot 7 : citoyens
+    path('signalements/<int:pk>/suivi/', citoyens.suivre, name='api_suivre'),
+    path('recherche/', citoyens.recherche, name='api_recherche'),
+    path('citoyens/<str:username>/', citoyens.citoyen, name='api_citoyen'),
+    path('compte/suivis/', citoyens.mes_suivis, name='api_mes_suivis'),
+    path('compte/alertes/', citoyens.alertes, name='api_alertes'),
+    path('compte/alertes/<int:quartier>/', citoyens.alerte, name='api_alerte'),
     path('transparence/', public.transparence, name='api_transparence'),
     path('classement/', public.classement, name='api_classement'),
 
@@ -77,6 +85,7 @@ urlpatterns = [
     path('gestion/signalements/<int:pk>/dossier/', gestion.dossier, name='api_dossier'),
     path('gestion/reponses/<int:pk>/masquage/', gestion.masquage_reponse, name='api_masquage_reponse'),
     path('gestion/signalements/<int:pk>/contestation/', gestion.contestation, name='api_contestation'),
+    path('gestion/signalements/<int:pk>/avis/<int:verification>/', gestion.avis, name='api_avis_contestation'),
     path('gestion/signalements/<int:pk>/prise-en-charge/', gestion.prise_en_charge, name='api_prise_en_charge'),
     path('gestion/signalements/<int:pk>/sur-place/', gestion.presence, name='api_sur_place'),
     # Lot 6 bis : proposition à un agent, notes internes, réponses types,

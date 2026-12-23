@@ -183,3 +183,32 @@ hr {
 @keyframes sortie-fondu { to { opacity: 0; } }
 @keyframes entree-glisse { from { opacity: 0; transform: translateY(14px); } }
 @keyframes entree-pop { from { opacity: 0; transform: scale(0.94); } }
+
+// Lot 7 : nom d'un habitant qui mène à son profil public
+.lien-profil {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--trait-fort);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+
+  &:hover { text-decoration-color: currentColor; }
+}
+
+// Formulaire de signalement (gardé ici : budget de styles de la page)
+// Lot 7 (Q10) : regarder d'abord ce qui est signalé autour de soi
+.avant-de-signaler {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: var(--r-rond);
+  background: var(--signal-pale);
+  color: var(--encre);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover { background: color-mix(in srgb, var(--signal) 35%, white); }
+}

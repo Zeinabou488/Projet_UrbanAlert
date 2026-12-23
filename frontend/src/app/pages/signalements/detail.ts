@@ -158,20 +158,63 @@ export class PageDetail {
     if (n) this.photoActive.update((i) => (i + pas + n) % n);
   }
 
+  // --- Lot 7 : partage et suivi ---
+
+  /** Partage du téléphone (menu du système), s'il existe */
+  protected readonly partageNatif = typeof navigator !== 'undefined' && 'share' in navigator;
+  protected readonly envoiSuivi = signal(false);
+
+  private adresse(): string {
+    return `${location.origin}/signalements/${this.s()?.id ?? ''}`;
+  }
+
+  /** Message WhatsApp prêt à envoyer : titre, quartier et lien */
+  protected readonly lienWhatsapp = computed(() => {
+    const s = this.s();
+    if (!s) return '';
+    const texte = `${s.titre} (${s.quartier.nom}, ${s.commune.nom}) : signalé sur UrbanAlert. Confirmez-le si vous l'avez vu, ou suivez sa résolution : ${this.adresse()}`;
+    return `https://wa.me/?text=${encodeURIComponent(texte)}`;
+  });
+
+  /** Facebook lit l'aperçu (photo, titre, quartier, statut) écrit par Django dans la page */
+  protected readonly lienFacebook = computed(() =>
+    this.s() ? `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(this.adresse())}` : '',
+  );
+
   protected async partager() {
     const s = this.s();
-    if (!s) return;
-    const url = location.href;
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: s.titre, text: `Signalement UrbanAlert : ${s.titre}`, url });
-      } catch {
-        /* partage annulé */
-      }
-      return;
+    if (!s || !navigator.share) return;
+    try {
+      await navigator.share({ title: s.titre, text: `Signalement UrbanAlert : ${s.titre}`, url: this.adresse() });
+    } catch {
+      /* partage annulé */
     }
-    await navigator.clipboard?.writeText(url);
-    this.notifications.succes('Lien copié dans le presse-papiers.');
+  }
+
+  protected async copierLien() {
+    try {
+      await navigator.clipboard.writeText(this.adresse());
+      this.notifications.succes('Lien copié : collez-le dans un message.');
+    } catch {
+      this.notifications.erreur('Copie impossible : copiez l’adresse depuis la barre du navigateur.');
+    }
+  }
+
+  protected async basculerSuivi() {
+    const s = this.s();
+    if (!s?.suivi || this.envoiSuivi()) return;
+    this.envoiSuivi.set(true);
+    try {
+      const r = await firstValueFrom(this.api.suivre(s.id, !s.suivi.suit));
+      this.s.update((x) => (x ? { ...x, suivi: r.suivi } : x));
+      this.notifications.succes(r.suivi.suit
+        ? 'Vous suivez ce signalement : une notification vous arrive à chaque étape.'
+        : 'Vous ne suivez plus ce signalement.');
+    } catch (e) {
+      this.notifications.erreur((e as ErreurApi).erreur);
+    } finally {
+      this.envoiSuivi.set(false);
+    }
   }
 
   /** Réponse à « Est-ce vraiment réparé ? » enregistrée : le bloc se met à jour. */

@@ -14,10 +14,11 @@ import { Cloche } from '../partage/cloche';
 import { Icone } from '../partage/icone';
 import { Logo } from '../partage/logo';
 import { Avatar } from '../partage/outils';
+import { RechercheRapide } from '../partage/recherche-rapide';
 
 @Component({
   selector: 'ua-coque-publique',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, CdkMenu, CdkMenuItem, CdkMenuTrigger, Icone, Logo, Avatar, Pastille, Cloche],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, CdkMenu, CdkMenuItem, CdkMenuTrigger, Icone, Logo, Avatar, Pastille, Cloche, RechercheRapide],
   templateUrl: './coque-publique.html',
   styleUrl: './coque-publique.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

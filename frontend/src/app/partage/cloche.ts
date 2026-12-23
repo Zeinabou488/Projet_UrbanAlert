@@ -38,6 +38,7 @@ export const ICONES_NOTIFICATION: Record<NotificationSite['type'], string> = {
   attribution: 'prendre',
   sur_place: 'sur-place',
   note: 'note',
+  alerte: 'repere',
 };
 
 @Component({

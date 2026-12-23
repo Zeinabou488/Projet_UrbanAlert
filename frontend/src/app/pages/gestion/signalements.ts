@@ -11,7 +11,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, combineLatest, distinctUntilChanged, map, of, switchMap, tap } from 'rxjs';
 
 import { Api } from '../../core/api';
-import { CompteursGestion, ErreurApi, Filtres, MembreService, Pagination, SignalementGestion } from '../../core/modeles';
+import { AgentCharge, CompteursGestion, ErreurApi, Filtres, MembreService, Pagination, SignalementGestion } from '../../core/modeles';
 import { Session } from '../../core/session';
 import { BadgeStatut, BadgeUrgence, JaugePriorite, PuceCategorie } from '../../partage/badges';
 import { EtatVide, MessageErreur, PaginationComposant } from '../../partage/elements';
@@ -49,7 +49,7 @@ export class PageGestionSignalements {
   /** Lot 6 : membres du service (filtre par agent, administrateur du service) */
   protected readonly membres = signal<MembreService[]>([]);
   /** Lot 6 bis : agents à qui confier les dossiers cochés (administrateur du service) */
-  protected readonly agents = signal<MembreService[]>([]);
+  protected readonly agents = signal<AgentCharge[]>([]);
   protected readonly coches = signal<Map<number, SignalementGestion>>(new Map());
   protected readonly dossiersCoches = computed(() => [...this.coches().values()]);
   protected readonly toutCoche = computed(() => {

@@ -139,3 +139,35 @@
     }
   }
 }
+
+// Lot 7 : « près de moi » et quartier
+.pres-de-moi[aria-pressed='true'] {
+  border-color: var(--encre);
+  background: var(--signal-pale);
+}
+
+.pres {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+
+  .mini { display: inline-flex; align-items: center; gap: 0.3rem; margin-right: 0.2rem; }
+  .puce[aria-pressed='true'] { border-color: var(--encre); background: var(--encre); color: #fff; }
+}
+
+.message-pres {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  color: var(--texte-2);
+  font-size: var(--t-sm);
+
+  ua-icone { flex-shrink: 0; margin-top: 0.1rem; }
+}
+
+.quartier select { width: auto; min-width: 12rem; }
+
+@media (max-width: 480px) {
+  .libelle-pres { display: none; }
+}

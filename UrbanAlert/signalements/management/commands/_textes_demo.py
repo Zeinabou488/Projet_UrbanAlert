@@ -193,6 +193,90 @@ VERIFICATIONS_NON = [
     "Toujours pareil ce matin, voyez la photo.",
 ]
 
+# Lot 7 : le « non » encadré a un motif ; le texte de l'habitant va avec
+VERIFICATIONS_NON_PAR_MOTIF = {
+    'rien_fait': [
+        "Ils sont venus, mais rien n'a changé.",
+        "Toujours pareil ce matin, voyez la photo.",
+    ],
+    'a_moitie': [
+        "Réparé à moitié : il reste toute la partie près du carrefour.",
+        "Ils ont commencé puis sont repartis, le travail n'est pas fini.",
+    ],
+    'revenu': [
+        "Réparé à moitié : le problème revient déjà.",
+        "C'était bon la semaine dernière, mais c'est revenu après la pluie.",
+    ],
+    'mauvais_endroit': [
+        "La photo du service ne montre pas le bon endroit.",
+        "Ils ont réparé dans la rue d'à côté, pas ici.",
+    ],
+}
+
+# Lot 7 : contestation écartée par l'administrateur du service (motif obligatoire)
+MOTIFS_CONTESTATION_ECARTEE = [
+    "La photo envoyée montre une autre rue : la réparation a bien été faite à l'adresse signalée.",
+    "Notre équipe est repassée : l'ouvrage est en état. La flaque visible vient de la pluie d'hier.",
+    "Le travail restant relève d'un autre chantier, déjà programmé ; ce signalement-ci est réglé.",
+    "Vérification faite sur place avec le chef de quartier : la réparation tient.",
+]
+
+# Lot 7 : discussions à plusieurs voix sous un signalement. Rôles : l'auteur,
+# deux voisins et l'équipe du service (badge « service · agent »). Moment :
+# « ouvert » (avant la prise en charge), « en_cours », « resolu ».
+DISCUSSIONS = [
+    ('ouvert', [
+        ('voisin', "Je confirme, je l'ai vu ce matin sur la route du marché de {quartier}."),
+        ('auteur', "Merci. Si vous l'avez vu aussi, appuyez sur « Moi aussi » : ça fait remonter le signalement."),
+        ('voisin2', "C'est fait. Les enfants passent par là pour aller à l'école, il faut faire vite."),
+    ]),
+    ('ouvert', [
+        ('voisin', "Quelqu'un sait si la mairie est au courant ?"),
+        ('voisin2', "Le signalement part directement au service concerné, pas besoin de passer par la mairie."),
+        ('voisin', "D'accord, merci pour l'information."),
+    ]),
+    ('ouvert', [
+        ('voisin', "Ça s'aggrave de jour en jour, il faut une intervention avant la prochaine pluie."),
+        ('auteur', "Oui, c'est pour ça que je l'ai signalé. Merci à tous ceux qui confirment."),
+    ]),
+    ('ouvert', [
+        ('voisin2', "Même chose deux rues plus loin, vers la mosquée de {quartier}."),
+        ('voisin', "Faites un signalement à part pour cet endroit, avec une photo : ce n'est pas la même équipe qui passera."),
+    ]),
+    ('en_cours', [
+        ('voisin', "Toujours rien de notre côté, quelqu'un a des nouvelles ?"),
+        ('equipe', "Bonjour, le dossier est pris en charge. Une équipe passe dans les prochains jours pour évaluer les travaux."),
+        ('auteur', "Merci pour la réponse, on reste attentifs."),
+    ]),
+    ('en_cours', [
+        ('equipe', "Bonjour, pour l'équipe sur le terrain : le problème est-il avant ou après le carrefour ?"),
+        ('auteur', "Juste après le carrefour, en face de la boutique de téléphones."),
+        ('equipe', "Merci, c'est noté. L'équipe a le repère exact."),
+    ]),
+    ('en_cours', [
+        ('voisin2', "J'ai vu une équipe sur place cet après-midi, ça avance."),
+        ('voisin', "Bonne nouvelle, merci pour l'information !"),
+    ]),
+    ('en_cours', [
+        ('auteur', "Le délai annoncé arrive bientôt : est-ce que l'intervention est toujours prévue ?"),
+        ('equipe', "Oui, elle est prévue cette semaine. Il nous manquait du matériel, il vient d'arriver."),
+    ]),
+    ('resolu', [
+        ('auteur', "C'est réparé, merci au service !"),
+        ('voisin', "Je confirme, la rue est dégagée depuis hier."),
+        ('equipe', "Merci pour vos signalements et vos confirmations : ils nous aident à intervenir plus vite."),
+    ]),
+    ('resolu', [
+        ('voisin', "Réparé, mais il faudra surveiller à la prochaine pluie."),
+        ('equipe', "Bien noté. Si le problème revient, répondez « Non, c'est toujours là » avec une photo prise sur place."),
+        ('voisin2', "Merci, on n'y manquera pas."),
+    ]),
+    ('resolu', [
+        ('voisin2', "Enfin ! Ça faisait des semaines qu'on attendait."),
+        ('auteur', "Merci à tous pour les confirmations, ça a compté."),
+    ]),
+]
+
 MOTIFS_FAUX_RESOLU = [
     "La photo de l'habitant montre que le travail n'était pas terminé. L'équipe repasse.",
     "Réparation provisoire qui n'a pas tenu. Intervention reprogrammée.",

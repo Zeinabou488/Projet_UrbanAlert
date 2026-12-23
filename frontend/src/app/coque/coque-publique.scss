@@ -329,16 +329,23 @@ main {
 // reste dans le menu du compte
 @media (max-width: 1120px) {
   .navigation .lien-secondaire { display: none; }
+
+  // Lot 7 : la loupe de la recherche rapide prend sa place dans la barre
+  .barre { gap: 0.9rem; }
 }
 
-@media (max-width: 900px) {
+// Lot 7 : menu ☰ dès 1 020 pixels (avant : 900). Avec la loupe de la
+// recherche rapide, « Se connecter » sortait de l'écran entre 900 et 1 020.
+@media (max-width: 1020px) {
   .navigation,
   .connexion { display: none; }
 
   .barre { justify-content: space-between; }
 
   .burger { display: inline-flex; }
+}
 
+@media (max-width: 900px) {
   .grille-pied { grid-template-columns: 1fr 1fr; }
 }
 

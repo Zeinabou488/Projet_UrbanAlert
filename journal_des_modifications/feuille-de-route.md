@@ -19,7 +19,7 @@ dossier de présentation, pour personne, tant que l'outil n'est pas sûr.
 
 ## Ordre de travail validé
 
-Lots 1 à 6 bis (faits), puis lots 7 à 9.
+Lots 1 à 7 (faits), puis lots 8 et 9.
 
 | Lot | Contenu | État |
 |---|---|---|
@@ -31,7 +31,7 @@ Lots 1 à 6 bis (faits), puis lots 7 à 9.
 | 5 | Missions et signaleurs certifiés : missions sur une zone en cercle, code de mission, validation par l'agent, bonus disponible tout de suite, tableau de suivi ; signaleur certifié, × 1,5, attestation PDF | ✅ Fusionné dans `main` (pull request #13), le 22 décembre 2026. Détail : [missions-et-certifies.md](missions-et-certifies.md) |
 | 6 | Rôles (administrateur de service, agent) et file de travail : « Je m'en occupe », un seul agent par dossier, « Confier à… », « Je suis sur place » à moins de 200 m, contestations tranchées par l'administrateur du service, signaleurs vérifiés en tête de file, Mon équipe et mot de passe provisoire | ✅ Fusionné dans `main` (pull request #14), le 23 décembre 2026. Détail : [roles-et-file.md](roles-et-file.md) |
 | 6 bis | Confort de la file : aperçu à droite de la liste, sélection multiple, feuille de tournée, notes internes, réponses types, export CSV, photo prise avec l'appareil ; l'administrateur du service confie, l'agent accepte ou refuse | ✅ Fusionné dans `main` (pull request #15), le 23 décembre 2026. Détail : [confort-de-la-file.md](confort-de-la-file.md) |
-| 7 | Citoyens : profil public, alerte de quartier, suivi, recherche, partage, recherche près de soi, position automatique | À faire |
+| 7 | Citoyens : profil public, alerte de quartier, suivi, recherche, partage, recherche près de soi, position automatique ; revue des droits par rôle et « non » encadré | ✅ Fait sur la branche `citoyens-et-revue`, le 23 décembre 2026 (pull request #16, à fusionner après accord). Détail : [citoyens-et-revue.md](citoyens-et-revue.md) |
 | 8 | Administration : services, annonces de travaux, carte de chaleur, journal, réglages des points | À faire |
 | 9 | Design | À faire |
 
@@ -58,7 +58,7 @@ Fusionné dans `main` (pull request #9) : détail complet dans
 | 2 | **Fiabilité en %** à côté du niveau : résolus ÷ (résolus + rejetés + retirés), affichée à partir de 5 signalements jugés. Validée **à l'essai** : on la retire si le résultat ne plaît pas | ✅ |
 | 3 | **Confirmer un problème** (« Moi aussi je l'ai vu ») : seuls les **5 premiers** à confirmer gagnent des points, quand le problème est résolu. Pas de limite par jour. Montant : Q2 | ✅ 1 point (Q2) |
 | 4 | **Doublon** : ne rapporte rien et ne coûte rien. Le doublon est retiré du site public et relié à l'original ; l'auteur reçoit un seul message : « déjà signalé, pensez à regarder la carte avant de signaler » (Q9). L'auteur d'un doublon ne compte pas parmi les 5 premiers qui confirment | ✅ message (Q9) ; hors fiabilité |
-| 4 bis | **Chercher avant de signaler** : filtrer les signalements en attente ou en cours par quartier et « près de moi » (Q10) | ⏳ lot 7 |
+| 4 bis | **Chercher avant de signaler** : filtrer les signalements en attente ou en cours par quartier et « près de moi » (Q10) | ✅ lot 7 |
 | 5 | ~~Points quand d'autres signalent le même problème après soi~~ : **retiré** | — |
 | 6 | **Vérifier une réparation** (répondre « oui, c'est réparé » avec une photo prise sur place, lot 3) : 3 points (Q3) | ✅ lot 3 |
 | 7 | **Démasquer un faux « résolu »** : **10 points** si la contestation est confirmée (méthode au lot 3, Q4) | ✅ lot 3 |
@@ -178,8 +178,7 @@ faciles à changer) :
   masquer (comme un commentaire) ;
 - les conduites dangereuses vont au **Service de la sécurité publique** ;
 - le **partage WhatsApp et Facebook** (bouton « Partager », aperçu du lien
-  avec photo, titre, quartier et statut) reste au **lot 7**, comme prévu ;
-  il peut être avancé si Ibrahima le souhaite.
+  avec photo, titre, quartier et statut) : **fait au lot 7**.
 
 ## Lot 5 : missions et signaleurs certifiés ✅
 
@@ -246,13 +245,27 @@ dossier lui est affecté) ou **refuse** (l'administrateur est informé et le
 propose à un autre agent ou le remet dans la file). Détail :
 [confort-de-la-file.md](confort-de-la-file.md).
 
-## Lot 7 : citoyens
+## Lot 7 : citoyens ✅
 
-- Profil public (niveau, fiabilité, badges, résolus hors anonymes), alerte
-  de quartier, suivre n'importe quel signalement, recherche rapide, partage
-  WhatsApp.
-- **Recherche près de soi** avant de signaler (Q10).
-- **Position automatique** du téléphone dans le formulaire (Q11).
+Fait sur la branche `citoyens-et-revue` : détail complet dans
+[citoyens-et-revue.md](citoyens-et-revue.md).
+
+- ✅ Profil public (niveau, fiabilité, badges, résolus hors anonymes, que
+  l'habitant peut masquer), alerte de quartier (5 quartiers au plus),
+  suivre n'importe quel signalement, recherche rapide (« / » ou Ctrl+K),
+  partage WhatsApp et Facebook avec l'aperçu du lien (Q27).
+- ✅ **Recherche près de soi** avant de signaler : 100 m, 500 m, 1 km,
+  filtre par quartier, « en attente ou en cours » (Q10).
+- ✅ **Position automatique** du téléphone dans le formulaire, la carte
+  reste pour corriger (Q11).
+- ✅ Retours d'Ibrahima du 23 décembre : revue des droits par rôle
+  (« Moi aussi » pour les habitants, « Je suis sur place » pour les
+  agents, « en cours » et « résolu » par l'agent, l'administrateur général
+  ne signale plus, badge du service sur les commentaires), « Non, c'est
+  toujours là » encadré (sur place, motif, simple avis, pause), profil sur
+  deux colonnes, points et portefeuille distingués, carte Plan / Satellite
+  limitée à la Guinée, charge des agents dans « Confier à… », données de
+  démonstration plus vivantes.
 - Plus tard : description vocale, langues nationales, application hors
   réseau.
 
@@ -288,8 +301,8 @@ réponse la proposition ci-dessous.
 | Q7 | Niveaux : points et résolus, ou résolus seulement ? | Résolus seulement : 20, 40, 80, 150, avec la fiabilité pour Gardien (90 %) et Pilier (95 %) | ✅ lot 2 |
 | Q8 | Bonus à chaque passage de niveau ? | Vigilant +5, Sentinelle +10, Gardien +25, Pilier +50 | ✅ lot 2 |
 | Q9 | Doublon : un seul message « déjà signalé, regardez la carte avant » ? | Oui | ✅ lot 2 |
-| Q10 | « Près de moi » : rayons 100 m, 500 m, 1 km ? | Oui | Lot 7 |
-| Q11 | Position demandée automatiquement à l'ouverture du formulaire sur téléphone ? | Oui, la carte reste pour corriger | Lot 7 |
+| Q10 | « Près de moi » : rayons 100 m, 500 m, 1 km ? | Oui | ✅ Lot 7 |
+| Q11 | Position demandée automatiquement à l'ouverture du formulaire sur téléphone ? | Oui, la carte reste pour corriger | ✅ Lot 7 |
 | Q12 | Orange Money et MTN MoMo en plus du crédit et de la cagnotte ? | Oui (simulés) | Lot 4 |
 | Q13 | Conditions de paiement : email confirmé, téléphone vérifié (code affiché en local), fiabilité ≥ 80 % ? | Oui | Lot 4 |
 | Q14 | Qui valide les paiements ? | L'administrateur principal | Lot 4 |
@@ -313,5 +326,5 @@ répondu à chaque proposition.
 | Q24 | Réponse officielle du service, visible de tous sur la fiche ? | Oui | Lot 4 bis |
 | Q25 | +10 points pour un signalement qui a permis d'identifier le responsable, versés après confirmation de l'agent ? | Oui, avec un message de remerciement | Lot 4 bis |
 | Q26 | Dossier PDF d'un signalement à transmettre ; Open311 plus tard ? | Oui | Lot 4 bis (PDF), lot 8 (Open311) |
-| Q27 | Partage WhatsApp et Facebook avec un bel aperçu du lien ? | Oui, au lot 7 comme prévu | Lot 7 |
+| Q27 | Partage WhatsApp et Facebook avec un bel aperçu du lien ? | Oui, au lot 7 comme prévu | ✅ Lot 7 |
 | Q28 | But du projet ? | Passer d'un projet scolaire à une plateforme nationale ; **pas de dossier de présentation pour l'instant**, on travaille d'abord l'outil | — |

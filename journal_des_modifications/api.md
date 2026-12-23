@@ -67,14 +67,17 @@ Toutes les erreurs ont la même forme :
 | GET | `/api/session/` | Utilisateur connecté (ou `null`) et ses droits ; pour un citoyen, aussi `points` et `niveau` (`gagne_des_points` vaut `false` pour les comptes des services) |
 | GET | `/api/referentiel/` | Catégories, communes et quartiers, statuts, priorités, rôles, zone de Conakry ; `sans_reparation` sur chaque sous-catégorie, `vehicules` et `video` (durée et poids maximum) pour le lot 4 bis |
 | GET | `/api/accueil/` | Chiffres clés et signalements mis en avant |
-| GET | `/api/signalements/` | Liste filtrée et paginée (`categorie`, `commune`, `statut`, `urgence`, `recherche`, `tri`, `page`) |
+| GET | `/api/signalements/` | Liste filtrée et paginée (`categorie`, `commune`, `statut`, `urgence`, `recherche`, `tri`, `page`). **Lot 7** : `quartier` ; `statut=ouverts` (en attente ou en cours) ; « près de moi » avec `lat`, `lng` et `rayon` (`100`, `500` ou `1000` mètres, les trois ensemble, sinon 400) : trié du plus proche au plus loin, `distance_m` sur chaque signalement |
 | GET | `/api/signalements/carte/` | Points de la **zone affichée** (`sud`, `ouest`, `nord`, `est`, `zoom`, `categories`, + filtres) ; regroupés par cases au-delà de 300 points sous le zoom 17 ; renvoie `points`, `groupes`, `total`, `par_categorie` |
 | GET | `/api/signalements/proches/` | Signalements ouverts à moins de 100 m (`lat`, `lng`, `categorie`) : doublons possibles |
-| GET | `/api/signalements/<id>/` | Détail public (photos avant / après, service, échéance, doublon) ; bloc `verification` d'un signalement résolu (état, fin des 7 jours, oui / non, ma réponse, `peut_repondre`) |
+| GET | `/api/signalements/<id>/` | Détail public (photos avant / après, service, échéance, doublon) ; bloc `verification` d'un signalement résolu (état, fin des 7 jours, oui / non, ma réponse, `peut_repondre`, et depuis le lot 7 la règle du « non » : contestation, simple avis ou pause) ; **lot 7** : `suivi` (`suit`, `automatique` : `auteur`, `soutien` ou `null` ; `null` pour un visiteur ou un compte de service), `auteur.profil` (le nom mène au profil public) |
+| POST / DELETE | `/api/signalements/<id>/suivi/` | **Lot 7** : suivre ou ne plus suivre un signalement public (habitants seulement, 403 code `citoyens` sinon ; 400 `deja_suivi` pour l'auteur et ceux qui l'ont confirmé, qui le suivent d'office) |
+| GET | `/api/recherche/?q=` | **Lot 7** : recherche rapide (2 caractères au moins). Un numéro (`204`, `n° 204`, `#204`) renvoie ce signalement s'il est visible ; sinon 6 signalements publics (titre, description, quartier, adresse, type) et 4 quartiers avec leur nombre de signalements ouverts |
+| GET | `/api/citoyens/<identifiant>/` | **Lot 7** : profil public d'un habitant (niveau, points, fiabilité dès 5 signalements jugés, badges, `compteurs` `total` / `resolus` / `ouverts`, 12 derniers signalements, `est_moi`). **Jamais les signalements anonymes.** 404 pour un compte de service, inactif ou un profil masqué |
 | POST | `/api/signalements/<id>/verification/` | « Est-ce vraiment réparé ? » (multipart) : `reponse` `oui` / `non`, `photo` (obligatoire pour `non`), `commentaire`, `note` 1 à 5 (auteur seulement). Voir [reparation-confirmee.md](reparation-confirmee.md) |
-| POST | `/api/signalements/` | Nouveau signalement (multipart, jusqu'à 4 photos et une vidéo `video` ; ni priorité ni urgence ; cause facultative `cause_connue`, `cause_vehicule`, `cause_plaque`, `cause_date`, `cause_recit`, obligatoire pour une conduite dangereuse ; code de mission facultatif `mission`, lot 5) ; renvoie `publie`, `service`, `echeance`. **Refusé à un agent de service** (403, code `interdit`) : un compte de service suit et traite, il ne signale pas |
+| POST | `/api/signalements/` | Nouveau signalement (multipart, jusqu'à 4 photos et une vidéo `video` ; ni priorité ni urgence ; cause facultative `cause_connue`, `cause_vehicule`, `cause_plaque`, `cause_date`, `cause_recit`, obligatoire pour une conduite dangereuse ; code de mission facultatif `mission`, lot 5) ; renvoie `publie`, `service`, `echeance`. **Refusé à un compte de service et, depuis le lot 7, à l'administrateur général** (403, code `interdit`) : ils suivent et traitent, ils ne signalent pas |
 | GET | `/api/signalements/<id>/video/` | Vidéo du signalement (lot 4 bis), servie par morceaux (Range, 206). Publique une fois validée par le service ; avant, 404 pour tous sauf l'auteur et le service. Voir [degats-et-conduites.md](degats-et-conduites.md) |
-| POST | `/api/signalements/<id>/vote/` | Soutenir (« moi aussi ») ou retirer son soutien ; refusé à l'auteur (`auteur`) ; 30 par minute au plus |
+| POST | `/api/signalements/<id>/vote/` | Soutenir (« moi aussi ») ou retirer son soutien ; refusé à l'auteur (`auteur`) ; **habitants seulement depuis le lot 7** (403 code `citoyens` pour les comptes de service et l'administration) ; 30 par minute au plus |
 | POST | `/api/signalements/<id>/commentaires/` | Commenter (l'auteur du signalement est prévenu) |
 | DELETE | `/api/commentaires/<id>/` | Supprimer son commentaire |
 | GET | `/api/mes-signalements/` | Signalements de l'utilisateur connecté, y compris ceux retirés avec leur motif |
@@ -93,7 +96,10 @@ Toutes les erreurs ont la même forme :
 | POST | `/api/compte/inscription/` | Créer un compte (email d'activation envoyé) |
 | POST | `/api/compte/activation/` | Activer le compte avec le lien reçu |
 | POST | `/api/compte/activation/renvoyer/` | Renvoyer le lien d'activation |
-| GET / POST | `/api/compte/profil/` | Voir / modifier son profil (photo, préférence emails). Une nouvelle adresse email reste « à confirmer » (`email_a_confirmer`) |
+| GET / POST | `/api/compte/profil/` | Voir / modifier son profil (photo, préférence emails, et pour un habitant `profil_public` depuis le lot 7 ; un champ absent ne change rien). Une nouvelle adresse email reste « à confirmer » (`email_a_confirmer`) |
+| GET | `/api/compte/suivis/?page=` | **Lot 7** : signalements suivis (par le bouton « Suivre »), 12 par page |
+| GET / POST | `/api/compte/alertes/` | **Lot 7** : alertes de quartier `{"alertes": [{quartier, commune, ouverts, depuis}], "maximum": 5}` ; POST `{"quartier": id}` (400 code `maximum` au-delà de 5) |
+| DELETE | `/api/compte/alertes/<quartier>/` | **Lot 7** : retirer une alerte de quartier |
 | POST | `/api/compte/email/confirmer/` | Confirmer la nouvelle adresse avec le lien reçu |
 | GET | `/api/notifications/` | Ses notifications, paginées (`?non_lues=1`) |
 | POST | `/api/notifications/<id>/ouverte/` | Marque **cette** notification comme lue, quand son destinataire l'ouvre ; renvoie `non_lues`. Il n'y a plus de « tout marquer comme lu » (l'ancienne route `/api/notifications/lues/` est supprimée) : chaque notification doit être vue |
@@ -122,7 +128,9 @@ service. ». Chaque élément renvoyé porte `peut_agir` et `actions` (`null` en
 lecture seule) ; `actions.administrer` dit si le compte peut rejeter et
 supprimer. La fiche porte aussi `prise_en_charge`, `peut_prendre`,
 `peut_liberer`, `peut_sur_place`, `peut_administrer`, `membres` (les
-**agents** à qui confier) et `auteur_verifie`. Détail :
+**agents** à qui confier ; depuis le lot 7 avec leur charge
+`dossiers_ouverts`, `en_retard`, `proposes`, `moins_charge`, classés du
+moins chargé au plus chargé, comme `agents` dans la file) et `auteur_verifie`. Détail :
 [roles-et-file.md](roles-et-file.md). Lot 6 bis : la fiche porte aussi
 `proposition`, `refus`, `peut_proposer`, `peut_repondre`, `notes` (`null`
 pour un compte qui ne les voit pas) et `reponses_types` ; chaque ligne de
@@ -193,7 +201,7 @@ la file porte `proposition`, `refus`, `pour_moi` et `nb_notes`. Détail :
 - Les fichiers d'Angular (polices, images) sont dans `/ressources/` et non
   `/media/`, pour ne pas se mélanger avec les photos des signalements.
 
-## Tests (225)
+## Tests (282)
 
 | Fichier | Nombre | Ce qui est vérifié |
 |---|---|---|
@@ -205,11 +213,13 @@ la file porte `proposition`, `refus`, `pour_moi` et `nb_notes`. Détail :
 | `api/tests/test_remuneration.py` | 16 | Rémunération simulée : points en attente puis disponibles, reprise, vérification du téléphone (essais comptés, un numéro par compte, jamais de code hors développement), conditions, agents exclus, annulation, validation par l'administrateur général, refus motivé, budget du mois, fiabilité, alerte « même agent » non bloquante, réglages, relevé PDF, Transparence |
 | `api/tests/test_degats.py` | 13 | Dégâts causés par un tiers et conduites dangereuses : cause et vidéo à l'envoi (GPS effacé), refus (cause incomplète, date future, plaque, vidéo trop longue, trop lourde ou fausse), plaque cachée au public, vidéo privée puis publique (lecture par morceaux), sensible jamais publiée, suivi et +10 décisif une seule fois, réponse du service et masquage, conduite traitée sans photo ni vérification, dossier PDF, Transparence |
 | `api/tests/test_missions.py` | 13 | Missions et signaleurs certifiés : publication et ses erreurs, conditions pour participer, mission réservée, envoi pour une mission (place, code corrigé, zone, type, repère), validation (bonus disponible, notification, journal) et refus motivé, objectif atteint, clôture, date limite, ce que voient le public, l'auteur et le service, anonymat, certification (demande, décision, attestation numérotée, suspension, retrait), × 1,5 sans cumul |
-| `api/tests/test_file.py` | 26 | Lot 6 bis : proposition (seulement à un agent, l'administrateur ne prend pas), acceptation, refus (dossier bloqué jusqu'à la décision, dossier déjà pris qui reste à son agent), annulation, nettoyage à la résolution et à la désactivation ; notes (qui voit, qui corrige, suppression par l'administrateur avec notification) ; réponses types (fournies, droits, limites) ; actions groupées (réussites et échecs, une notification) ; export CSV (colonnes, pas d'identité, formules neutralisées) ; tournée et PDF |
+| `api/tests/test_file.py` | 25 | Lot 6 bis : proposition (seulement à un agent, l'administrateur ne prend pas), acceptation, refus (dossier bloqué jusqu'à la décision, dossier déjà pris qui reste à son agent), annulation, nettoyage à la résolution et à la désactivation ; notes (qui voit, qui corrige, suppression par l'administrateur avec notification) ; réponses types (fournies, droits, limites) ; actions groupées (réussites et échecs, une notification) ; export CSV (colonnes, pas d'identité, formules neutralisées) ; tournée et PDF |
 | `api/tests/test_equipe.py` | 35 | Lot 6 : droits de l'agent, prise en charge et attribution, « Je suis sur place » (200 m, en attente → en cours, auteur prévenu une fois par 12 h), contestations tranchées par l'administrateur du service, tête de file et filtres, tableau de bord, coordonnées de l'auteur, équipe (création, identifiant, limites, désactivation), mot de passe provisoire |
 | `api/tests/test_points.py` | 23 | Points des citoyens, deuxième étape : barème, quartier peu couvert, une seule fois par signalement, aucune pénalité (retrait, rejet, doublon) et anciennes pénalités rendues, fiabilité, 5 premiers qui confirment, exemplaire, niveaux par résolus, bonus de niveau, séries, badges, « Mes points », classements par période et par zone, signaleur vérifié, recalcul |
 | `api/tests/test_carte_gestion.py` | 7 | Carte de gestion : refusée au visiteur et au citoyen, ouverts du service par défaut (rejetés du service visibles), « tous les services » en lecture seule sans les rejets des autres, retards, urgences et compteurs, filtres par type et par zone, administrateur, carte publique inchangée |
 | `api/tests/test_compte.py` | 10 | Inscription puis activation par le lien, email en double, téléphone invalide, connexion, blocage après 5 échecs, déconnexion en POST uniquement, mot de passe oublié (même réponse pour une adresse inconnue), changement de mot de passe sans déconnexion, profil |
+| `api/tests/test_revue_droits.py` | 11 | Lot 7, revue des droits : « Moi aussi » pour les habitants seulement, l'administrateur général ne signale plus, « Je suis sur place » pour les agents, « en cours » et « résolu » par l'agent (sauf service sans agent actif), réouverture par l'administrateur, badge du service sur les commentaires ; « non » encadré (moins de 200 m, motif, simple avis après 2 refus en 90 jours, transformé en contestation par le service, pause de 30 jours après 3) |
+| `api/tests/test_citoyens.py` | 21 | Lot 7, citoyens : suivre et ne plus suivre, suivi d'office de l'auteur et des soutiens, comptes de service exclus, nouvelles reçues, doublon qui fait suivre l'original ; alertes de quartier (5 au plus, notification à la création, ni l'auteur ni les sensibles) ; recherche par numéro, mots et quartiers ; profil public (sans les anonymes, masquable, absent pour les services) ; « près de moi » trié par distance, quartier, « en attente ou en cours » ; agents classés par charge ; aperçu du lien pour WhatsApp et Facebook (titre, photo, quartier, statut ; rien pour un rejeté) |
 
 Ces tests remplacent les anciens `tests.py` des applications `signalements`,
 `moderation` et `rapports`, qui testaient les pages HTML supprimées.

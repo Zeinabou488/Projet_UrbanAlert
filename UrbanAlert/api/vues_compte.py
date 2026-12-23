@@ -242,4 +242,14 @@ def mes_points(request):
         **regles(),
         'historique': [ser.mouvement_points(m) for m in page],
         'pagination': pagination,
+        # Lot 7 : le lien entre « Mes points » et « Mon portefeuille »
+        'portefeuille': portefeuille_resume(utilisateur) if gagne_des_points(utilisateur) else None,
     })
+
+
+def portefeuille_resume(utilisateur):
+    """Points gagnés = disponibles + en attente + demandés + déjà payés (lot 7)."""
+    from remuneration.models import Reglages
+    from remuneration.services import soldes
+    reglages = Reglages.charger()
+    return {**soldes(utilisateur, reglages), 'valeur_point': reglages.valeur_point}

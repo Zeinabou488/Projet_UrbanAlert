@@ -74,7 +74,7 @@ class ProfilForm(ValidationCompteMixin, forms.ModelForm):
 
     class Meta:
         model = Utilisateur
-        fields = ['username', 'email', 'telephone', 'photo_profil', 'recevoir_emails']
+        fields = ['username', 'email', 'telephone', 'photo_profil', 'recevoir_emails', 'profil_public']
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -83,6 +83,9 @@ class ProfilForm(ValidationCompteMixin, forms.ModelForm):
         # Préférence absente de l'envoi : elle reste inchangée
         if 'recevoir_emails' not in self.data:
             del self.fields['recevoir_emails']
+        # Lot 7 : idem pour le profil public
+        if 'profil_public' not in self.data:
+            del self.fields['profil_public']
 
     def save(self, commit=True):
         utilisateur = super().save(commit=False)

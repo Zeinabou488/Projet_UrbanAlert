@@ -69,7 +69,15 @@ const ICONES_STATUT: Record<string, string> = {
           </button>
         }
         @if (!a.statuts_proposes.length) {
-          <p class="aide">Aucun changement de statut possible depuis l'état actuel.</p>
+          @if (a.clore_par_agent) {
+            @if (tenuPar(); as nom) {
+              <p class="aide">C'est {{ nom }}, qui a le dossier, qui le passe « en cours » puis « résolu », photo à l'appui.</p>
+            } @else {
+              <p class="aide">C'est l'agent qui passe le dossier « en cours » puis « résolu », photo à l'appui : confiez-le à un agent du service.</p>
+            }
+          } @else {
+            <p class="aide">Aucun changement de statut possible depuis l'état actuel.</p>
+          }
         }
         @if (a.administrer) {
           <div class="secondaires">
@@ -165,6 +173,8 @@ export class Traitement {
   readonly peutPrendre = input(false);
   /** Lot 6 bis : de quoi remplir les réponses types ; réponses déjà connues (fiche) */
   readonly signalement = input<Pick<ResumeSignalement, 'id' | 'sous_categorie' | 'quartier' | 'commune' | 'categorie'> | null>(null);
+  /** Lot 7 : agent qui tient le dossier (c'est lui qui le clôt) */
+  readonly tenuPar = input<string | null>(null);
   readonly reponses = input<ReponseType[] | null>(null);
 
   readonly modifie = output<DetailGestion>();

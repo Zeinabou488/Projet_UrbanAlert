@@ -36,13 +36,14 @@ from moderation.services import (
     modifier_priorite,
     peut_trancher,
     transferer,
+    retenir_avis,
     trancher_contestation,
 )
 from moderation.degats import enregistrer_suivi, masquer_reponse, publier_video, repondre as repondre_service
 from moderation.notes import peut_voir_notes
 from moderation.models import ReponseType
 from moderation.prise_en_charge import attribuer, distance_lisible, liberer_dossiers, proposer, repondre, sur_place
-from moderation.services import STATUTS_AGENT, nom_affiche, resolu_par
+from moderation.services import STATUTS_AGENT, clore_reserve_aux_agents, nom_affiche, resolu_par
 from points.services import NIVEAUX_VERIFIES
 from rapports.models import RapportPDF
 from rapports.pdf_generator import generer_pdf_rapport
@@ -118,6 +119,9 @@ def statuts_permis(signalement, utilisateur):
     """
     codes = list(signalement.statuts_proposes)
     if utilisateur.responsable_de(signalement):
+        # Lot 7 : « en cours » et « résolu » reviennent à l'agent
+        if clore_reserve_aux_agents(signalement, utilisateur):
+            return [c for c in codes if c not in STATUTS_AGENT]
         return codes
     if signalement.statut.code == STATUT_RESOLU and resolu_par(signalement) != utilisateur.pk:
         return []
@@ -135,6 +139,8 @@ def actions_possibles(signalement, utilisateur):
         # Rejeter, retirer, transférer, doublon, priorité : administrateur du service (Q18)
         'rejet_possible': signalement.peut_passer_a(STATUT_REJETE) and utilisateur.responsable_de(signalement),
         'administrer': utilisateur.responsable_de(signalement),
+        # Lot 7 : l'administrateur confie, l'agent passe en cours puis résolu
+        'clore_par_agent': clore_reserve_aux_agents(signalement, utilisateur),
         # Conduite dangereuse (lot 4 bis) : rien à photographier, une note explique la suite donnée
         'photo_apres_requise': (
             not signalement.sous_categorie.sans_reparation
@@ -385,10 +391,7 @@ def signalements(request):
             [ser.membre_service(m) for m in membres_du_service(utilisateur.service_id)]
             if utilisateur.est_admin_service else []
         ),
-        'agents': (
-            [ser.membre_service(m) for m in agents_du_service_actifs(utilisateur.service_id)]
-            if utilisateur.est_admin_service else []
-        ),
+        'agents': agents_avec_charge(utilisateur.service_id) if utilisateur.est_admin_service else [],
     })
 
 
@@ -400,6 +403,37 @@ def avec_notes(signalements):
 def agents_du_service_actifs(categorie_id):
     """Agents actifs d'un service, à qui l'administrateur peut confier un dossier (lot 6 bis)."""
     return membres_du_service(categorie_id).filter(role__nom=ROLE_AGENT)
+
+
+def agents_avec_charge(categorie_id):
+    """
+    Lot 7 : agents actifs avec leur charge (dossiers ouverts tenus, dont en
+    retard, et dossiers proposés en attente de réponse), le moins chargé
+    d'abord, pour que l'administrateur confie au bon agent.
+    """
+    agents = list(agents_du_service_actifs(categorie_id))
+    ouverts = Signalement.objects.ouverts()
+
+    def par_agent(qs, champ):
+        return dict(qs.values_list(champ).annotate(nb=Count('id')).order_by())
+
+    tenus = par_agent(ouverts.filter(pris_en_charge_par__in=agents), 'pris_en_charge_par')
+    retards = par_agent(ouverts.filter(pris_en_charge_par__in=agents, date_echeance__lt=timezone.now()), 'pris_en_charge_par')
+    proposes = par_agent(ouverts.filter(propose_a__in=agents), 'propose_a')
+    liste = [
+        {
+            **ser.membre_service(a),
+            'dossiers_ouverts': tenus.get(a.pk, 0),
+            'en_retard': retards.get(a.pk, 0),
+            'proposes': proposes.get(a.pk, 0),
+            'moins_charge': False,
+        }
+        for a in agents
+    ]
+    liste.sort(key=lambda m: (m['dossiers_ouverts'] + m['proposes'], m['en_retard'], m['nom']))
+    if liste:
+        liste[0]['moins_charge'] = True
+    return liste
 
 
 def membres_du_service(categorie_id):
@@ -544,6 +578,10 @@ def detail_gestion(request, signalement, **extra):
             .order_by('-resolution_du', 'date', 'id')
         ] if du_service else [],
         'peut_trancher': signalement.conteste and peut_trancher(utilisateur, signalement),
+        # Lot 7 : transformer un simple avis en contestation
+        'peut_retenir_avis': (
+            responsable and not signalement.conteste and signalement.date_confirmation is None
+        ),
         # Lot 4 bis : l'administrateur général masque une réponse du service
         'peut_masquer_reponses': utilisateur.est_administrateur,
         # Lot 6 : prise en charge et « Je suis sur place »
@@ -556,16 +594,15 @@ def detail_gestion(request, signalement, **extra):
             signalement.pris_en_charge_par_id == utilisateur.pk if not responsable
             else bool(signalement.pris_en_charge_par_id or signalement.propose_a_id or signalement.refuse_par_id)
         ),
-        'peut_sur_place': ouvert and peut_agir,
+        # Lot 7 : réservé aux agents (l'administrateur ne se déplace pas sur les dossiers)
+        'peut_sur_place': ouvert and peut_agir and utilisateur.est_agent,
         # Lot 6 bis : proposer à un agent, qui accepte ou refuse
         'proposition': ser.proposition(signalement),
         'refus': ser.refus(signalement),
         'peut_proposer': responsable and ouvert,
         'peut_repondre': ouvert and signalement.propose_a_id == utilisateur.pk,
-        'membres': (
-            [ser.membre_service(m) for m in agents_du_service_actifs(signalement.sous_categorie.categorie_id)]
-            if responsable and ouvert else []
-        ),
+        # Lot 7 : avec leur charge, le moins chargé d'abord
+        'membres': agents_avec_charge(signalement.sous_categorie.categorie_id) if responsable and ouvert else [],
         # Lot 6 bis : notes de l'équipe, réponses types du service
         'notes': (
             [ser.note_interne(n, utilisateur) for n in signalement.notes_internes.select_related('auteur', 'signalement__sous_categorie')]
@@ -679,6 +716,14 @@ def contestation(request, pk):
     signalement = charger(request, pk)
     corps = donnees(request)
     trancher_contestation(signalement, str(corps.get('decision', '')), str(corps.get('motif', '')), request.user)
+    return detail_gestion(request, charger(request, pk))
+
+
+@api('POST', acces='gestionnaire')
+def avis(request, pk, verification):
+    """Lot 7 : le service transforme un simple avis « toujours là » en contestation."""
+    signalement = charger(request, pk)
+    retenir_avis(signalement, verification, request.user)
     return detail_gestion(request, charger(request, pk))
 
 

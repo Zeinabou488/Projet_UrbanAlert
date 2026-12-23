@@ -24,6 +24,16 @@
   pointer-events: none;
 }
 
+// Lot 7 : sur grand écran, la plaque se colle au bord gauche de la carte
+// (au-dessus de la mer) au lieu de suivre la colonne centrale du site.
+@media (min-width: 901px) {
+  .vitrine-contenu {
+    max-width: none;
+    margin-inline: 0;
+    padding-inline: clamp(1.25rem, 3vw, 3rem);
+  }
+}
+
 .vitrine-plaque {
   pointer-events: auto;
   max-width: 560px;

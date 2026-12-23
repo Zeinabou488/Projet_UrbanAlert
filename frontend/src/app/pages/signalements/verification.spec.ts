@@ -1,6 +1,7 @@
 // Tests du bloc « Est-ce vraiment réparé ? » (lot 3).
-// Règles visées : « non » exige une photo (rien n'est envoyé sans), seul
-// l'auteur voit les étoiles, et la réponse envoyée met le bloc à jour.
+// Règles visées : « non » exige un motif et une photo (rien n'est envoyé
+// sans), seul l'auteur voit les étoiles, la réponse envoyée met le bloc à
+// jour ; lot 7 : simple avis annoncé, « non » en pause désactivé.
 
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -24,12 +25,17 @@ const BASE: VerificationPublique = {
   invite: true,
   est_auteur: false,
   points_photo: 3,
+  regle_non: {
+    mode: 'contestation', jusqu_au: null, rayon_m: 200,
+    motifs: [{ code: 'rien_fait', libelle: "Rien n'a été fait" }, { code: 'a_moitie', libelle: 'Réparé à moitié' }],
+  },
 };
 
 function monter(verification: Partial<VerificationPublique> = {}) {
   const verifierReparation = vi.fn(() =>
     of({ verification: { ...BASE, ...verification, oui: 2, peut_repondre: false,
-      ma_reponse: { reponse: 'oui' as const, date: '2026-12-21T09:00:00+00:00', etat: 'en_attente' as const, avec_photo: false, note: 4 } } }),
+      ma_reponse: { reponse: 'oui' as const, date: '2026-12-21T09:00:00+00:00', etat: 'en_attente' as const, avec_photo: false, note: 4,
+        simple_avis: false, motif_decision: '' } } }),
   );
   TestBed.configureTestingModule({
     imports: [BlocVerification],
@@ -49,15 +55,35 @@ function monter(verification: Partial<VerificationPublique> = {}) {
 }
 
 describe('bloc « Est-ce vraiment réparé ? »', () => {
-  it('« non » sans photo : message d’erreur, rien n’est envoyé', async () => {
+  it('« non » sans motif puis sans photo : message d’erreur, rien n’est envoyé', async () => {
     const { fixture, element, verifierReparation } = monter();
     element.querySelector<HTMLButtonElement>('.choix-non')!.click();
     fixture.detectChanges();
     element.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
     await fixture.whenStable();
     fixture.detectChanges();
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain('ne va pas');
+
+    element.querySelectorAll<HTMLInputElement>('.motifs input')[1].dispatchEvent(new Event('change'));
+    element.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    fixture.detectChanges();
     expect(verifierReparation).not.toHaveBeenCalled();
     expect(element.querySelector('[role="alert"]')?.textContent).toContain('photo');
+  });
+
+  it('lot 7 : après plusieurs refus, le « non » est annoncé comme un simple avis', () => {
+    const { fixture, element } = monter({ regle_non: { ...BASE.regle_non!, mode: 'avis' } });
+    element.querySelector<HTMLButtonElement>('.choix-non')!.click();
+    fixture.detectChanges();
+    expect(element.querySelector('.regle-avis')?.textContent).toContain('simple avis');
+    expect(element.querySelector('button[type="submit"]')?.textContent).toContain('Envoyer mon avis');
+  });
+
+  it('lot 7 : en pause, « non » est désactivé et la date de reprise est donnée', () => {
+    const { element } = monter({ regle_non: { ...BASE.regle_non!, mode: 'pause', jusqu_au: '2027-01-20T10:00:00+00:00' } });
+    expect(element.querySelector<HTMLButtonElement>('.choix-non')!.disabled).toBe(true);
+    expect(element.querySelector('.regle-pause')?.textContent).toContain('2027');
   });
 
   it('les étoiles ne sont proposées qu’à l’auteur', () => {
@@ -89,7 +115,8 @@ describe('bloc « Est-ce vraiment réparé ? »', () => {
   it('après une réponse : le rappel remplace les boutons', () => {
     const { element } = monter({
       peut_repondre: false,
-      ma_reponse: { reponse: 'non', date: '2026-12-21T09:00:00+00:00', etat: 'en_attente', avec_photo: true, note: null },
+      ma_reponse: { reponse: 'non', date: '2026-12-21T09:00:00+00:00', etat: 'en_attente', avec_photo: true, note: null,
+        simple_avis: false, motif_decision: '' },
     });
     expect(element.querySelector('.choix')).toBeNull();
     expect(element.querySelector('.ma-reponse')?.textContent).toContain('Le service examine votre photo');

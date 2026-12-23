@@ -397,11 +397,18 @@
 
 .partage {
   display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0.4rem;
   padding-top: 0.75rem;
   border-top: 1px solid var(--trait);
+
+  // « Traiter » (service) reste à droite
+  a[href^='/gestion'] { margin-left: auto; }
 }
+
+// Lot 7 : suivre le signalement
+.suivre { margin-top: 0.75rem; }
+.suivi-auto { margin-top: 0.75rem; }
 
 // --- Suivi (chronologie) ---
 
@@ -683,6 +690,19 @@
   border-radius: var(--r-rond);
   background: var(--signal-pale);
   color: var(--ambre-texte);
+  font-size: var(--t-xs);
+  font-weight: 700;
+}
+
+// Lot 7 : commentaire d'un compte de service ou de l'administration
+.mention-equipe {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: var(--r-rond);
+  background: var(--mangrove-pale);
+  color: var(--mangrove-texte);
   font-size: var(--t-xs);
   font-weight: 700;
 }

@@ -46,6 +46,10 @@
     <header class="tete">
       <h1>Signaler un problème</h1>
       <p class="texte-2">Deux minutes suffisent. Les champs marqués d'un astérisque (*) sont obligatoires.</p>
+      <!-- Lot 7 (Q10) : regarder d'abord ce qui est déjà signalé autour de soi -->
+      <a class="avant-de-signaler" routerLink="/signalements" [queryParams]="{ pres: 1, statut: 'ouverts' }">
+        <ua-icone nom="localiser" [taille]="17" />Déjà signalé ? Voir les problèmes en attente ou en cours près de vous
+      </a>
     </header>
 
     <!-- Progression : de vraies étapes, d'où la numérotation -->
@@ -159,6 +163,8 @@
         @if (err['position']) { <p class="erreur-champ" role="alert">{{ err['position'] }}</p> }
         @else if (localisation() === 'refus') {
           <p class="aide">Position indisponible : autorisez la localisation dans votre navigateur, ou placez le repère à la main.</p>
+        } @else if (v.position && positionAuto()) {
+          <p class="aide ok-position"><ua-icone nom="cercle-coche" [taille]="16" />Repère placé à la position de votre téléphone. Si le problème est un peu plus loin, faites glisser le repère.</p>
         } @else if (v.position) {
           <p class="aide ok-position"><ua-icone nom="cercle-coche" [taille]="16" />Repère placé. Vous pouvez le déplacer en le faisant glisser.</p>
         } @else {

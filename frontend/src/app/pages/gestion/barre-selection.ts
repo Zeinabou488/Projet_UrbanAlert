@@ -15,11 +15,19 @@ import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { Api } from '../../core/api';
-import { ActionGroupee, ErreurApi, Filtres, MembreService, SignalementGestion } from '../../core/modeles';
+import { ActionGroupee, AgentCharge, ErreurApi, Filtres, SignalementGestion } from '../../core/modeles';
 import { Notifications } from '../../core/notifications';
 import { Session } from '../../core/session';
 import { Dialogue } from '../../partage/elements';
 import { Icone } from '../../partage/icone';
+
+/** Lot 7 : « Aminata Bah · 3 dossiers dont 1 en retard, 1 proposé · le moins chargé » */
+export function libelleAgent(a: AgentCharge): string {
+  const parties = [`${a.dossiers_ouverts} dossier${a.dossiers_ouverts > 1 ? 's' : ''}`];
+  if (a.en_retard) parties[0] += ` dont ${a.en_retard} en retard`;
+  if (a.proposes) parties.push(`${a.proposes} proposé${a.proposes > 1 ? 's' : ''}`);
+  return `${a.nom} · ${parties.join(', ')}${a.moins_charge ? ' · le moins chargé' : ''}`;
+}
 
 const OUVERTS = ['en_attente', 'en_cours'];
 
@@ -47,7 +55,7 @@ const OUVERTS = ['en_attente', 'en_cours'];
           <label class="lecteur-seul" for="confier-groupe">Confier les dossiers cochés à un agent</label>
           <select id="confier-groupe" class="controle controle-sm" [disabled]="envoi()" (change)="confier($event)">
             <option value="">Confier à…</option>
-            @for (a of agents(); track a.id) { <option [value]="a.id">{{ a.nom }}</option> }
+            @for (a of agents(); track a.id) { <option [value]="a.id">{{ libelleAgent(a) }}</option> }
           </select>
         }
         @if (aRemettre()) {
@@ -107,7 +115,8 @@ const OUVERTS = ['en_attente', 'en_cours'];
 export class BarreSelection {
   readonly dossiers = input.required<SignalementGestion[]>();
   /** Agents à qui confier (administrateur du service) */
-  readonly agents = input<MembreService[]>([]);
+  readonly agents = input<AgentCharge[]>([]);
+  protected readonly libelleAgent = libelleAgent;
   readonly filtres = input<Filtres>({});
   readonly effacer = output<void>();
   /** Les dossiers réussis, à décocher ; la file se recharge */

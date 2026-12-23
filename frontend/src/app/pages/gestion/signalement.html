@@ -165,7 +165,24 @@
                 {{ v.etat === 'en_attente' ? (v.reponse === 'non' ? 'À trancher' : 'En attente') : v.etat === 'retenue' ? 'Retenue' : 'Écartée' }}
               </span>
             </p>
-            <p class="verdict">{{ v.reponse === 'oui' ? 'Oui, c’est réparé' : 'Non, c’est toujours là' }}</p>
+            <p class="verdict">{{ v.reponse === 'oui' ? 'Oui, c’est réparé' : 'Non, c’est toujours là' }}
+              @if (v.simple_avis) { <span class="tag-avis">Simple avis</span> }</p>
+            @if (v.reponse === 'non' && (v.motif_non || v.distance_m !== null)) {
+              <p class="details-non texte-3 petit">
+                {{ v.motif_non }}@if (v.motif_non && v.distance_m !== null) { · }@if (v.distance_m !== null) {position vérifiée à {{ v.distance_m }} m}
+              </p>
+            }
+            @if (v.historique; as h) {
+              <p class="details-non texte-3 petit">
+                {{ h.contestations }} contestation{{ h.contestations > 1 ? 's' : '' }} en tout : {{ h.retenues }} retenue{{ h.retenues > 1 ? 's' : '' }},
+                {{ h.refusees }} refusée{{ h.refusees > 1 ? 's' : '' }}
+              </p>
+            }
+            @if (v.simple_avis && v.etat === 'en_attente' && v.tour_actuel && s.peut_retenir_avis) {
+              <button type="button" class="btn btn-contour btn-sm" [disabled]="envoiAvis()" (click)="retenirAvis(v.id)">
+                <ua-icone nom="balance" [taille]="15" />En faire une contestation
+              </button>
+            }
             @if (v.note) {
               <p class="note-service" [attr.aria-label]="'Note : ' + v.note + ' sur 5'">
                 @for (n of etoiles; track n) { <ua-icone nom="etoile" [taille]="15" [class.allumee]="n <= v.note" /> }
@@ -374,11 +391,12 @@
                   <option value="">{{ s.prise_en_charge || s.proposition ? 'Confier à un autre agent…' : 'Confier à un agent…' }}</option>
                   @for (m of s.membres; track m.id) {
                     @if (m.id !== s.prise_en_charge?.id && m.id !== s.proposition?.id) {
-                      <option [value]="m.id">{{ m.nom }}</option>
+                      <option [value]="m.id">{{ libelleAgent(m) }}</option>
                     }
                   }
                 </select>
-                <p class="aide">L'agent reçoit une notification et accepte ou refuse le dossier.</p>
+                <p class="aide">Les agents sont classés du moins chargé au plus chargé (dossiers ouverts et proposés).
+                  L'agent reçoit une notification et accepte ou refuse le dossier.</p>
               }
               @if (s.peut_liberer) {
                 <button type="button" class="btn btn-fantome btn-sm" [disabled]="envoiPrise()" (click)="attribuer(null)">
@@ -421,7 +439,7 @@
       @if (s.actions; as actions) {
         <section class="panneau panneau-pad">
           <h2 class="titre-section">Traitement</h2>
-          <ua-traitement [id]="s.id" [titre]="s.titre" [actions]="actions" [signalement]="s" [reponses]="s.reponses_types"
+          <ua-traitement [id]="s.id" [titre]="s.titre" [actions]="actions" [signalement]="s" [tenuPar]="s.prise_en_charge?.nom ?? null" [reponses]="s.reponses_types"
             (modifie)="miseAJour($event)" (supprime)="apresSuppression()" />
         </section>
 
@@ -593,19 +611,26 @@
           </div>
         }
         @case ('contestation') {
-          <p class="texte-2">Comparez la photo de fin de travaux et celle de l'habitant. Votre motif lui est envoyé.</p>
+          <p class="texte-2">Comparez la photo d'origine, celle de fin de travaux et celle de l'habitant. Votre motif lui est envoyé.</p>
           <div class="comparaison">
+            @if (s.photos.length) {
+              <figure class="origine"><img [src]="s.photos[0].url" alt="Photo d'origine" /><figcaption>Photo d'origine</figcaption></figure>
+            }
             @if (s.photos_apres.length) {
               <figure><img [src]="s.photos_apres[s.photos_apres.length - 1].url" alt="Photo de fin de travaux" /><figcaption>Fin de travaux</figcaption></figure>
             }
             @for (v of contestations(); track v.id) {
               @if (v.photo) {
-                <figure class="contestee"><img [src]="v.photo" [alt]="'Photo de ' + v.utilisateur.username" /><figcaption>{{ v.utilisateur.username }} · {{ v.date | relatif }}</figcaption></figure>
+                <figure class="contestee"><img [src]="v.photo" [alt]="'Photo de ' + v.utilisateur.username" /><figcaption>{{ v.utilisateur.username }} · {{ v.date | relatif }}@if (v.distance_m !== null) { · à {{ v.distance_m }} m}@if (v.motif_non) {<br />{{ v.motif_non }}}</figcaption></figure>
               }
             }
           </div>
           @for (v of contestations(); track v.id) {
             @if (v.commentaire) { <blockquote class="citation">{{ v.commentaire }}</blockquote> }
+            @if (v.historique; as h) {
+              <p class="texte-3 petit">{{ v.utilisateur.username }} : {{ h.contestations }} contestation{{ h.contestations > 1 ? 's' : '' }},
+                {{ h.retenues }} retenue{{ h.retenues > 1 ? 's' : '' }}, {{ h.refusees }} refusée{{ h.refusees > 1 ? 's' : '' }}.</p>
+            }
           }
           <fieldset class="decisions">
             <legend class="etiquette">Votre décision *</legend>

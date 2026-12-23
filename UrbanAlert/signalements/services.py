@@ -11,7 +11,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from notifications.models import Notification
-from notifications.services import agents_du_service, lien_signalement, notifier
+from notifications.services import agents_du_service, alerter_le_quartier, lien_signalement, notifier
 from points.services import quartier_peu_couvert
 from UrbanAlert.limitation import adresse_ip, compter, limite_atteinte
 from .models import (
@@ -125,6 +125,8 @@ def creer_signalement(request, form):
             ),
             signalement=signalement, lien=lien_signalement(signalement, gestion=True),
         )
+        # Lot 7 : les habitants qui suivent ce quartier
+        alerter_le_quartier(signalement, auteur=signalement.utilisateur)
 
     identifiant, _ = limite_signalements(request)
     compter('signalements', identifiant, 3600)

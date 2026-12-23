@@ -59,25 +59,38 @@ python manage.py generer_demo --supprimer      # les retire, sans rien recréer
 
 ## 3. Les signalements créés
 
-Résultat de la dernière génération, le 23 décembre 2026 (lot 6 bis), dans
-la base `alert` (résumé affiché par la commande ; 617 signalements en base) :
+Résultat de la dernière génération, le 23 décembre 2026 (lot 7), dans
+la base `alert` (résumé affiché par la commande ; 652 signalements en base,
+missions comprises) :
 
 | Service | Signalements | Résolus | En cours | En attente | Rejetés | En retard |
 |---|---|---|---|---|---|---|
-| Voirie | 82 | 41 | 11 | 21 | 9 | 16 |
-| Eau potable | 66 | 39 | 7 | 16 | 4 | 17 |
-| Électricité et éclairage | 65 | 37 | 9 | 12 | 7 | 12 |
-| Assainissement | 80 | 54 | 7 | 14 | 5 | 17 |
-| Propreté urbaine | 75 | 44 | 13 | 12 | 6 | 17 |
-| Urbanisme | 68 | 34 | 14 | 13 | 7 | 18 |
-| Environnement | 52 | 38 | 3 | 7 | 4 | 8 |
-| Santé publique | 65 | 41 | 11 | 8 | 5 | 8 |
-| Sécurité publique | 55 | 35 | 8 | 7 | 5 | 10 |
-| **Total** | **608** | **363 (60 %)** | **83 (14 %)** | **110 (18 %)** | **52 (9 %)** | **123** |
+| Voirie | 82 | 41 | 12 | 20 | 9 | 16 |
+| Eau potable | 53 | 31 | 6 | 12 | 4 | 13 |
+| Électricité et éclairage | 77 | 43 | 9 | 15 | 10 | 14 |
+| Assainissement | 90 | 64 | 9 | 10 | 7 | 18 |
+| Propreté urbaine | 85 | 51 | 16 | 12 | 6 | 24 |
+| Urbanisme | 70 | 38 | 15 | 11 | 6 | 8 |
+| Environnement | 60 | 33 | 16 | 8 | 3 | 18 |
+| Santé publique | 58 | 34 | 9 | 8 | 7 | 15 |
+| Sécurité publique | 68 | 42 | 9 | 9 | 8 | 14 |
+| **Total** | **643** | **377 (59 %)** | **101 (16 %)** | **105 (16 %)** | **60 (9 %)** | **140** |
 
-Avec : 1 455 changements de statut, 976 photos, 1 500 soutiens,
-386 commentaires, 6 250 notifications, 974 lignes du journal de
-modération (102 des 198 signalements ouverts ont un agent).
+Avec : 1 545 changements de statut, 1 017 photos, 1 653 soutiens,
+676 commentaires, 6 845 notifications, 1 086 lignes du journal de
+modération (111 des 211 signalements ouverts ont un agent).
+
+**Discussions** (lot 7) : sous environ 30 % des signalements, une vraie
+conversation à plusieurs voix, adaptée au moment : avant la prise en
+charge (des voisins confirment, se renseignent), pendant (un voisin
+demande des nouvelles, **l'équipe du service répond** ou demande une
+précision à l'auteur), après la résolution (remerciements, conseil du
+service). Les comptes de service portent automatiquement le badge de leur
+service. Une discussion tient toujours entière dans sa période : jamais
+une question de l'équipe sans sa réponse. Résultat : 84 signalements avec
+au moins trois personnes dans la discussion, 67 commentaires des équipes
+sur 55 dossiers. Les soutiens (« Moi aussi ») restent réservés aux
+habitants.
 
 **Confort de la file** (lot 6 bis) : l'administrateur du service propose
 les dossiers et l'agent accepte, parfois après le refus d'un collègue
@@ -96,12 +109,30 @@ confirmations des 5 premiers, séries, bonus de niveau, badges,
 vérifications des réparations, faux « résolus » démasqués, signalements
 décisifs), et date chaque gain, bonus et badge du jour où il a été mérité.
 Soutiens ajoutés par un doublon marqués comme tels. Résultat :
-1 705 mouvements ; `ibrah` (79 résolus) est premier avec 4 030 points. Voir [points-et-niveaux.md](points-et-niveaux.md).
+1 546 mouvements ; `ibrah` (85 résolus) est premier avec 4 365 points,
+`ibraat` deuxième avec 2 474 points. Voir [points-et-niveaux.md](points-et-niveaux.md).
 
-**« Est-ce vraiment réparé ? »** (lot 3) : 694 réponses d'habitants
-(420 avec photo), notes de l'auteur, 10 faux « résolus » démasqués
+**Citoyens** (lot 7) : 53 **alertes de quartier** (le quartier où
+l'habitant signale le plus, parfois un ou deux autres), avec les
+notifications « Nouveau dans votre quartier » du dernier mois ;
+57 **signalements suivis** par des habitants qui n'en sont ni l'auteur ni
+un soutien, avec les nouvelles reçues depuis le suivi ; **4 profils
+masqués** (jamais parmi les 5 plus actifs ; à la dernière génération :
+`ibraaa`, `ibrao`, `ibrav`, `ibraag`). Voir
+[citoyens-et-revue.md](citoyens-et-revue.md).
+
+**« Est-ce vraiment réparé ? »** (lot 3) : 631 réponses d'habitants
+(357 avec photo), notes de l'auteur, 6 faux « résolus » démasqués
 (résolu trop tôt, contesté photo à l'appui, rouvert, puis vraiment
-réparé), 4 contestations à trancher sur des résolutions récentes. Depuis
+réparé), 2 contestations à trancher sur des résolutions récentes.
+Depuis le lot 7, chaque « non » a son **motif** (rien n'a été fait, à
+moitié, revenu, mauvais endroit, avec un texte qui va avec) et sa
+**distance** (photo prise à moins de 200 m). **18 contestations refusées**
+par l'administrateur du service, motif à l'appui (l'habitant reçoit
+« Contestation non retenue »), surtout de trois habitants qui contestent
+souvent ; les règles du site sont rejouées dans l'ordre des dates :
+**2 simples avis** (après 2 refus en 90 jours), aucun « non » pendant une
+pause de 30 jours (après 3 refus). Depuis
 le lot 6, l'administrateur du service tranche celles qu'un agent a
 résolues ; l'administrateur général tranche celles que l'administrateur
 du service a résolues lui-même. Voir
@@ -111,14 +142,22 @@ du service a résolues lui-même. Voir
 « disponible » comme sur le site (à la confirmation de la réparation).
 40 citoyens ont un téléphone vérifié (numéros de démonstration `62…` pour
 Orange, `66…` pour MTN, tous différents). Mois après mois, les citoyens
-qui dépassent 500 points disponibles demandent parfois un paiement,
-tranché quelques jours plus tard. Le nombre de demandes varie beaucoup
-d'une génération à l'autre ; à la dernière : 2 demandes, **1 payée**
-(6 100 GNF simulés) et **1 à traiter** (`ibraay`) sur la page
-**Gestion › Paiements** de l'administrateur général. Les réglages du site (valeur du
-point, seuil, budget) ne sont pas modifiés. Peu de citoyens atteignent
-500 points disponibles : c'est voulu, la plupart des habitants signalent
-peu. Voir [remuneration-simulee.md](remuneration-simulee.md).
+qui dépassent le seuil de points disponibles demandent parfois un
+paiement, tranché quelques jours plus tard.
+
+**Seuil de démonstration (lot 7).** Avec le seuil du site (500 points),
+presque aucun habitant de la démonstration ne l'atteignait : les
+portefeuilles restaient vides (celui d'`ibraat` n'avait aucune demande).
+La commande met donc le seuil à **100 points** (1 000 GNF, une petite
+recharge de crédit), **seulement si l'administration n'a jamais modifié
+les réglages** ; un administrateur général peut le remettre à 500 dans
+**Gestion › Paiements › Réglages**. La valeur du point et le budget ne
+changent pas. Résultat : **37 demandes de 24 habitants**, 24 payées
+(93 700 GNF simulés), 3 refusées, **10 à traiter** sur la page
+**Gestion › Paiements**. `ibraat` est désormais un des habitants les plus
+actifs (2e du classement, 44 résolus, téléphone vérifié) et demande un
+paiement chaque mois où c'est possible : 4 demandes payées. Voir
+[remuneration-simulee.md](remuneration-simulee.md).
 
 **Dégâts causés par un tiers et conduites dangereuses** (lot 4 bis) :
 53 causes déclarées (trottoir, poteau, lampadaire, panneau, passerelle,

@@ -56,6 +56,12 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/missions/certification').then((m) => m.PageCertification),
       },
       {
+        // Lot 7 : profil public d'un habitant
+        path: 'citoyens/:username',
+        title: 'Profil d’un habitant',
+        loadComponent: () => import('./pages/compte/profil-public').then((m) => m.PageProfilPublic),
+      },
+      {
         path: 'classement',
         title: 'Classement des citoyens',
         loadComponent: () => import('./pages/classement/classement').then((m) => m.PageClassement),

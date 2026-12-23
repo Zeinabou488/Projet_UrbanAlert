@@ -106,6 +106,34 @@
 
 // Fond OSM un peu adouci : les repères colorés restent la priorité visuelle
 .leaflet-tile-pane { filter: saturate(0.7) contrast(0.96) brightness(1.02); }
+// Lot 7 : la vue satellite garde ses vraies couleurs
+.fond-satellite .leaflet-tile-pane { filter: none; }
+
+// Lot 7 : bouton « Plan / Satellite »
+.choix-fond.leaflet-bar {
+  display: flex;
+  border: 1px solid var(--trait-fort);
+  border-radius: var(--r-s);
+  overflow: hidden;
+  box-shadow: var(--ombre-2);
+  background: var(--surface);
+
+  button {
+    padding: 0.45rem 0.75rem;
+    border: 0;
+    background: var(--surface);
+    color: var(--encre);
+    font: inherit;
+    font-size: var(--t-xs);
+    font-weight: 700;
+    cursor: pointer;
+
+    & + button { border-left: 1px solid var(--trait); }
+    &:hover { background: var(--surface-2); }
+    &[aria-pressed='true'] { background: var(--encre); color: white; }
+    &:focus-visible { outline: 2px solid var(--lagune); outline-offset: -2px; }
+  }
+}
 
 .leaflet-control-zoom.leaflet-bar {
   border: 1px solid var(--trait-fort);

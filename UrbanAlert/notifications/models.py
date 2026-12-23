@@ -3,7 +3,8 @@
 # Messages reçus dans le site (la cloche de l'en-tête), doublés d'un
 # email pour les événements importants.
 # - Le citoyen est prévenu à chaque étape de son signalement
-#   (et de ceux qu'il a soutenus).
+#   (et de ceux qu'il a soutenus ou suivis, lot 7), et des nouveaux
+#   signalements de ses quartiers (alerte de quartier, lot 7).
 # - Les agents d'un service sont prévenus des nouveaux signalements
 #   de leur catégorie et des retards.
 # ==========================================
@@ -34,6 +35,7 @@ class Notification(models.Model):
     ATTRIBUTION = 'attribution'    # un dossier confié à un agent par l'administrateur du service (lot 6)
     SUR_PLACE = 'sur_place'        # une équipe est sur place (auteur, administrateur du service ; lot 6)
     NOTE = 'note'                  # sa note interne retirée par l'administrateur du service (lot 6 bis)
+    ALERTE = 'alerte'              # nouveau signalement dans un quartier suivi (lot 7)
     TYPES = [
         (NOUVEAU, 'Nouveau signalement'),
         (STATUT, 'Changement de statut'),
@@ -54,6 +56,7 @@ class Notification(models.Model):
         (ATTRIBUTION, 'Dossier attribué'),
         (SUR_PLACE, 'Équipe sur place'),
         (NOTE, 'Note interne retirée'),
+        (ALERTE, 'Alerte de quartier'),
     ]
 
     destinataire = models.ForeignKey(

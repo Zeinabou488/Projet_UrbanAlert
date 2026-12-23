@@ -56,9 +56,9 @@ const ICONES_MOYENS: Record<MoyenPaiement, string> = {
         } @else {
           <section class="panneau solde" aria-label="Solde du portefeuille">
             <div class="montant">
-              <span class="etiquette-solde">Disponible</span>
+              <span class="etiquette-solde">Vous pouvez demander</span>
               <strong class="chiffres">{{ d.soldes.disponibles_gnf | number }}<small> GNF</small></strong>
-              <span class="texte-2">{{ d.soldes.disponibles | number }} points × {{ d.reglages.valeur_point }} GNF</span>
+              <span class="texte-2">{{ d.soldes.disponibles | number }} points disponibles × {{ d.reglages.valeur_point }} GNF par point</span>
             </div>
             <div class="repartition">
               <div class="barre" role="img" [attr.aria-label]="resumeBarre()">
@@ -76,9 +76,17 @@ const ICONES_MOYENS: Record<MoyenPaiement, string> = {
                   </div>
                 }
               </dl>
+              <p class="egalite">
+                <strong class="chiffres">{{ d.soldes.gagnes | number }}</strong> points gagnés au total =
+                <strong class="chiffres">{{ d.soldes.disponibles | number }}</strong> disponibles +
+                <strong class="chiffres">{{ d.soldes.en_attente | number }}</strong> en attente +
+                <strong class="chiffres">{{ d.soldes.reserves | number }}</strong> demandés +
+                <strong class="chiffres">{{ d.soldes.payes | number }}</strong> déjà payés
+              </p>
               <p class="aide">
-                Les points d'un signalement restent « en attente » jusqu'à ce que les habitants confirment la réparation
-                (7 jours au plus). Total gagné : {{ d.soldes.gagnes | number }} points, dont {{ d.soldes.verse_gnf | number }} GNF déjà reçus.
+                Seuls les points disponibles se changent en argent. Ceux d'un signalement restent « en attente » jusqu'à ce que
+                les habitants confirment la réparation (7 jours au plus).
+                @if (d.soldes.verse_gnf) { Vous avez déjà reçu {{ d.soldes.verse_gnf | number }} GNF. }
               </p>
             </div>
           </section>
@@ -282,6 +290,9 @@ const ICONES_MOYENS: Record<MoyenPaiement, string> = {
     .legende i { width: 10px; height: 10px; border-radius: 3px; }
     .legende dd { margin: 0.1rem 0 0 1.05rem; font-size: var(--t-md); font-weight: 800; color: var(--encre); }
     .aide { margin-top: 0.6rem; color: var(--texte-2); font-size: var(--t-sm); }
+    .egalite { margin-top: 0.9rem; padding: 0.55rem 0.75rem; border-radius: var(--r-s); background: var(--surface-2);
+      color: var(--texte-2); font-size: var(--t-sm); }
+    .egalite strong { color: var(--encre); }
 
     .colonnes { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
     .colonne-droite { display: flex; flex-direction: column; gap: 1.25rem; }
