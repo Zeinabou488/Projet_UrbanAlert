@@ -1,7 +1,7 @@
 # Design national (lot 10)
 
-Fait le 24 décembre 2026 sur la branche `design-national`. **Pas encore
-fusionné** : Ibrahima regarde d'abord le nouveau design sur un serveur
+Fait le 24 décembre 2026 sur la branche `design-national` (pull request
+#19). **Pas encore fusionné** : Ibrahima regarde d'abord le nouveau design sur un serveur
 d'essai (http://localhost:8002). Le serveur habituel (8001) garde l'ancien
 design jusqu'à sa validation.
 
