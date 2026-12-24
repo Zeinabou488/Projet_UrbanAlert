@@ -1,13 +1,19 @@
+<header class="entete-page bandeau-nuit entete-explorateur">
+  <div class="large titre-ligne">
+    <div>
+      <h1>Signalements</h1>
+      <p class="chapo">Tout ce que les habitants ont signalé à Conakry, et où en est chaque réparation.</p>
+    </div>
+    <div class="bascule-vue" role="group" aria-label="Affichage">
+      <button type="button" [attr.aria-pressed]="vue() === 'liste'" (click)="vue.set('liste')"><ua-icone nom="liste" [taille]="17" />Liste</button>
+      <button type="button" [attr.aria-pressed]="vue() === 'carte'" (click)="vue.set('carte')"><ua-icone nom="carte" [taille]="17" />Carte</button>
+    </div>
+  </div>
+</header>
+
 <div class="explorateur" [attr.data-vue]="vue()">
   <section class="colonne-liste">
     <header class="tete">
-      <div class="titre-ligne">
-        <h1>Signalements</h1>
-        <div class="bascule-vue" role="group" aria-label="Affichage">
-          <button type="button" [attr.aria-pressed]="vue() === 'liste'" (click)="vue.set('liste')"><ua-icone nom="liste" [taille]="17" />Liste</button>
-          <button type="button" [attr.aria-pressed]="vue() === 'carte'" (click)="vue.set('carte')"><ua-icone nom="carte" [taille]="17" />Carte</button>
-        </div>
-      </div>
       <ua-filtres [filtres]="filtres()" (changer)="changer($event)" />
     </header>
 

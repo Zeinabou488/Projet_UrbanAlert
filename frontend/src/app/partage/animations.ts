@@ -166,8 +166,11 @@ export class Aimant {
  * Pastille glissante d'un menu : elle suit le lien survolé et revient sur
  * le lien actif (classe « actif ») quand le curseur quitte le menu.
  */
-@Directive({ selector: '[uaPastille]', host: { class: 'avec-pastille' } })
+@Directive({ selector: '[uaPastille]', host: { class: 'avec-pastille', '[class.pastille-repos]': 'repos()' } })
 export class Pastille {
+  /** Lot 10 : uaPastille="repos" laisse la pastille posée sur le lien actif (menu du site public). */
+  readonly repos = input(false, { alias: 'uaPastille', transform: (v: unknown) => v === 'repos' });
+
   constructor() {
     const menu = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     const pastille = document.createElement('span');
@@ -198,13 +201,27 @@ export class Pastille {
     };
     const quitter = () => placer(menu.querySelector<HTMLElement>('.actif'));
 
+    // Posée sur le lien actif : elle suit les changements de page et de taille
+    let suivi: MutationObserver | null = null;
+    let taille: ResizeObserver | null = null;
     afterNextRender(() => {
       menu.prepend(pastille);
+      if (this.repos()) {
+        const reposer = () => requestAnimationFrame(quitter);
+        document.fonts?.ready.then(reposer);
+        // (les classes de la pastille elle-même ne comptent pas : sinon elle se relancerait sans fin)
+        suivi = new MutationObserver((changements) => { if (changements.some((c) => c.target !== pastille)) reposer(); });
+        suivi.observe(menu, { subtree: true, attributes: true, attributeFilter: ['class'] });
+        taille = new ResizeObserver(reposer);
+        taille.observe(menu);
+      }
       if (!souris()) return;
       menu.addEventListener('pointerover', survol, { passive: true });
       menu.addEventListener('pointerleave', quitter, { passive: true });
     });
     inject(DestroyRef).onDestroy(() => {
+      suivi?.disconnect();
+      taille?.disconnect();
       menu.removeEventListener('pointerover', survol);
       menu.removeEventListener('pointerleave', quitter);
       pastille.remove();

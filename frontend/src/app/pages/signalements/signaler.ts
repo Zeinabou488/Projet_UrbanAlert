@@ -114,7 +114,7 @@ export class PageSignaler {
     );
   });
   protected readonly cerclesMissions = computed<CercleCarte[]>(() =>
-    this.mesMissions().map((m) => ({ ...m.zone, couleur: '#2563c9', titre: `Mission « ${m.titre} »`, actif: m.code === this.codeMission() })),
+    this.mesMissions().map((m) => ({ ...m.zone, couleur: '#2f7de1', titre: `Mission « ${m.titre} »`, actif: m.code === this.codeMission() })),
   );
   /** Le repère est hors de la zone de la mission choisie */
   protected readonly horsMission = computed(() => {
@@ -135,7 +135,7 @@ export class PageSignaler {
     chute: Math.round(240 + Math.random() * 240),
     r: Math.round((Math.random() - 0.5) * 1080),
     d: Math.round(Math.random() * 180),
-    c: ['#ffc21a', '#12805c', '#d2401e', '#2563c9', '#0f2a3d'][i % 5],
+    c: ['#fcd116', '#009460', '#ce1126', '#2f7de1', '#0f2a3d'][i % 5],
     rond: i % 3 === 0,
   }));
   protected readonly f = signal<Brouillon>(this.lireBrouillon());

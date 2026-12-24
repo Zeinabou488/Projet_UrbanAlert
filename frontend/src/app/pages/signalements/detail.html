@@ -9,14 +9,14 @@
     }
   </div>
 } @else if (s(); as s) {
-  <article class="conteneur detail" animate.enter="entree-fondu">
-    <nav class="fil" aria-label="Fil d'Ariane">
-      <a routerLink="/signalements"><ua-icone nom="fleche-gauche" [taille]="17" />Signalements</a>
-      <span aria-hidden="true">/</span>
-      <span>N° {{ s.id }}</span>
-    </nav>
-
-    <header class="tete">
+  <!-- Lot 10 : titre, état et lieu sur le bandeau nuit -->
+  <header class="entete-page bandeau-nuit entete-detail" animate.enter="entree-fondu">
+    <div class="conteneur tete">
+      <nav class="fil" aria-label="Fil d'Ariane">
+        <a routerLink="/signalements"><ua-icone nom="fleche-gauche" [taille]="17" />Signalements</a>
+        <span aria-hidden="true">/</span>
+        <span>N° {{ s.id }}</span>
+      </nav>
       <div class="etiquettes">
         <ua-categorie [categorie]="s.categorie" />
         <span class="sous-cat">{{ s.sous_categorie.nom }}</span>
@@ -30,7 +30,10 @@
         <span class="meta-item"><ua-icone nom="repere" [taille]="16" />{{ s.quartier.nom }}, {{ s.commune.nom }}</span>
         <span class="meta-item"><ua-icone nom="horloge" [taille]="16" /><time [attr.datetime]="s.date_creation" [title]="s.date_creation | dateLongue: true">Signalé {{ s.date_creation | relatif }}</time></span>
       </div>
-    </header>
+    </div>
+  </header>
+
+  <article class="conteneur detail" animate.enter="entree-fondu">
 
     @if (s.doublon_de; as original) {
       <p class="bandeau-doublon">

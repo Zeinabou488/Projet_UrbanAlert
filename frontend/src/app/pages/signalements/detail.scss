@@ -2,19 +2,21 @@
 
 .vide-page { padding-block: 3rem; }
 
+.detail { padding-top: 2rem; }
+
 .fil {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  margin-bottom: 1.25rem;
+  margin-bottom: 0.5rem;
   font-size: var(--t-sm);
-  color: var(--texte-3);
+  color: var(--texte-nuit-2);
 
   a {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    color: var(--texte-2);
+    color: var(--texte-nuit) !important;
     font-weight: 600;
     text-decoration: none;
 
@@ -25,13 +27,14 @@
 .tete {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  margin-bottom: 1.75rem;
+  gap: 0.85rem;
 
   h1 {
     view-transition-name: titre-signalement;
-    font-size: var(--t-3xl);
-    max-width: 30ch;
+    font-size: clamp(2rem, 1.3rem + 2.6vw, 3.25rem);
+    max-width: 24ch;
+    // Le titre glisse depuis la fiche (transition de vue) : pas d'entrée en plus
+    animation: none;
   }
 }
 
@@ -43,9 +46,9 @@
 
 .sous-cat {
   font-size: var(--t-sm);
-  color: var(--texte-3);
+  color: var(--texte-nuit);
   padding-left: 0.6rem;
-  border-left: 1px solid var(--trait-fort);
+  border-left: 1px solid rgb(255 255 255 / 0.25);
 }
 
 .meta {
@@ -59,10 +62,10 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  color: var(--texte-2);
+  color: var(--texte-nuit);
   font-size: var(--t-sm);
 
-  ua-icone { color: var(--texte-3); }
+  ua-icone { color: var(--jaune); }
 }
 
 .grille {
@@ -516,7 +519,7 @@
 
 @keyframes eclosion { from { scale: 0.2; opacity: 0; } }
 @keyframes trait-vertical { from { transform: scaleY(0); } }
-@keyframes halo { 50% { box-shadow: 0 0 0 9px rgb(255 194 26 / 0.18); } }
+@keyframes halo { 50% { box-shadow: 0 0 0 9px rgb(252 209 22 / 0.18); } }
 
 // --- Localisation ---
 
