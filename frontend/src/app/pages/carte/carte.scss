@@ -1,8 +1,10 @@
-// La carte occupe tout l'écran sous l'en-tête ; le pied de page est poussé dessous.
+// La carte occupe tout l'écran ; lot 10 : l'en-tête flotte au-dessus d'elle.
+// Le pied de page est poussé dessous.
 .plein-ecran {
   position: relative;
-  height: calc(100dvh - var(--entete));
-  min-height: 420px;
+  margin-top: calc(-1 * var(--entete));
+  height: 100dvh;
+  min-height: 480px;
 }
 
 .carte {
@@ -13,10 +15,10 @@
 .panneau-filtres {
   position: absolute;
   z-index: 600;
-  top: 16px;
-  left: 16px;
+  top: calc(var(--entete) + 8px);
+  left: max(16px, calc((100% - var(--largeur)) / 2));
   width: 320px;
-  max-height: calc(100% - 32px);
+  max-height: calc(100% - var(--entete) - 24px);
   display: flex;
   flex-direction: column;
   border: 1px solid var(--trait);
@@ -187,3 +189,6 @@
 
   span { display: inline-flex; align-items: center; gap: 0.3rem; flex: 1; }
 }
+
+// Lot 10 : les boutons de la carte (zoom, fond) passent sous l'en-tête flottant
+.plein-ecran ::ng-deep .leaflet-top { top: var(--entete); }

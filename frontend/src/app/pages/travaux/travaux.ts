@@ -21,15 +21,17 @@ import { DateLonguePipe } from '../../partage/outils';
   selector: 'ua-page-travaux',
   imports: [DecimalPipe, RouterLink, Carte, EtatVide, MessageErreur, Icone, DateLonguePipe],
   template: `
-    <div class="conteneur page">
-      <header class="tete">
+    <header class="entete-page bandeau-nuit">
+      <div class="conteneur tete">
         <h1>Travaux annoncés</h1>
         <p class="texte-2">
           Ce que les services ont prévu dans Conakry : chantiers, coupures, routes fermées. Avant de signaler,
           regardez si le problème est déjà connu. Pour être prévenu chez vous, activez les
           <a routerLink="/profil" fragment="alertes">alertes de votre quartier</a>.
         </p>
-      </header>
+      </div>
+    </header>
+    <div class="conteneur page">
 
       @if (erreur()) {
         <ua-erreur [message]="erreur()" (reessayer)="charger()" />
@@ -76,7 +78,7 @@ import { DateLonguePipe } from '../../partage/outils';
   `,
   styles: `
     .page { padding-block: 2rem 3rem; }
-    .tete { max-width: 68ch; margin-bottom: 1.25rem; }
+    .tete > * { max-width: 68ch; }
     .tete h1 { margin: 0 0 0.4rem; }
     .filtres { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1rem; }
     .puce { display: inline-flex; align-items: center; gap: 0.3rem; }

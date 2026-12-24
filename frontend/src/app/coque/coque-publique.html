@@ -1,67 +1,68 @@
-<header class="entete" [class.ombre]="defile() || menuOuvert()">
-  <div class="conteneur barre">
-    <a routerLink="/" class="marque" aria-label="UrbanAlert, accueil"><ua-logo /></a>
+<!-- Lot 10 : en-tête flottant de la maquette nationale. Sombre et vitré au-dessus
+     d'un bandeau nuit (accueil, en-têtes de page), clair partout ailleurs. -->
+<header class="entete" [class.clair]="clair() || menuOuvert()" [class.compact]="defile()">
+  <a routerLink="/" class="marque" aria-label="UrbanAlert, accueil"><ua-logo /></a>
 
-    <nav class="navigation" aria-label="Navigation principale" uaPastille>
-      <a routerLink="/signalements" routerLinkActive="actif">Signalements</a>
-      <a routerLink="/carte" routerLinkActive="actif">Carte</a>
-      <a routerLink="/missions" routerLinkActive="actif">Missions</a>
-      <a routerLink="/transparence" routerLinkActive="actif">Transparence</a>
-      <a routerLink="/classement" routerLinkActive="actif">Classement</a>
-      @if (session.connecte() && session.peutSignaler()) {
-        <a routerLink="/mes-signalements" routerLinkActive="actif" class="lien-secondaire">Mes signalements</a>
-      }
-      @if (session.gestionnaire()) {
-        <a routerLink="/gestion" class="lien-gestion"><ua-icone nom="tableau" [taille]="17" />Gestion</a>
-      }
-    </nav>
+  <nav class="navigation" aria-label="Navigation principale" uaPastille="repos">
+    <a routerLink="/" [routerLinkActiveOptions]="{ exact: true }" routerLinkActive="actif" class="lien-accueil">Accueil</a>
+    <a routerLink="/signalements" routerLinkActive="actif">Signalements</a>
+    <a routerLink="/carte" routerLinkActive="actif">Carte</a>
+    <a routerLink="/missions" routerLinkActive="actif">Missions</a>
+    <a routerLink="/transparence" routerLinkActive="actif">Transparence</a>
+    <a routerLink="/classement" routerLinkActive="actif">Classement</a>
+    @if (session.connecte() && session.peutSignaler()) {
+      <a routerLink="/mes-signalements" routerLinkActive="actif" class="lien-secondaire">Mes signalements</a>
+    }
+    @if (session.gestionnaire()) {
+      <a routerLink="/gestion" class="lien-gestion"><ua-icone nom="tableau" [taille]="17" />Gestion</a>
+    }
+  </nav>
 
-    <div class="actions">
-      <!-- Lot 7 : recherche rapide (touche « / ») -->
-      <ua-recherche-rapide />
-      @if (session.peutSignaler()) {
-        <a routerLink="/signaler" class="btn btn-signal cta" aria-label="Signaler un problème"><ua-icone nom="plus" [taille]="19" [epaisseur]="2.6" /><span>Signaler</span></a>
-      }
+  <div class="actions">
+    <!-- Lot 7 : recherche rapide (touche « / ») -->
+    <ua-recherche-rapide />
+    @if (session.peutSignaler()) {
+      <a routerLink="/signaler" class="btn btn-signal btn-sm cta" aria-label="Signaler un problème"><ua-icone nom="plus" [taille]="18" [epaisseur]="2.6" /><span>Signaler</span></a>
+    }
 
-      @if (session.utilisateur(); as u) {
-        <ua-cloche />
-        <button type="button" class="compte" [cdkMenuTriggerFor]="menuCompte" aria-label="Mon compte">
-          <ua-avatar [photo]="u.photo" [initiales]="u.initiales" [taille]="36" />
-          <ua-icone nom="chevron-bas" [taille]="16" class="chevron" />
-        </button>
-        <ng-template #menuCompte>
-          <div class="menu" cdkMenu>
-            <div class="menu-tete">
-              <strong>{{ u.username }}</strong>
-              <span>{{ u.service ? u.service.service || u.service.nom : u.role }}</span>
-            </div>
-            @if (u.gagne_des_points) {
-              <a cdkMenuItem routerLink="/profil" fragment="points"><ua-icone nom="medaille" [taille]="18" />Mes points
-                <span class="menu-points chiffres">{{ u.points }}</span></a>
-              <a cdkMenuItem routerLink="/portefeuille"><ua-icone nom="portefeuille" [taille]="18" />Mon portefeuille</a>
-              <a cdkMenuItem routerLink="/certification"><ua-icone nom="bouclier-ok" [taille]="18" />Signaleur certifié</a>
-            }
-            @if (!u.est_gestionnaire) {
-              <a cdkMenuItem routerLink="/mes-signalements"><ua-icone nom="liste" [taille]="18" />Mes signalements</a>
-            }
-            <a cdkMenuItem routerLink="/profil"><ua-icone nom="utilisateur" [taille]="18" />Mon profil</a>
-            <a cdkMenuItem routerLink="/notifications"><ua-icone nom="cloche" [taille]="18" />Notifications</a>
-            @if (u.est_gestionnaire) {
-              <a cdkMenuItem routerLink="/gestion"><ua-icone nom="tableau" [taille]="18" />Espace de gestion</a>
-            }
-            <hr />
-            <button cdkMenuItem type="button" (cdkMenuItemTriggered)="deconnexion()"><ua-icone nom="deconnexion" [taille]="18" />Se déconnecter</button>
-          </div>
-        </ng-template>
-      } @else {
-        <a routerLink="/connexion" class="btn btn-fantome connexion">Se connecter</a>
-      }
-
-      <button type="button" class="btn btn-fantome btn-icone burger" (click)="menuOuvert.set(!menuOuvert())"
-        [attr.aria-expanded]="menuOuvert()" aria-controls="menu-mobile" [attr.aria-label]="menuOuvert() ? 'Fermer le menu' : 'Ouvrir le menu'">
-        <ua-icone [nom]="menuOuvert() ? 'croix' : 'menu'" [taille]="24" />
+    @if (session.utilisateur(); as u) {
+      <ua-cloche [sombre]="!clair() && !menuOuvert()" />
+      <button type="button" class="compte" [cdkMenuTriggerFor]="menuCompte" aria-label="Mon compte">
+        <ua-avatar [photo]="u.photo" [initiales]="u.initiales" [taille]="34" />
+        <ua-icone nom="chevron-bas" [taille]="16" class="chevron" />
       </button>
-    </div>
+      <ng-template #menuCompte>
+        <div class="menu" cdkMenu>
+          <div class="menu-tete">
+            <strong>{{ u.username }}</strong>
+            <span>{{ u.service ? u.service.service || u.service.nom : u.role }}</span>
+          </div>
+          @if (u.gagne_des_points) {
+            <a cdkMenuItem routerLink="/profil" fragment="points"><ua-icone nom="medaille" [taille]="18" />Mes points
+              <span class="menu-points chiffres">{{ u.points }}</span></a>
+            <a cdkMenuItem routerLink="/portefeuille"><ua-icone nom="portefeuille" [taille]="18" />Mon portefeuille</a>
+            <a cdkMenuItem routerLink="/certification"><ua-icone nom="bouclier-ok" [taille]="18" />Signaleur certifié</a>
+          }
+          @if (!u.est_gestionnaire) {
+            <a cdkMenuItem routerLink="/mes-signalements"><ua-icone nom="liste" [taille]="18" />Mes signalements</a>
+          }
+          <a cdkMenuItem routerLink="/profil"><ua-icone nom="utilisateur" [taille]="18" />Mon profil</a>
+          <a cdkMenuItem routerLink="/notifications"><ua-icone nom="cloche" [taille]="18" />Notifications</a>
+          @if (u.est_gestionnaire) {
+            <a cdkMenuItem routerLink="/gestion"><ua-icone nom="tableau" [taille]="18" />Espace de gestion</a>
+          }
+          <hr />
+          <button cdkMenuItem type="button" (cdkMenuItemTriggered)="deconnexion()"><ua-icone nom="deconnexion" [taille]="18" />Se déconnecter</button>
+        </div>
+      </ng-template>
+    } @else {
+      <a routerLink="/connexion" class="btn btn-fantome btn-sm connexion">Se connecter</a>
+    }
+
+    <button type="button" class="btn btn-fantome btn-icone burger" (click)="menuOuvert.set(!menuOuvert())"
+      [attr.aria-expanded]="menuOuvert()" aria-controls="menu-mobile" [attr.aria-label]="menuOuvert() ? 'Fermer le menu' : 'Ouvrir le menu'">
+      <ua-icone [nom]="menuOuvert() ? 'croix' : 'menu'" [taille]="24" />
+    </button>
   </div>
 
   <span class="lecture-progression" aria-hidden="true"></span>
@@ -98,15 +99,16 @@
   }
 </header>
 
-<main id="contenu" tabindex="-1">
+<main id="contenu" tabindex="-1" [class.plein-ecran]="sansMarge()">
   <router-outlet />
 </main>
 
 <footer class="pied">
+  <div class="drapeau" aria-hidden="true"><i></i><i></i><i></i></div>
   <div class="conteneur grille-pied">
     <div class="pied-marque">
       <ua-logo class="inverse" />
-      <p>La plateforme citoyenne pour signaler les problèmes urbains de Conakry et suivre leur résolution.</p>
+      <p>La plateforme citoyenne pour signaler les problèmes urbains de Conakry et suivre leur réparation.</p>
     </div>
     <nav aria-label="Liens du site">
       <h2>Participer</h2>
@@ -142,4 +144,6 @@
     <span>© {{ annee }} UrbanAlert · Conakry, Guinée</span>
     <span>Fond de carte © les contributeurs d’OpenStreetMap</span>
   </div>
+  <!-- Lot 10 : la bande rouge, jaune, vert ferme la page (elle était en haut de la maquette) -->
+  <div class="drapeau drapeau-fin" #drapeauFin aria-hidden="true"><i></i><i></i><i></i></div>
 </footer>

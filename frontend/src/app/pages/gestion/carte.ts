@@ -36,9 +36,9 @@ const ETATS: { code: EtatCarte; libelle: string }[] = [
 
 /** Couleurs des statuts et des priorités : celles des badges et des statistiques. */
 const COULEURS_STATUT: Record<CodeStatut, string> = {
-  en_attente: '#c58a00', en_cours: '#2563c9', resolu: '#12805c', rejete: '#6a7a86',
+  en_attente: '#e0a800', en_cours: '#2f7de1', resolu: '#009460', rejete: '#6a7a86',
 };
-const COULEURS_PRIORITE: Record<CodePriorite, string> = { faible: '#6a7a86', moyen: '#c58a00', eleve: '#d2401e' };
+const COULEURS_PRIORITE: Record<CodePriorite, string> = { faible: '#6a7a86', moyen: '#e0a800', eleve: '#ce1126' };
 const LIBELLES_STATUT: Record<CodeStatut, string> = {
   en_attente: 'En attente', en_cours: 'En cours', resolu: 'Résolu', rejete: 'Rejeté',
 };

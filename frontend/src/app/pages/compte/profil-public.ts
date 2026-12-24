@@ -24,18 +24,9 @@ const MOIS_ANNEE = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'nume
   selector: 'ua-page-profil-public',
   imports: [RouterLink, DecimalPipe, EtatVide, MessageErreur, SqueletteListe, FicheSignalement, Icone, BadgeNiveau, Avatar, DateLonguePipe],
   template: `
-    <div class="conteneur page">
-      @if (erreur(); as e) {
-        @if (introuvable()) {
-          <ua-etat-vide icone="utilisateur" titre="Ce profil n'est pas public"
-            texte="Cet habitant a masqué son profil, ou ce nom ne correspond à aucun habitant.">
-            <a routerLink="/classement" class="btn btn-contour">Voir le classement</a>
-          </ua-etat-vide>
-        } @else {
-          <ua-erreur [message]="e" (reessayer)="charger(username())" />
-        }
-      } @else if (p(); as p) {
-        <header class="identite-publique">
+    @if (!erreur() && p(); as p) {
+      <header class="entete-page bandeau-nuit">
+        <div class="conteneur identite-publique">
           <ua-avatar [photo]="p.photo" [initiales]="p.initiales" [taille]="72" />
           <div class="qui">
             <h1>{{ p.username }}</h1>
@@ -47,8 +38,20 @@ const MOIS_ANNEE = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'nume
           @if (p.est_moi) {
             <a routerLink="/profil" fragment="informations" class="btn btn-contour btn-sm"><ua-icone nom="oeil" [taille]="16" />Visibilité de mon profil</a>
           }
-        </header>
-
+        </div>
+      </header>
+    }
+    <div class="conteneur page">
+      @if (erreur(); as e) {
+        @if (introuvable()) {
+          <ua-etat-vide icone="utilisateur" titre="Ce profil n'est pas public"
+            texte="Cet habitant a masqué son profil, ou ce nom ne correspond à aucun habitant.">
+            <a routerLink="/classement" class="btn btn-contour">Voir le classement</a>
+          </ua-etat-vide>
+        } @else {
+          <ua-erreur [message]="e" (reessayer)="charger(username())" />
+        }
+      } @else if (p(); as p) {
         <dl class="chiffres-publics">
           <div>
             <dt>Points</dt>
@@ -110,11 +113,11 @@ const MOIS_ANNEE = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'nume
     .identite-publique {
       display: flex; align-items: center; gap: 1.1rem; flex-wrap: wrap;
       .qui { flex: 1; min-width: 12rem; }
-      h1 { font-size: var(--t-2xl); overflow-wrap: anywhere; }
+      h1 { font-size: clamp(2rem, 1.4rem + 2.4vw, 3.25rem); overflow-wrap: anywhere; }
       .ligne { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.4rem; font-size: var(--t-sm); }
     }
     .chiffres-publics {
-      display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 1.75rem;
+      display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 0;
       border-block: 1px solid var(--trait);
       > div { padding: 1rem 1.1rem; }
       > div + div { border-left: 1px solid var(--trait); }

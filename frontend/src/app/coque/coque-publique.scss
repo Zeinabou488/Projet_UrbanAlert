@@ -7,36 +7,62 @@
 main {
   flex: 1;
   outline: none;
+  // L'en-tête flotte au-dessus de la page : on lui garde sa place
+  padding-top: var(--entete);
+
+  &.plein-ecran { padding-top: 0; }
 }
 
-// --- En-tête ---
+// --- En-tête flottant (maquette nationale) ---
 
 .entete {
-  position: sticky;
-  top: 0;
+  // Sombre et vitré par défaut (au-dessus d'un bandeau nuit)
+  --pastille-fond: rgb(255 255 255 / 0.12);
+  --logo-accent: var(--jaune);
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  translate: -50% 0;
   z-index: 900;
-  background: rgb(244 245 241 / 0.9);
-  backdrop-filter: saturate(1.4) blur(12px);
-  border-bottom: 1px solid transparent;
-  transition: border-color var(--d-moyen) var(--ease), box-shadow var(--d-moyen) var(--ease);
+  width: min(var(--largeur), calc(100% - 32px));
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  min-height: 58px;
+  padding: 7px 8px 7px 20px;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: var(--r-rond);
+  background: rgb(11 33 50 / 0.42);
+  backdrop-filter: blur(14px) saturate(1.3);
+  color: #fff;
+  transition:
+    top 500ms var(--ease),
+    background-color 400ms,
+    color 400ms,
+    border-color 400ms,
+    box-shadow 400ms;
+  animation: descend 900ms var(--ease) 300ms backwards;
   // L'en-tête reste en place pendant les transitions de page
   view-transition-name: entete;
 
-  &.ombre {
-    border-bottom-color: var(--trait);
-    box-shadow: 0 6px 20px -16px rgb(15 42 61 / 0.5);
+  &.compact { top: 12px; }
+
+  &.clair {
+    --pastille-fond: rgb(15 42 61 / 0.07);
+    --logo-accent: var(--encre);
+    color: var(--encre);
+    background: rgb(255 255 255 / 0.88);
+    border-color: rgb(15 42 61 / 0.08);
+    box-shadow: 0 14px 34px -18px rgb(15 42 61 / 0.45);
   }
 }
 
-.barre {
-  display: flex;
-  align-items: center;
-  gap: 1.5rem;
-  height: var(--entete);
+@keyframes descend {
+  from { translate: -50% -36px; opacity: 0; }
 }
 
 .marque {
-  color: var(--encre);
+  color: inherit;
   text-decoration: none;
   flex-shrink: 0;
 }
@@ -44,95 +70,117 @@ main {
 .navigation {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
-  margin-right: auto;
+  gap: 2px;
+  margin-left: auto;
 
   a {
     position: relative;
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    padding: 0.5rem 0.8rem 0.42rem;
-    border-radius: var(--r-s);
-    color: var(--texte-2);
+    padding: 0.56rem 0.85rem 0.46rem;
+    border-radius: var(--r-rond);
+    color: inherit;
     font-weight: 600;
+    font-size: 0.9375rem;
     white-space: nowrap;
     text-decoration: none;
-    transition: color var(--d-court) var(--ease), background-color var(--d-court) var(--ease);
+    opacity: 0.82;
+    transition: opacity 250ms;
 
-    &:hover { color: var(--encre); }
-
-    // Trait jaune sous la page active
-    &::after {
-      content: '';
-      position: absolute;
-      left: 0.8rem;
-      right: 0.8rem;
-      bottom: -11px;
-      height: 3px;
-      border-radius: 3px 3px 0 0;
-      background: var(--signal);
-      transform: scaleX(0);
-      transition: transform var(--d-moyen) var(--ease);
-    }
-
-    &.actif {
-      color: var(--encre);
-
-      &::after { transform: scaleX(1); }
-    }
+    &:hover,
+    &.actif { opacity: 1; }
   }
 
   .lien-gestion {
-    margin-left: 0.5rem;
-    color: var(--lagune-texte);
-    background: var(--lagune-pale);
+    margin-left: 0.35rem;
+    opacity: 1;
+    color: var(--encre);
+    background: rgb(255 255 255 / 0.9);
 
-    &:hover { background: #d3e0f7; color: var(--lagune-texte); }
+    &:hover { background: #fff; }
   }
+}
+
+.entete.clair .navigation .lien-gestion {
+  color: var(--lagune-texte);
+  background: var(--lagune-pale);
+
+  &:hover { background: #d2e4fd; }
 }
 
 .actions {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.4rem;
+  margin-left: 0.5rem;
 }
+
+// Boutons sans fond (loupe, « Se connecter », menu) : couleur de l'en-tête
+.actions ::ng-deep .btn-fantome,
+.burger,
+.connexion {
+  --btn-texte: currentColor;
+}
+
+.entete:not(.clair) .actions ::ng-deep .btn-fantome:hover {
+  --btn-fond: rgb(255 255 255 / 0.1);
+}
+
+.cta { min-height: 42px; }
 
 .compte {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
   padding: 3px 6px 3px 3px;
-  border: 1px solid var(--trait-fort);
+  border: 1px solid rgb(255 255 255 / 0.22);
   border-radius: var(--r-rond);
-  background: var(--surface);
+  background: transparent;
+  color: inherit;
   transition: border-color var(--d-court) var(--ease), box-shadow var(--d-court) var(--ease);
+
+  &:hover { border-color: rgb(255 255 255 / 0.6); }
+
+  &[aria-expanded='true'] .chevron { transform: rotate(180deg); }
+
+  .chevron {
+    opacity: 0.75;
+    transition: transform var(--d-moyen) var(--ease);
+  }
+}
+
+.entete.clair .compte {
+  border-color: var(--trait-fort);
+  background: var(--surface);
 
   &:hover { border-color: var(--encre-3); }
 
   &[aria-expanded='true'] {
     border-color: var(--encre);
     box-shadow: 0 0 0 3px rgb(15 42 61 / 0.1);
-
-    .chevron { transform: rotate(180deg); }
-  }
-
-  .chevron {
-    color: var(--texte-2);
-    transition: transform var(--d-moyen) var(--ease);
   }
 }
 
 .burger { display: none; }
 
+// Barre de lecture : un trait jaune au pied de la pastille
+.lecture-progression {
+  left: 28px !important;
+  right: 28px !important;
+  bottom: 0 !important;
+  border-radius: 2px;
+  opacity: 0.9;
+}
+
 // --- Menu du compte (CDK) ---
 
 .menu {
   min-width: 240px;
-  margin-top: 8px;
+  margin-top: 10px;
   padding: 0.4rem;
   border: 1px solid var(--trait);
-  border-radius: var(--r-m);
+  border-radius: var(--r-l);
   background: var(--surface);
   box-shadow: var(--ombre-3);
   animation: entree-menu var(--d-moyen) var(--ease) both;
@@ -190,7 +238,7 @@ main {
   from { opacity: 0; transform: translateY(-6px) scale(0.97); }
 }
 
-// --- Menu mobile ---
+// --- Menu mobile : carte blanche sous la pastille ---
 
 .nb-mobile {
   margin-left: auto;
@@ -205,22 +253,30 @@ main {
 }
 
 .menu-mobile {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  right: 0;
+  max-height: calc(100dvh - 110px);
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
-  padding: 0.5rem var(--gouttiere) 1.25rem;
-  border-top: 1px solid var(--trait);
-  background: var(--papier);
+  padding: 0.6rem;
+  border: 1px solid var(--trait);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  box-shadow: var(--ombre-3);
 
   a,
   button {
     display: flex;
     align-items: center;
     gap: 0.85rem;
-    min-height: 52px;
-    padding: 0 0.85rem;
+    min-height: 50px;
+    padding: 0 0.95rem;
     border: 0;
-    border-radius: var(--r-m);
+    border-radius: var(--r-rond);
     background: none;
     color: var(--texte);
     font-size: var(--t-md);
@@ -233,6 +289,8 @@ main {
     &:hover,
     &.actif { background: var(--surface-2); }
 
+    &.actif { font-weight: 800; }
+
     &.actif ua-icone { color: var(--encre); }
   }
 }
@@ -241,15 +299,15 @@ main {
 .sortie-tiroir { animation: tiroir var(--d-court) var(--ease-sortie) reverse both; }
 
 @keyframes tiroir {
-  from { opacity: 0; transform: translateY(-10px); }
+  from { opacity: 0; transform: translateY(-10px) scale(0.98); }
 }
 
-// --- Pied de page ---
+// --- Pied de page (fond nuit, drapeau en haut et tout en bas) ---
 
 .pied {
   margin-top: clamp(3rem, 6vw, 5rem);
-  background: var(--encre);
-  color: #c9d3db;
+  background: var(--nuit);
+  color: rgb(255 255 255 / 0.7);
   font-size: var(--t-sm);
 
   h2 {
@@ -264,18 +322,49 @@ main {
     display: inline-flex;
     align-items: center;
     min-height: 28px; // cible tactile d'au moins 24 px (WCAG 2.5.8)
-    color: #c9d3db;
+    color: rgb(255 255 255 / 0.7);
     text-decoration: none;
+    transition: color 200ms;
 
-    &:hover { color: var(--signal); }
+    &:hover { color: var(--jaune); }
   }
+}
+
+.drapeau {
+  display: flex;
+  height: 4px;
+
+  i { flex: 1; }
+  i:nth-child(1) { background: var(--rouge); }
+  i:nth-child(2) { background: var(--jaune); }
+  i:nth-child(3) { background: var(--vert); }
+}
+
+// Dernière bande : elle se trace de gauche à droite quand on arrive en bas
+.drapeau-fin {
+  height: 6px;
+
+  i {
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+
+  &.visible i { animation: trace 800ms var(--ease) forwards; }
+  &.visible i:nth-child(2) { animation-delay: 120ms; }
+  &.visible i:nth-child(3) { animation-delay: 240ms; }
+}
+
+@keyframes trace { to { transform: scaleX(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .drapeau-fin i { transform: none; }
 }
 
 .grille-pied {
   display: grid;
   grid-template-columns: 1.4fr 1fr 1fr 1.4fr;
   gap: 2rem;
-  padding-block: 3rem 2.25rem;
+  padding-block: 3.25rem 2.25rem;
 
   nav,
   > div {
@@ -287,17 +376,18 @@ main {
 }
 
 .pied-marque {
-  ua-logo { color: #fff; margin-bottom: 0.4rem; }
+  ua-logo { color: #fff; margin-bottom: 0.6rem; }
 
-  p { max-width: 34ch; }
+  p { max-width: 34ch; line-height: 1.6; }
 }
 
 .pied-urgence {
-  padding: 1rem 1.1rem;
-  border-radius: var(--r-m);
+  padding: 1rem 1.15rem;
+  border-radius: var(--r-l);
   border: 1px solid rgb(255 255 255 / 0.14);
+  background: rgb(255 255 255 / 0.03);
 
-  h2 { color: var(--signal); }
+  h2 { color: var(--jaune); }
 }
 
 .mentions {
@@ -305,42 +395,36 @@ main {
   justify-content: space-between;
   gap: 1rem;
   flex-wrap: wrap;
-  padding-block: 1.1rem 1.4rem;
+  padding-block: 1.1rem 1.5rem;
   border-top: 1px solid rgb(255 255 255 / 0.1);
-  color: #8fa0ad;
+  color: rgb(255 255 255 / 0.5);
   font-size: var(--t-xs);
 }
 
-// --- Adaptation mobile ---
+// --- Adaptation aux écrans plus étroits ---
 
-// Écrans moyens : six liens + « Signaler » + cloche + compte tiennent
-// sur une ligne en resserrant les liens
-@media (max-width: 1180px) {
-  .navigation { gap: 0; }
-
-  .navigation a {
-    padding-inline: 0.55rem;
-
-    &::after { left: 0.55rem; right: 0.55rem; }
-  }
+// « Accueil » cède sa place en premier : le logo y mène déjà
+@media (max-width: 1240px) {
+  .navigation .lien-accueil { display: none; }
 }
 
-// Avec « Missions » (lot 5), sept liens ne tiennent plus : « Mes signalements »
-// reste dans le menu du compte
+@media (max-width: 1180px) {
+  .entete { gap: 0.75rem; }
+
+  .navigation a { padding-inline: 0.6rem; }
+}
+
+// « Mes signalements » reste dans le menu du compte
 @media (max-width: 1120px) {
   .navigation .lien-secondaire { display: none; }
-
-  // Lot 7 : la loupe de la recherche rapide prend sa place dans la barre
-  .barre { gap: 0.9rem; }
 }
 
-// Lot 7 : menu ☰ dès 1 020 pixels (avant : 900). Avec la loupe de la
-// recherche rapide, « Se connecter » sortait de l'écran entre 900 et 1 020.
+// Menu ☰ dès 1 020 pixels
 @media (max-width: 1020px) {
   .navigation,
   .connexion { display: none; }
 
-  .barre { justify-content: space-between; }
+  .actions { margin-left: auto; }
 
   .burger { display: inline-flex; }
 }
@@ -350,17 +434,23 @@ main {
 }
 
 @media (max-width: 520px) {
+  .entete {
+    top: 12px;
+    width: calc(100% - 20px);
+    padding-left: 14px;
+  }
+
   .cta span { display: none; }
 
   .cta {
-    min-width: 44px;
+    min-width: 42px;
     padding-inline: 0;
   }
 
   // Le menu ☰ reprend tous les liens du compte : l'avatar est superflu
   .compte { display: none; }
 
-  .actions { gap: 0.4rem; }
+  .actions { gap: 0.3rem; }
 
   .grille-pied { grid-template-columns: minmax(0, 1fr); }
 }

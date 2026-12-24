@@ -31,14 +31,16 @@ const ICONES_MOYENS: Record<MoyenPaiement, string> = {
   selector: 'ua-page-portefeuille',
   imports: [FormsModule, RouterLink, DecimalPipe, MessageErreur, Dialogue, Icone, DateLonguePipe],
   template: `
-    <div class="conteneur page">
-      <header class="tete">
+    <header class="entete-page bandeau-nuit">
+      <div class="conteneur tete">
         <div>
           <h1>Mon portefeuille</h1>
           <p class="texte-2">Vos points disponibles se changent en crédit, en mobile money ou en don pour votre quartier.</p>
         </div>
         <a routerLink="/profil" fragment="points" class="btn btn-contour btn-sm"><ua-icone nom="medaille" [taille]="16" />Mes points</a>
-      </header>
+      </div>
+    </header>
+    <div class="conteneur page">
 
       <p class="simulation" role="note">
         <ua-icone nom="info" [taille]="18" />
@@ -261,7 +263,7 @@ const ICONES_MOYENS: Record<MoyenPaiement, string> = {
   `,
   styles: `
     .page { padding-block: 2rem 2.5rem; }
-    .tete { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    .tete { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
     .tete p { margin-top: 0.35rem; max-width: 60ch; }
 
     /* Bandeau « simulation », rayé comme un ruban de chantier : impossible à manquer */
@@ -336,7 +338,7 @@ const ICONES_MOYENS: Record<MoyenPaiement, string> = {
       transition: border-color var(--d-court) var(--ease), background-color var(--d-court) var(--ease); }
     .moyen input { position: absolute; opacity: 0; pointer-events: none; }
     .moyen:hover { border-color: var(--texte-3); }
-    .moyen:has(input:focus-visible) { outline: 3px solid rgb(37 99 201 / 0.35); outline-offset: 2px; }
+    .moyen:has(input:focus-visible) { outline: 3px solid rgb(47 125 225 / 0.35); outline-offset: 2px; }
     .moyen.choisi { border-color: var(--encre); background: var(--signal-pale); }
     .cagnotte { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
     .demande > .btn { align-self: flex-start; }

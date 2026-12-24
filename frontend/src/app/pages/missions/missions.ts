@@ -82,8 +82,8 @@ export class JaugeMission {
   selector: 'ua-page-missions',
   imports: [RouterLink, Carte, EtatVide, MessageErreur, Icone, DateLonguePipe, JaugeMission],
   template: `
-    <div class="conteneur page">
-      <header class="tete">
+    <header class="entete-page bandeau-nuit">
+      <div class="conteneur tete">
         <div>
           <h1>Missions de la ville</h1>
           <p class="texte-2">Un service a besoin de vos yeux sur une zone précise. Signalez-y les problèmes qu'il recherche :
@@ -92,7 +92,9 @@ export class JaugeMission {
         @if (session.utilisateur()?.gagne_des_points) {
           <a routerLink="/certification" class="btn btn-contour btn-sm"><ua-icone nom="bouclier-ok" [taille]="16" />Signaleur certifié</a>
         }
-      </header>
+      </div>
+    </header>
+    <div class="conteneur page">
 
       <ol class="etapes" aria-label="Comment participer">
         <li><span class="num">1</span><span><strong>Prenez une place</strong> sur la fiche de la mission.</span></li>
@@ -191,22 +193,27 @@ export class PageMissions {
   selector: 'ua-page-mission',
   imports: [RouterLink, DecimalPipe, Carte, MessageErreur, Icone, DateLonguePipe, NomServicePipe, JaugeMission],
   template: `
-    <div class="conteneur page">
-      <a routerLink="/missions" class="retour"><ua-icone nom="fleche-gauche" [taille]="16" />Toutes les missions</a>
+    <header class="entete-page bandeau-nuit entete-mission">
+      <div class="conteneur">
+        <a routerLink="/missions" class="retour"><ua-icone nom="fleche-gauche" [taille]="16" />Toutes les missions</a>
+        @if (!erreur() && d(); as d) {
+          <div class="tete-fiche" [style.--couleur]="d.mission.service.couleur">
+            <div class="haut">
+              <span class="service"><ua-icone [nom]="iconeCat(d.mission.service.icone)" [taille]="16" />{{ d.mission.createur }}</span>
+              <span class="etat" [attr.data-ton]="tons[d.mission.etat]">{{ d.mission.etat_libelle }}</span>
+              @if (d.mission.reservee_certifies) { <span class="pastille certifies"><ua-icone nom="bouclier-ok" [taille]="14" />Réservée aux signaleurs certifiés</span> }
+            </div>
+            <h1>{{ d.mission.titre }}</h1>
+            <p class="code-grand">Code de la mission <strong class="chiffres">{{ d.mission.code }}</strong></p>
+          </div>
+        }
+      </div>
+    </header>
 
+    <div class="conteneur page">
       @if (erreur(); as e) {
         <ua-erreur [message]="e.erreur" [reessayable]="e.statut !== 404" (reessayer)="charger()" />
       } @else if (d(); as d) {
-        <header class="tete-fiche" [style.--couleur]="d.mission.service.couleur">
-          <div class="haut">
-            <span class="service"><ua-icone [nom]="iconeCat(d.mission.service.icone)" [taille]="16" />{{ d.mission.createur }}</span>
-            <span class="etat" [attr.data-ton]="tons[d.mission.etat]">{{ d.mission.etat_libelle }}</span>
-            @if (d.mission.reservee_certifies) { <span class="pastille certifies"><ua-icone nom="bouclier-ok" [taille]="14" />Réservée aux signaleurs certifiés</span> }
-          </div>
-          <h1>{{ d.mission.titre }}</h1>
-          <p class="code-grand">Code de la mission <strong class="chiffres">{{ d.mission.code }}</strong></p>
-        </header>
-
         <div class="grille-fiche">
           <div class="colonne">
             <section class="panneau panneau-pad">

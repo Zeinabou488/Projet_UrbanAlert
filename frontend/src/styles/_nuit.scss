@@ -1,0 +1,148 @@
+// ==========================================
+// BANDEAUX NUIT (lot 10, maquette nationale)
+// En-tête de page sur fond nuit, pleine largeur, qui passe sous
+// l'en-tête flottant. Les points en fond rappellent la carte de
+// la Guinée de l'accueil.
+//   <header class="entete-page bandeau-nuit">
+//     <div class="conteneur"> h1, .chapo, actions… </div>
+//   </header>
+// La classe « bandeau-nuit » dit à l'en-tête flottant de rester sombre.
+// ==========================================
+
+.entete-page {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin-top: calc(-1 * var(--entete));
+  padding: calc(var(--entete) + clamp(1.75rem, 1rem + 3vw, 3.5rem)) 0 clamp(2.25rem, 1.4rem + 3vw, 4rem);
+  background: var(--nuit);
+  color: #fff;
+  // Les composants posés sur le bandeau (catégorie, priorité…) lisent ces jetons
+  --texte: #fff;
+  --texte-2: var(--texte-nuit);
+  --texte-3: var(--texte-nuit-2);
+  --trait: rgb(255 255 255 / 0.14);
+  --trait-fort: rgb(255 255 255 / 0.28);
+
+  // Semis de points, plus dense à droite
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: -1;
+    width: min(720px, 70%);
+    background-image:
+      radial-gradient(circle, rgb(255 255 255 / 0.2) 0 1.4px, transparent 1.9px),
+      radial-gradient(circle, rgb(255 255 255 / 0.2) 0 1.4px, transparent 1.9px);
+    background-size: 16px 14px;
+    background-position: 0 0, 8px 7px;
+    mask-image: linear-gradient(to right, transparent, #000 75%);
+    pointer-events: none;
+  }
+
+  // Lueur jaune de Conakry, en bas à droite
+  &::after {
+    content: '';
+    position: absolute;
+    right: 12%;
+    bottom: -120px;
+    z-index: -1;
+    width: 320px;
+    height: 320px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgb(252 209 22 / 0.16), transparent 65%);
+    pointer-events: none;
+  }
+
+  h1 {
+    color: #fff;
+    font-size: clamp(2.3rem, 1.4rem + 3.6vw, 4rem);
+    max-width: 18em;
+    animation: monte-titre 900ms var(--ease) 80ms backwards;
+  }
+
+  .chapo,
+  p {
+    color: var(--texte-nuit);
+  }
+
+  .chapo {
+    margin-top: 1.1rem;
+    font-size: clamp(1.05rem, 0.95rem + 0.4vw, 1.2rem);
+    line-height: 1.6;
+    max-width: 40em;
+    animation: monte-titre 900ms var(--ease) 200ms backwards;
+  }
+
+  .texte-2,
+  .texte-3 { color: var(--texte-nuit-2); }
+
+  // Liens du texte (sans classe) en jaune
+  a:not([class]) { color: var(--jaune); }
+
+  strong { color: #fff; }
+
+  // Puces de choix (périodes, onglets) sur fond nuit
+  .puce {
+    background: transparent;
+    border-color: rgb(255 255 255 / 0.25);
+    color: #fff;
+
+    &:hover { background: rgb(255 255 255 / 0.08); }
+
+    &[aria-pressed='true'],
+    &.active {
+      background: var(--jaune);
+      border-color: var(--jaune);
+      color: var(--encre);
+    }
+  }
+
+  .btn-contour,
+  .btn-fantome {
+    --btn-texte: #fff;
+    --btn-bord: rgb(255 255 255 / 0.28);
+
+    &:hover:not(:disabled) { --btn-fond: rgb(255 255 255 / 0.08); --btn-bord: rgb(255 255 255 / 0.45); }
+  }
+
+  .btn-fantome { --btn-bord: transparent; }
+}
+
+// Petit drapeau devant une mention (accueil, en-têtes)
+.mini-drapeau {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 30px;
+  height: 20px;
+  border-radius: 3px;
+  overflow: hidden;
+
+  i { flex: 1; }
+  i:nth-child(1) { background: var(--rouge); }
+  i:nth-child(2) { background: var(--jaune); }
+  i:nth-child(3) { background: var(--vert); }
+}
+
+// Ligne au-dessus du titre : lien de retour ou contexte de la page
+.entete-page .avant-titre {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1.25rem;
+  color: rgb(255 255 255 / 0.75);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  text-decoration: none;
+
+  &:is(a):hover { color: #fff; }
+}
+
+@keyframes monte-titre {
+  from { opacity: 0; translate: 0 22px; filter: blur(6px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entete-page h1,
+  .entete-page .chapo { animation: none; }
+}

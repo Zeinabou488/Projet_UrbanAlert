@@ -402,7 +402,7 @@ export class Carte {
     const premier = !this.cercleChoix;
     if (!this.cercleChoix) {
       this.cercleChoix = L.circle(position, {
-        radius: rayon, color: '#0f2a3d', weight: 2, fillColor: '#ffc21a', fillOpacity: 0.2, interactive: false,
+        radius: rayon, color: '#0f2a3d', weight: 2, fillColor: '#fcd116', fillOpacity: 0.2, interactive: false,
       }).addTo(this.carte);
     } else {
       this.cercleChoix.setLatLng(position).setRadius(rayon);
@@ -445,7 +445,7 @@ export class Carte {
     const latlng = L.latLng(position.lat, position.lng);
     if (!this.repereChoix) {
       this.repereChoix = L.marker(latlng, {
-        icon: icone('repere-choix', '#ffc21a'),
+        icon: icone('repere-choix', '#fcd116'),
         draggable: this.mode() === 'choix',
         keyboard: false,
       }).addTo(this.carte);
