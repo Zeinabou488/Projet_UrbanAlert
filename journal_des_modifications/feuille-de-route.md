@@ -34,7 +34,7 @@ Lots 1 à 9 (faits) ; lot 10 en essai.
 | 7 | Citoyens : profil public, alerte de quartier, suivi, recherche, partage, recherche près de soi, position automatique ; revue des droits par rôle et « non » encadré | ✅ Fusionné dans `main` (pull request #16), le 23 décembre 2026. Détail : [citoyens-et-revue.md](citoyens-et-revue.md) |
 | 8 | Administration : page Services (créer un service, types proposés ou non), annonces de travaux, journal complet et résumé de la veille, barème des points daté, carte de chaleur et palmarès des quartiers, export Open311 | ✅ Fusionné dans `main` (pull request #17), le 23 décembre 2026. Détail : [administration.md](administration.md) |
 | 9 | Design : illustrations dessinées par type de problème, « Tous les types » pour un agent, périodes rapides et calendrier, file Confort / Compact, mini-carte des dossiers ouverts | ✅ Fusionné dans `main` (pull request #18), le 23 décembre 2026. Détail : [design.md](design.md) |
-| 10 | Design national : accueil de la maquette « plateforme nationale » à l'identique, couleurs du drapeau, en-tête flottant, bandeau nuit sur toutes les pages publiques, barre de gestion nuit, bande du drapeau au fond du pied de page | 🧪 En essai sur http://localhost:8002 (branche `design-national`, pull request #19), le 24 décembre 2026 ; fusion après la validation d'Ibrahima. Détail : [design-national.md](design-national.md) |
+| 10 | Design national : accueil de la maquette « plateforme nationale » à l'identique, couleurs du drapeau, en-tête flottant, bandeau nuit sur toutes les pages publiques, barre de gestion nuit, bande du drapeau au fond du pied de page | 🧪 En essai sur http://localhost:8002 (branche `design-national`, pull request #19), le 24 décembre 2026 ; le choix du design se fera à la fin de la première version. Détail : [design-national.md](design-national.md) |
 
 ## Règle générale sur les points (décidée par Ibrahima)
 
@@ -311,8 +311,10 @@ Ibrahima a préféré le design de la maquette « plateforme nationale » :
   page.
 
 Tout est sur un serveur d'essai (port 8002) avec des captures de chaque
-page ; la fusion dans `main` et le passage sur le port 8001 attendent sa
-validation.
+page. **Décision d'Ibrahima le même jour** : on termine d'abord la première
+version complète sur 8001 avec l'ancien design ; le choix du design à
+garder, et la mise à jour complète du serveur de base, viendront à ce
+moment-là.
 
 ## Questions répondues (19 décembre 2026)
 

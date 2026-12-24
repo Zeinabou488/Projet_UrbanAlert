@@ -1,9 +1,14 @@
 # Design national (lot 10)
 
 Fait le 24 décembre 2026 sur la branche `design-national` (pull request
-#19). **Pas encore fusionné** : Ibrahima regarde d'abord le nouveau design sur un serveur
-d'essai (http://localhost:8002). Le serveur habituel (8001) garde l'ancien
-design jusqu'à sa validation.
+#19). **Pas encore fusionné** : le nouveau design reste sur un serveur
+d'essai (http://localhost:8002) et le serveur habituel (8001) garde
+l'ancien.
+
+**Décision d'Ibrahima (24 décembre 2026).** On termine d'abord la première
+version complète du projet sur 8001, avec l'ancien design. **Le choix du
+design à garder se fera à ce moment-là**, puis on fera la mise à jour
+complète du serveur de base. D'ici là, la pull request #19 reste ouverte.
 
 **La demande.** Ibrahima a préféré le design de la maquette « plateforme
 nationale » (servie à part sur le port 8090, dossier `maquettes/` hors git)
@@ -171,8 +176,11 @@ Côté code :
   Certifications, Services, Réglages) n'ont pas été capturées : la
   démonstration n'a pas de compte administrateur général. Elles utilisent les
   mêmes styles.
-- **Après validation** : fusion dans `main`, puis `npm run build` dans le
-  dossier principal ; le serveur 8001 prend alors le nouveau design.
+- **À la fin de la première version**, si ce design est choisi :
+  - mettre la branche à jour avec `main`, et donner le même style aux pages
+    ajoutées entre-temps ;
+  - fusionner dans `main`, puis lancer `npm run build` dans le dossier
+    principal. Le serveur 8001 prend alors le nouveau design.
 
 ## 8. Tests
 
