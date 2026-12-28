@@ -4,11 +4,8 @@
   scroll-margin-top: calc(var(--entete) + 1rem);
 }
 
-.tete {
-  margin-bottom: 1.75rem;
-
-  h1 { margin-bottom: 0.4rem; }
-}
+// Lot 10 : bandeau nuit
+.entete-signaler .conteneur { max-width: 860px; }
 
 
 // --- Progression ---

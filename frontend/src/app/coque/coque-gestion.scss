@@ -12,10 +12,12 @@
   height: 100dvh;
   display: flex;
   flex-direction: column;
-  padding: 1.25rem 0.9rem 1rem;
-  background: var(--encre);
-  color: #c9d3db;
+  padding: 1.35rem 0.9rem 0;
+  background: var(--nuit);
+  color: rgb(255 255 255 / 0.72);
   overflow-y: auto;
+  // Lot 10 : la pastille du menu, ronde comme sur le site public
+  --pastille-fond: rgb(255 255 255 / 0.1);
 }
 
 @media (min-width: 961px) {
@@ -26,14 +28,14 @@
 .marque {
   color: #fff;
   text-decoration: none;
-  padding: 0.2rem 0.5rem;
+  padding: 0.2rem 0.6rem;
 }
 
 .espace {
   margin: 0.6rem 0.6rem 1.4rem;
   font-size: var(--t-xs);
   font-weight: 600;
-  color: #8fa0ad;
+  color: rgb(255 255 255 / 0.5);
 }
 
 .service {
@@ -42,16 +44,16 @@
   gap: 0.65rem;
   margin: 0.6rem 0.3rem 1.2rem;
   padding: 0.6rem 0.7rem;
-  border-radius: var(--r-m);
+  border-radius: var(--r-l);
   background: rgb(255 255 255 / 0.06);
-  border-left: 3px solid var(--c);
+  border: 1px solid rgb(255 255 255 / 0.1);
   color: #fff;
   font-weight: 700;
   line-height: 1.25;
 
   small {
     display: block;
-    color: #8fa0ad;
+    color: rgb(255 255 255 / 0.5);
     font-size: var(--t-xs);
     font-weight: 600;
   }
@@ -90,33 +92,25 @@
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    padding: 0.7rem 0.75rem 0.62rem;
-    border-radius: var(--r-s);
-    color: #c9d3db;
+    padding: 0.66rem 0.85rem 0.56rem;
+    border-radius: var(--r-rond);
+    color: rgb(255 255 255 / 0.72);
     font-weight: 600;
     text-decoration: none;
     transition: background-color var(--d-court) var(--ease), color var(--d-court) var(--ease);
 
-    ua-icone { color: #8fa0ad; transition: color var(--d-court) var(--ease); }
+    ua-icone { color: rgb(255 255 255 / 0.5); transition: color var(--d-court) var(--ease); }
 
     &:hover { color: #fff; }
 
+    // Sur grand écran, c'est la pastille glissante qui marque la page active
     &.actif {
-      background: rgb(255 255 255 / 0.1);
       color: #fff;
+      font-weight: 800;
 
-      ua-icone { color: var(--signal); }
+      ua-icone { color: var(--jaune); }
 
-      &::before {
-        content: '';
-        position: absolute;
-        left: -0.9rem;
-        top: 8px;
-        bottom: 8px;
-        width: 4px;
-        border-radius: 0 4px 4px 0;
-        background: var(--signal);
-      }
+      @media (max-width: 960px) { background: rgb(255 255 255 / 0.1); }
     }
   }
 }
@@ -129,13 +123,26 @@
   padding-top: 1.5rem;
 }
 
+// Lot 10 : la bande rouge, jaune, vert ferme la barre latérale
+.drapeau {
+  display: flex;
+  flex-shrink: 0;
+  height: 5px;
+  margin: 0.75rem -0.9rem 0;
+
+  i { flex: 1; }
+  i:nth-child(1) { background: var(--rouge); }
+  i:nth-child(2) { background: var(--jaune); }
+  i:nth-child(3) { background: var(--vert); }
+}
+
 .retour {
   display: flex;
   align-items: center;
   gap: 0.6rem;
   padding: 0.55rem 0.75rem;
-  border-radius: var(--r-s);
-  color: #c9d3db;
+  border-radius: var(--r-rond);
+  color: rgb(255 255 255 / 0.72);
   font-size: var(--t-sm);
   font-weight: 600;
   text-decoration: none;
@@ -165,7 +172,7 @@
     white-space: nowrap;
   }
 
-  span { font-size: var(--t-xs); color: #8fa0ad; }
+  span { font-size: var(--t-xs); color: rgb(255 255 255 / 0.5); }
 }
 
 .sortir {
@@ -176,7 +183,7 @@
   border: 0;
   border-radius: 50%;
   background: none;
-  color: #8fa0ad;
+  color: rgb(255 255 255 / 0.5);
 
   &:hover { background: rgb(255 255 255 / 0.08); color: #fff; }
 }

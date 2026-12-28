@@ -280,7 +280,7 @@ export function libellePeriode(debut: string | null | undefined, fin: string | n
 
       &:hover:not(:disabled) .numero { background: var(--surface-3); }
       &:focus-visible { outline: none; }
-      &:focus-visible .numero { box-shadow: 0 0 0 3px rgb(37 99 201 / 0.35); }
+      &:focus-visible .numero { box-shadow: 0 0 0 3px rgb(47 125 225 / 0.35); }
       &:disabled { color: var(--trait-fort); cursor: default; }
 
       // Aujourd'hui : un anneau jaune signal

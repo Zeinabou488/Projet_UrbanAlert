@@ -126,7 +126,7 @@ export function distanceLisible(metres: number | null): string {
     .zone { position: absolute; inset: 0; }
     .arrets { display: flex; flex-direction: column; gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
     .arret { display: grid; grid-template-columns: auto 1fr; gap: 0.8rem; padding: 0.85rem 1rem; break-inside: avoid; }
-    .rang { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--mangrove, #12805c);
+    .rang { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--mangrove, #009460);
       color: #fff; font-weight: 800; font-variant-numeric: tabular-nums; }
     .rang.sans-gps { background: var(--texte-3); }
     .corps { min-width: 0; display: flex; flex-direction: column; gap: 0.3rem; }
@@ -138,7 +138,7 @@ export function distanceLisible(metres: number | null): string {
     .cases { display: none; font-size: var(--t-sm); }
     .chargement { display: flex; align-items: center; gap: 0.6rem; }
     :host ::ng-deep .arret-carte { display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid #fff; border-radius: 50%;
-      background: #12805c; color: #fff; font: 800 13px/1 system-ui, sans-serif; box-shadow: 0 2px 6px rgb(0 0 0 / 0.35); }
+      background: #009460; color: #fff; font: 800 13px/1 system-ui, sans-serif; box-shadow: 0 2px 6px rgb(0 0 0 / 0.35); }
     @media print {
       .fil, .boutons, .bandeau, .carte-cadre { display: none !important; }
       .grille { display: block; }
@@ -161,7 +161,7 @@ export class PageTournee {
   protected readonly distance = distanceLisible;
 
   protected readonly numeros = computed(() =>
-    this.ids().split(',').map((x) => Number(x.trim())).filter((n) => Number.isInteger(n) && n > 0),
+    (this.ids() ?? '').split(',').map((x) => Number(x.trim())).filter((n) => Number.isInteger(n) && n > 0),
   );
   protected readonly lienPdf = computed(() => this.api.urlTourneePdf(this.numeros()));
   protected readonly sansPosition = computed(() => this.tournee()?.arrets.filter((a) => !a.position).length ?? 0);

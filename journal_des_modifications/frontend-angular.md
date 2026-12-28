@@ -42,6 +42,13 @@ police Overpass. Toutes incluses dans le build : aucun CDN.
 L'identité s'inspire des **panneaux de signalisation** : le jaune sert à agir,
 l'encre à lire, et les couleurs d'état ne servent qu'aux états.
 
+> **Lot 10 (en essai sur le port 8002, branche `design-national`)** : les
+> couleurs passent à celles du drapeau (jaune `#fcd116`, vert `#009460`,
+> rouge `#ce1126`, bleu `#2f7de1`, ambre `#e0a800`) avec un bleu nuit
+> `#0b2132` pour les bandeaux, le pied de page et la barre de gestion. Le
+> tableau ci-dessous décrit encore `main`. Voir le § 14 et
+> [design-national.md](design-national.md).
+
 | Couleur | Code | Usage |
 |---|---|---|
 | Encre | `#0f2a3d` | Texte, boutons secondaires, barre de gestion |
@@ -508,3 +515,31 @@ Détail dans [design.md](design.md).
   carte gagne l'entrée `bulles` (sans bulle, un clic émet `pointChoisi`).
 - **Données de démonstration** : les photos sont des scènes dessinées par
   type de problème (voir [donnees-de-demonstration.md](donnees-de-demonstration.md)).
+
+## 14. Lot 10 : design national (récapitulatif)
+
+Détail dans [design-national.md](design-national.md). En essai sur
+http://localhost:8002, pas encore fusionné.
+
+- **`styles/_jetons.scss`** : couleurs du drapeau, `--nuit`, `--texte-nuit`,
+  rayons plus grands, courbes d'animation de la maquette.
+- **`styles/_nuit.scss`** (nouveau) : le bandeau `entete-page bandeau-nuit`
+  en tête des pages publiques (motif de points, lueur jaune, titres blancs,
+  puces et boutons clairs), le `mini-drapeau`.
+- **`partage/carte-guinee.ts`** (nouveau, `ua-carte-guinee`) : la carte de
+  la Guinée en points sur un `canvas`, reprise de la maquette (vague depuis
+  Conakry, balayage toutes les 7 s, villes, `ping(couleur, lat, lng)`),
+  arrêtée hors de l'écran ; contour dans `partage/guinee.ts` (Natural Earth,
+  domaine public). Utilisée sur l'accueil et les pages de compte.
+- **`pages/accueil/`** : réécrite d'après la maquette ; `versFlux()` choisit
+  l'état affiché de chaque signalement qui défile (testé).
+- **`coque/coque-publique.*`** : en-tête flottant (signaux `clair` et
+  `defile`, repère le `.bandeau-nuit` de la page), lien « Accueil », pied de
+  page nuit, bande du drapeau au fond (`drapeau-fin`).
+- **`coque/coque-gestion.*`** : barre latérale nuit, bande du drapeau en bas.
+- **`partage/animations.ts`** : `uaPastille="repos"`, la pastille revient se
+  poser sur le lien actif (en-tête public et barre de gestion).
+- **`partage/logo.ts`** : losange jaune de la maquette, qui tourne au survol.
+- **`pages/gestion/tournee.ts`** : sans dossier coché, la feuille de tournée
+  affiche « Aucun dossier choisi » au lieu d'une page blanche.
+

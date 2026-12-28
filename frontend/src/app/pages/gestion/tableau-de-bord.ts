@@ -29,7 +29,7 @@ export const ICONES_JOURNAL: Record<string, string> = {
 };
 
 /** Couleurs des statuts ouverts : celles des badges et de la carte de gestion */
-const COULEURS_OUVERTS: Partial<Record<CodeStatut, string>> = { en_attente: '#c58a00', en_cours: '#2563c9' };
+const COULEURS_OUVERTS: Partial<Record<CodeStatut, string>> = { en_attente: '#e0a800', en_cours: '#2f7de1' };
 
 @Component({
   selector: 'ua-page-tableau-de-bord',
@@ -100,7 +100,7 @@ export class PageTableauDeBord {
         datasets: [{
           label: 'Signalements',
           data: d.quatorze_jours.map((j) => j.nb),
-          backgroundColor: d.quatorze_jours.map((_, i) => (i === d.quatorze_jours.length - 1 ? '#ffc21a' : '#0f2a3d')),
+          backgroundColor: d.quatorze_jours.map((_, i) => (i === d.quatorze_jours.length - 1 ? '#fcd116' : '#0f2a3d')),
           borderRadius: 5,
           maxBarThickness: 28,
         }],

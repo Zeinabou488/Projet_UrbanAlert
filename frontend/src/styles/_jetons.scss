@@ -8,9 +8,10 @@
 }
 
 // ==========================================
-// JETONS DE DESIGN — identité « panneau de signalisation »
-// Jaune signal pour agir, encre Atlantique pour lire,
-// mangrove / latérite / lagune réservés aux états.
+// JETONS DE DESIGN — identité « plateforme nationale »
+// Nuit atlantique pour les grandes surfaces, jaune du drapeau pour agir,
+// rouge, jaune et vert du drapeau guinéen pour les états.
+// Lot 10 : reprise de la maquette « plateforme nationale ».
 // ==========================================
 
 :root {
@@ -18,36 +19,48 @@
   --encre: #0f2a3d;
   --encre-2: #1d3d54;
   --encre-3: #2f526b;
+  // Fond des bandeaux sombres (accueil, en-têtes de page, barre de gestion)
+  --nuit: #0b2132;
+  --nuit-2: #12304a;
+  --nuit-trait: rgb(255 255 255 / 0.12);
   --papier: #f4f5f1;
   --surface: #ffffff;
   --surface-2: #eceee8;
   --surface-3: #e2e5dd;
-  --trait: #dde1d8;
+  --trait: #dfe3dd;
   --trait-fort: #c4cac0;
 
   --texte: #0f2a3d;
-  --texte-2: #44586a;
+  --texte-2: #56687a;
   --texte-3: #6a7a86;
   --texte-inverse: #f4f5f1;
+  --texte-nuit: rgb(255 255 255 / 0.74);
+  --texte-nuit-2: rgb(255 255 255 / 0.55);
+
+  // Les trois couleurs du drapeau
+  --rouge: #ce1126;
+  --jaune: #fcd116;
+  --vert: #009460;
+  --bleu: #2f7de1;
 
   // Jaune signal : appel à l'action, marque, focus
-  --signal: #ffc21a;
-  --signal-fonce: #e3a600;
-  --signal-pale: #fff4d1;
+  --signal: #fcd116;
+  --signal-fonce: #d9b100;
+  --signal-pale: #fff6c7;
 
-  // États
-  --mangrove: #12805c;
-  --mangrove-pale: #dcf1e7;
-  --mangrove-texte: #0b5e43;
-  --laterite: #d2401e;
-  --laterite-pale: #fbe4dc;
-  --laterite-texte: #a3300f;
-  --lagune: #2563c9;
-  --lagune-pale: #e2ebfb;
-  --lagune-texte: #1b4b9b;
-  --ambre: #c58a00;
-  --ambre-pale: #fdf0cf;
-  --ambre-texte: #7d5700;
+  // États (attente : jaune foncé, en cours : bleu, résolu : vert, urgence : rouge)
+  --mangrove: #009460;
+  --mangrove-pale: #dcf3ea;
+  --mangrove-texte: #00603e;
+  --laterite: #ce1126;
+  --laterite-pale: #fde3e6;
+  --laterite-texte: #9b0d1d;
+  --lagune: #2f7de1;
+  --lagune-pale: #e3efff;
+  --lagune-texte: #1a4f97;
+  --ambre: #e0a800;
+  --ambre-pale: #fff5cc;
+  --ambre-texte: #7a5b00;
   --gris-pale: #e9ebe6;
   --gris-texte: #56656f;
 
@@ -60,34 +73,36 @@
   --t-md: 1.125rem;
   --t-lg: 1.266rem;
   --t-xl: 1.602rem;
-  --t-2xl: 2.027rem;
-  --t-3xl: clamp(2rem, 1.5rem + 2vw, 2.566rem);
-  --t-affiche: clamp(2.5rem, 1.4rem + 4.4vw, 4.75rem);
+  --t-2xl: clamp(1.75rem, 1.3rem + 1.6vw, 2.4rem);
+  --t-3xl: clamp(2.2rem, 1.5rem + 2.6vw, 3.4rem);
+  --t-affiche: clamp(2.25rem, 1.2rem + 4.2vw, 4.75rem);
 
   // --- Formes ---
-  --r-xs: 6px;
-  --r-s: 10px;
-  --r-m: 14px;
-  --r-l: 20px;
-  --r-xl: 28px;
+  --r-xs: 8px;
+  --r-s: 12px;
+  --r-m: 16px;
+  --r-l: 22px;
+  --r-xl: 30px;
   --r-rond: 999px;
 
   --ombre-1: 0 1px 2px rgb(15 42 61 / 0.07);
-  --ombre-2: 0 10px 28px -12px rgb(15 42 61 / 0.25);
-  --ombre-3: 0 28px 70px -24px rgb(15 42 61 / 0.42);
+  --ombre-2: 0 14px 34px -18px rgb(15 42 61 / 0.45);
+  --ombre-3: 0 28px 70px -24px rgb(15 42 61 / 0.5);
+  --ombre-nuit: 0 18px 40px -16px rgb(0 0 0 / 0.55);
 
-  // --- Mouvement ---
-  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --ease-sortie: cubic-bezier(0.4, 0, 1, 1);
-  --ease-ressort: cubic-bezier(0.34, 1.45, 0.64, 1);
-  --d-court: 140ms;
-  --d-moyen: 240ms;
-  --d-long: 420ms;
+  // --- Mouvement (courbes de la maquette) ---
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-sortie: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-ressort: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --d-court: 160ms;
+  --d-moyen: 260ms;
+  --d-long: 480ms;
 
   // --- Mise en page ---
-  --largeur: 1240px;
+  --largeur: 1200px;
   --gouttiere: clamp(1rem, 0.5rem + 2.5vw, 2rem);
-  --entete: 64px;
+  // Place laissée à l'en-tête flottant (pastille de 58 px posée à 20 px du haut)
+  --entete: 88px;
 }
 
 @media (prefers-reduced-motion: reduce) {

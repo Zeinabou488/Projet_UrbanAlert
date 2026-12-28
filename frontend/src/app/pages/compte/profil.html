@@ -1,7 +1,7 @@
 @if (session.utilisateur(); as u) {
-  <div class="conteneur profil">
-    <header class="carte-identite">
-      <ua-avatar [photo]="u.photo" [initiales]="u.initiales" [taille]="64" />
+  <header class="entete-page bandeau-nuit">
+    <div class="conteneur carte-identite">
+      <ua-avatar [photo]="u.photo" [initiales]="u.initiales" [taille]="72" />
       <div class="identite">
         <h1>{{ u.username }}</h1>
         <p class="texte-2">
@@ -12,7 +12,10 @@
       @if (citoyen() && points(); as d) {
         <p class="total-tete"><strong class="chiffres">{{ d.points | number }}</strong><span>points</span></p>
       }
-    </header>
+    </div>
+  </header>
+
+  <div class="conteneur profil">
 
     <div class="disposition">
       <nav class="menu-profil" aria-label="Rubriques du profil">

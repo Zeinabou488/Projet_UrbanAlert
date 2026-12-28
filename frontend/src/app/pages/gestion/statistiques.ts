@@ -180,7 +180,7 @@ export class PageStatistiques {
   protected readonly periode = signal<Periode>({ debut: null, fin: null });
   protected readonly erreur = signal('');
   protected readonly iconeCat = iconeCategorie;
-  protected readonly couleursPriorite: Record<string, string> = { faible: '#6a7a86', moyen: '#c58a00', eleve: '#d2401e' };
+  protected readonly couleursPriorite: Record<string, string> = { faible: '#6a7a86', moyen: '#e0a800', eleve: '#ce1126' };
 
   protected readonly maxPriorite = computed(() => Math.max(1, ...(this.d()?.par_priorite ?? []).map((p) => p.nb)));
 
@@ -193,7 +193,7 @@ export class PageStatistiques {
         labels: d.mensuel.map((m) => m.libelle),
         datasets: [
           { label: 'Signalés', data: d.mensuel.map((m) => m.nb), backgroundColor: '#0f2a3d', borderRadius: 5, maxBarThickness: 34 },
-          { label: 'Résolus', data: d.mensuel.map((m) => m.resolus), backgroundColor: '#12805c', borderRadius: 5, maxBarThickness: 34 },
+          { label: 'Résolus', data: d.mensuel.map((m) => m.resolus), backgroundColor: '#009460', borderRadius: 5, maxBarThickness: 34 },
         ],
       },
       options: {

@@ -1,6 +1,6 @@
 // ==========================================
 // COQUE DE L'ESPACE DE GESTION (agents des services, administrateur général)
-// Barre latérale encre, repliée en tiroir sur mobile.
+// Barre latérale nuit (lot 10), repliée en tiroir sur mobile.
 // ==========================================
 
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
@@ -31,7 +31,7 @@ import { Avatar } from '../partage/outils';
           <span class="espace">Administration générale</span>
         }
 
-        <nav class="liens pastille-sombre" uaPastille>
+        <nav class="liens pastille-sombre" uaPastille="repos">
           <a routerLink="/gestion" [routerLinkActiveOptions]="{ exact: true }" routerLinkActive="actif"><ua-icone nom="tableau" />Tableau de bord</a>
           <a routerLink="/gestion/signalements" routerLinkActive="actif"><ua-icone nom="liste" />Signalements</a>
           <a routerLink="/gestion/carte" routerLinkActive="actif"><ua-icone nom="carte" />Carte</a>
@@ -74,6 +74,7 @@ import { Avatar } from '../partage/outils';
             </div>
           }
         </div>
+        <div class="drapeau" aria-hidden="true"><i></i><i></i><i></i></div>
       </aside>
 
       @if (tiroir()) {

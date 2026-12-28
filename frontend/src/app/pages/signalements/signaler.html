@@ -1,6 +1,19 @@
 @let v = f();
 @let err = erreurs();
 
+@if (!cree()) {
+  <header class="entete-page bandeau-nuit entete-signaler">
+    <div class="conteneur tete">
+      <h1>Signaler un problème</h1>
+      <p class="chapo">Deux minutes suffisent. Les champs marqués d'un astérisque (*) sont obligatoires.</p>
+      <!-- Lot 7 (Q10) : regarder d'abord ce qui est déjà signalé autour de soi -->
+      <a class="avant-de-signaler" routerLink="/signalements" [queryParams]="{ pres: 1, statut: 'ouverts' }">
+        <ua-icone nom="localiser" [taille]="17" />Déjà signalé ? Voir les problèmes en attente ou en cours près de vous
+      </a>
+    </div>
+  </header>
+}
+
 <div class="conteneur page-signaler" #haut>
   @if (cree(); as envoye) {
     <section class="succes" aria-live="polite">
@@ -43,14 +56,6 @@
       </div>
     </section>
   } @else {
-    <header class="tete">
-      <h1>Signaler un problème</h1>
-      <p class="texte-2">Deux minutes suffisent. Les champs marqués d'un astérisque (*) sont obligatoires.</p>
-      <!-- Lot 7 (Q10) : regarder d'abord ce qui est déjà signalé autour de soi -->
-      <a class="avant-de-signaler" routerLink="/signalements" [queryParams]="{ pres: 1, statut: 'ouverts' }">
-        <ua-icone nom="localiser" [taille]="17" />Déjà signalé ? Voir les problèmes en attente ou en cours près de vous
-      </a>
-    </header>
 
     <!-- Progression : de vraies étapes, d'où la numérotation -->
     <ol class="progression" aria-label="Étapes">

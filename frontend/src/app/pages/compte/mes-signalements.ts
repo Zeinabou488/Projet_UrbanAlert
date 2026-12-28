@@ -18,14 +18,16 @@ import { Icone } from '../../partage/icone';
   selector: 'ua-page-mes-signalements',
   imports: [RouterLink, EtatVide, MessageErreur, SqueletteListe, FicheSignalement, Icone, TempsRelatifPipe],
   template: `
-    <div class="conteneur page">
-      <header class="tete">
+    <header class="entete-page bandeau-nuit">
+      <div class="conteneur tete">
         <div>
           <h1>Mes signalements</h1>
           <p class="texte-2">Suivez l'avancement de tout ce que vous avez signalé.</p>
         </div>
         <a routerLink="/signaler" class="btn btn-signal"><ua-icone nom="plus" [taille]="18" [epaisseur]="2.6" />Nouveau signalement</a>
-      </header>
+      </div>
+    </header>
+    <div class="conteneur page">
 
       @if (erreur()) {
         <ua-erreur [message]="erreur()" (reessayer)="charger()" />
@@ -82,7 +84,7 @@ import { Icone } from '../../partage/icone';
   `,
   styles: `
     .page { padding-block: 2rem 1rem; }
-    .tete { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+    .tete { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
     .tete p { margin-top: 0.35rem; }
     .onglets { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0.5rem; margin-bottom: 1.25rem; }
     .onglets button { display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem; min-width: 7.5rem; padding: 0.7rem 0.95rem 0.6rem;

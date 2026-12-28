@@ -36,10 +36,10 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.22rem 0.6rem 0.16rem;
+  padding: 0.24rem 0.62rem 0.14rem;
   border-radius: var(--r-rond);
   font-size: var(--t-xs);
-  font-weight: 700;
+  font-weight: 800;
   line-height: 1.35;
   white-space: nowrap;
   background: var(--gris-pale);
@@ -47,22 +47,24 @@
 
   &::before {
     content: '';
-    width: 7px;
-    height: 7px;
+    width: 8px;
+    height: 8px;
     border-radius: 50%;
-    background: currentColor;
+    background: var(--point, currentColor);
     flex-shrink: 0;
   }
 
   &.sans-point::before { display: none; }
 }
 
-.statut-en_attente { background: var(--ambre-pale); color: var(--ambre-texte); }
-.statut-en_cours { background: var(--lagune-pale); color: var(--lagune-texte); }
-.statut-resolu { background: var(--mangrove-pale); color: var(--mangrove-texte); }
+// Couleurs du flux en direct de l'accueil : point vif, pastille pâle
+.statut-en_attente { --point: var(--ambre); background: var(--ambre-pale); color: var(--ambre-texte); }
+.statut-en_cours { --point: var(--bleu); background: var(--lagune-pale); color: var(--lagune-texte); }
+.statut-resolu { --point: var(--vert); background: var(--mangrove-pale); color: var(--mangrove-texte); }
 .statut-rejete { background: var(--gris-pale); color: var(--gris-texte); }
 
 .badge-retard {
+  --point: var(--rouge);
   background: var(--laterite-pale);
   color: var(--laterite-texte);
 }
@@ -72,7 +74,7 @@
   color: #fff;
 
   &::before {
-    background: #fff;
+    --point: #fff;
     animation: pouls-point 1.6s var(--ease) infinite;
   }
 }
@@ -268,7 +270,7 @@
   font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
   border: 3px solid var(--signal);
-  box-shadow: 0 0 0 5px rgb(255 194 26 / 0.3), 0 8px 18px -6px rgb(15 42 61 / 0.6);
+  box-shadow: 0 0 0 5px rgb(252 209 22 / 0.3), 0 8px 18px -6px rgb(15 42 61 / 0.6);
   cursor: pointer;
   transition: transform var(--d-moyen) var(--ease-ressort);
 

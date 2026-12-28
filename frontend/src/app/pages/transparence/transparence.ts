@@ -19,8 +19,8 @@ type Periode = '30' | '90' | '365' | '';
   selector: 'ua-page-transparence',
   imports: [RouterLink, DecimalPipe, MessageErreur, Icone],
   template: `
-    <div class="conteneur page">
-      <header class="tete">
+    <header class="entete-page bandeau-nuit">
+      <div class="conteneur tete">
         <h1>Transparence</h1>
         <p class="chapo">
           Ce que fait chaque service de la ville, et ce qui se passe dans chaque commune de Conakry.
@@ -31,7 +31,9 @@ type Periode = '30' | '90' | '365' | '';
             <button type="button" class="puce" [attr.aria-pressed]="periode() === p.code" (click)="periode.set(p.code)">{{ p.libelle }}</button>
           }
         </div>
-      </header>
+      </div>
+    </header>
+    <div class="conteneur page">
 
       @if (erreur()) {
         <ua-erreur [message]="erreur()" (reessayer)="charger(periode())" />
@@ -322,7 +324,7 @@ type Periode = '30' | '90' | '365' | '';
   `,
   styles: `
     .page { padding-block: 2rem 1rem; }
-    .tete { max-width: 760px; margin-bottom: 1.75rem; }
+    .tete > * { max-width: 760px; }
     .chapo { margin-top: 0.5rem; font-size: var(--t-md); color: var(--texte-2); }
     .periodes { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 1.1rem; }
     .global { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-bottom: 2.5rem;

@@ -23,14 +23,16 @@ import { Avatar } from '../../partage/outils';
   selector: 'ua-page-classement',
   imports: [RouterLink, DecimalPipe, EtatVide, MessageErreur, Icone, BadgeNiveau, Avatar],
   template: `
-    <div class="conteneur page">
-      <header class="tete">
+    <header class="entete-page bandeau-nuit">
+      <div class="conteneur tete">
         <h1>Classement des citoyens</h1>
         <p class="chapo">
           Les habitants dont les signalements ont permis de régler le plus de problèmes à Conakry.
           Un signalement rapporte des points quand le service le résout, selon sa gravité.
         </p>
-      </header>
+      </div>
+    </header>
+    <div class="conteneur page">
 
       <div class="filtres" role="group" aria-label="Filtrer le classement">
         <div class="segments" role="group" aria-label="Période">
@@ -189,7 +191,7 @@ import { Avatar } from '../../partage/outils';
   `,
   styles: `
     .page { padding-block: 2rem 1rem; }
-    .tete { max-width: 760px; margin-bottom: 1.25rem; }
+    .tete > * { max-width: 760px; }
 
     .filtres { display: flex; align-items: flex-end; gap: 0.75rem 1rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
     .segments { display: flex; padding: 3px; border-radius: var(--r-s); background: var(--surface-2); }

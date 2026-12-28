@@ -1,7 +1,7 @@
 // Pages publiques des missions (liste et fiche)
 
 .page { padding-block: 2rem 2.5rem; }
-.tete { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+.tete { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
 .tete p { margin-top: 0.35rem; max-width: 62ch; }
 
 // Les trois temps d'une participation
@@ -62,7 +62,11 @@
 .retour { display: inline-flex; align-items: center; gap: 0.35rem; margin-bottom: 1rem; font-size: var(--t-sm); font-weight: 650;
   color: var(--texte-2); text-decoration: none; }
 .retour:hover { color: var(--encre); text-decoration: underline; }
-.tete-fiche { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1.25rem; padding-left: 1rem; border-left: 6px solid var(--couleur); }
+.tete-fiche { display: flex; flex-direction: column; gap: 0.5rem; padding-left: 1rem; border-left: 6px solid var(--couleur); }
+// Lot 10 : la fiche d'une mission s'ouvre sur le bandeau nuit
+.entete-mission .retour, .entete-mission .retour:hover { color: var(--texte-nuit); }
+.entete-mission .tete-fiche h1 { font-size: var(--t-3xl); }
+.entete-mission .code-grand strong { border-color: var(--jaune); color: var(--jaune); background: transparent; }
 .tete-fiche .service { margin-right: 0; }
 .tete-fiche h1 { font-size: var(--t-2xl); line-height: 1.15; max-width: 30ch; }
 .code-grand { color: var(--texte-2); font-size: var(--t-sm); }

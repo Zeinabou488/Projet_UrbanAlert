@@ -5,6 +5,7 @@
 // ==========================================
 
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
@@ -18,10 +19,9 @@ import { DateLonguePipe, TempsRelatifPipe, NomServicePipe } from '../../partage/
 
 @Component({
   selector: 'ua-page-notifications',
-  imports: [NomServicePipe, RouterLink, EtatVide, MessageErreur, PaginationComposant, SqueletteListe, Icone, TempsRelatifPipe, DateLonguePipe],
+  imports: [NgTemplateOutlet, NomServicePipe, RouterLink, EtatVide, MessageErreur, PaginationComposant, SqueletteListe, Icone, TempsRelatifPipe, DateLonguePipe],
   template: `
-    <div class="page" [class.conteneur]="!dansGestion">
-      <header class="tete">
+    <ng-template #enTete>
         <div>
           <h1>Notifications</h1>
           <p class="texte-2">
@@ -36,7 +36,17 @@ import { DateLonguePipe, TempsRelatifPipe, NomServicePipe } from '../../partage/
         @if (session.nonLues() > 0) {
           <span class="a-lire">{{ session.nonLues() }} à lire</span>
         }
+    </ng-template>
+    <!-- Lot 10 : bandeau nuit sur le site public, en-tête simple dans l'espace de gestion -->
+    @if (!dansGestion) {
+      <header class="entete-page bandeau-nuit">
+        <div class="conteneur etroit tete"><ng-container [ngTemplateOutlet]="enTete" /></div>
       </header>
+    }
+    <div class="page" [class.conteneur]="!dansGestion">
+      @if (dansGestion) {
+        <header class="tete"><ng-container [ngTemplateOutlet]="enTete" /></header>
+      }
 
       @if (erreur()) {
         <ua-erreur [message]="erreur()" (reessayer)="charger(page())" />
@@ -72,7 +82,12 @@ import { DateLonguePipe, TempsRelatifPipe, NomServicePipe } from '../../partage/
   `,
   styles: `
     .page { padding-block: 2rem 1rem; max-width: 820px; }
-    .tete { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+    .page:not(.conteneur) { padding-top: 0; }
+    .tete { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+    header.tete { margin-bottom: 1.5rem; }
+    header.tete h1 { font-size: var(--t-2xl); }
+    .etroit { max-width: 820px; }
+    .a-lire { color: var(--encre); }
     .tete p { margin-top: 0.35rem; max-width: 60ch; }
     .a-lire { padding: 0.35rem 0.75rem; border-radius: var(--r-rond); background: var(--signal-pale); font-weight: 700; font-size: var(--t-sm); }
     .liste { list-style: none; margin: 0 0 1.5rem; padding: 0; border: 1px solid var(--trait); border-radius: var(--r-m); background: var(--surface); overflow: hidden; }

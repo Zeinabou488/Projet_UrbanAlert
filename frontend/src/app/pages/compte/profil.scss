@@ -9,11 +9,11 @@
 .carte-identite {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
+  gap: 1.25rem;
 
   .identite { flex: 1; min-width: 0; }
-  h1 { font-size: var(--t-2xl); overflow-wrap: anywhere; }
+  h1 { font-size: clamp(2rem, 1.4rem + 2.4vw, 3.25rem); overflow-wrap: anywhere; }
+  ua-avatar { box-shadow: 0 0 0 4px rgb(255 255 255 / 0.12); border-radius: 50%; }
 
   p {
     display: flex;
@@ -30,7 +30,7 @@
   align-items: flex-end;
   line-height: 1;
 
-  strong { font-size: var(--t-2xl); font-weight: 800; color: var(--encre); letter-spacing: -0.02em; }
+  strong { font-size: clamp(2.2rem, 1.6rem + 2vw, 3.25rem); font-weight: 900; color: var(--jaune); letter-spacing: -0.04em; }
   span { margin-top: 0.25rem; color: var(--texte-3); font-size: var(--t-xs); font-weight: 700; }
 }
 

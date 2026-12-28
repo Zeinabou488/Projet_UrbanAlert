@@ -24,7 +24,7 @@ import { Avatar, DateLonguePipe, TempsRelatifPipe } from '../../partage/outils';
 import { JaugeMission, TONS_MISSION, cerclesMissions } from '../missions/missions';
 
 /** Couleur des repères : à valider (jaune), validé (vert), refusé (latérite). */
-const COULEURS_ETAT: Record<EtatContribution, string> = { a_valider: '#ffc21a', validee: '#12805c', refusee: '#d2401e' };
+const COULEURS_ETAT: Record<EtatContribution, string> = { a_valider: '#fcd116', validee: '#009460', refusee: '#ce1126' };
 
 const ONGLETS: { code: EtatContribution; libelle: string }[] = [
   { code: 'a_valider', libelle: 'À valider' },
@@ -148,9 +148,9 @@ const ONGLETS: { code: EtatContribution; libelle: string }[] = [
           <section class="panneau carte-mission" aria-label="Zone et signalements">
             <ua-carte [cercles]="cercle()" [points]="points()" espace="gestion" libelle="Zone de la mission" />
             <p class="legende">
-              <span><i style="background: #ffc21a"></i>À valider</span>
-              <span><i style="background: #12805c"></i>Validé</span>
-              <span><i style="background: #d2401e"></i>Refusé</span>
+              <span><i style="background: #fcd116"></i>À valider</span>
+              <span><i style="background: #009460"></i>Validé</span>
+              <span><i style="background: #ce1126"></i>Refusé</span>
             </p>
           </section>
 

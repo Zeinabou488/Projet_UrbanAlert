@@ -25,12 +25,14 @@ import { DateLonguePipe } from '../../partage/outils';
   selector: 'ua-page-certification',
   imports: [FormsModule, RouterLink, MessageErreur, Icone, DateLonguePipe],
   template: `
-    <div class="conteneur-etroit page">
-      <header class="tete">
+    <header class="entete-page bandeau-nuit">
+      <div class="conteneur-etroit tete">
         <h1>Signaleur certifié</h1>
         <p class="texte-2">Les habitants les plus fiables peuvent être certifiés par la ville. Leur engagement est reconnu
           et les services leur confient des missions réservées.</p>
-      </header>
+      </div>
+    </header>
+    <div class="conteneur-etroit page">
 
       @if (erreur()) {
         <ua-erreur [message]="erreur()" (reessayer)="charger()" />

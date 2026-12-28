@@ -149,7 +149,7 @@ import { DateLonguePipe } from '../../partage/outils';
     .remuneration .aide, .remuneration button { grid-column: 1 / -1; justify-self: start; }
     .versions { list-style: none; padding: 0; margin: 0.75rem 0 0; display: grid; gap: 0.75rem; }
     .versions > li { border-left: 3px solid var(--trait); padding: 0.1rem 0 0.1rem 0.8rem; }
-    .versions > li.courante { border-left-color: var(--mangrove, #12805c); }
+    .versions > li.courante { border-left-color: var(--mangrove, #009460); }
     .quand { display: flex; align-items: center; gap: 0.5rem; }
     .ecarts { margin: 0.3rem 0; padding-left: 1.1rem; font-size: var(--t-sm); }
     .ecarts s { color: var(--texte-3); margin-right: 0.2rem; }
