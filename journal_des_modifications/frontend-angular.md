@@ -42,22 +42,20 @@ police Overpass. Toutes incluses dans le build : aucun CDN.
 L'identité s'inspire des **panneaux de signalisation** : le jaune sert à agir,
 l'encre à lire, et les couleurs d'état ne servent qu'aux états.
 
-> **Lot 10 (en essai sur le port 8002, branche `design-national`)** : les
-> couleurs passent à celles du drapeau (jaune `#fcd116`, vert `#009460`,
-> rouge `#ce1126`, bleu `#2f7de1`, ambre `#e0a800`) avec un bleu nuit
-> `#0b2132` pour les bandeaux, le pied de page et la barre de gestion. Le
-> tableau ci-dessous décrit encore `main`. Voir le § 14 et
-> [design-national.md](design-national.md).
+Depuis le lot 10, les couleurs sont celles du drapeau guinéen, avec un bleu
+nuit pour les grandes surfaces sombres (§ 14 et
+[design-national.md](design-national.md)).
 
 | Couleur | Code | Usage |
 |---|---|---|
-| Encre | `#0f2a3d` | Texte, boutons secondaires, barre de gestion |
+| Nuit | `#0b2132` | Bandeaux en tête des pages, pied de page, barre de gestion |
+| Encre | `#0f2a3d` | Texte, boutons secondaires |
 | Papier | `#f4f5f1` | Fond des pages |
-| Jaune signal | `#ffc21a` | Bouton « Signaler », logo, éléments actifs |
-| Mangrove | `#12805c` | Résolu |
-| Latérite | `#d2401e` | Urgence, erreurs |
-| Lagune | `#2563c9` | En cours |
-| Ambre | — | En attente |
+| Jaune signal | `#fcd116` | Bouton « Signaler », logo, éléments actifs |
+| Mangrove | `#009460` | Résolu |
+| Latérite | `#ce1126` | Urgence, erreurs |
+| Lagune | `#2f7de1` | En cours |
+| Ambre | `#e0a800` | En attente |
 
 - **Police Overpass**, dessinée d'après la signalisation routière ; échelle de
   tailles régulière (rapport 1,25).
@@ -518,8 +516,7 @@ Détail dans [design.md](design.md).
 
 ## 14. Lot 10 : design national (récapitulatif)
 
-Détail dans [design-national.md](design-national.md). En essai sur
-http://localhost:8002, pas encore fusionné.
+Détail dans [design-national.md](design-national.md).
 
 - **`styles/_jetons.scss`** : couleurs du drapeau, `--nuit`, `--texte-nuit`,
   rayons plus grands, courbes d'animation de la maquette.

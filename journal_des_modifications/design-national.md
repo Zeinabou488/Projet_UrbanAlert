@@ -1,14 +1,9 @@
 # Design national (lot 10)
 
-Fait le 24 décembre 2026 sur la branche `design-national` (pull request
-#19). **Pas encore fusionné** : le nouveau design reste sur un serveur
-d'essai (http://localhost:8002) et le serveur habituel (8001) garde
-l'ancien.
-
-**Décision d'Ibrahima (24 décembre 2026).** On termine d'abord la première
-version complète du projet sur 8001, avec l'ancien design. **Le choix du
-design à garder se fera à ce moment-là**, puis on fera la mise à jour
-complète du serveur de base. D'ici là, la pull request #19 reste ouverte.
+Fait le 24 décembre 2026 sur la branche `design-national`, essayé sur un
+serveur à part, puis **validé par Ibrahima et fusionné dans `main` le
+28 décembre 2026** (pull request #19). Le serveur de base (8001) a le
+nouveau design.
 
 **La demande.** Ibrahima a préféré le design de la maquette « plateforme
 nationale » (servie à part sur le port 8090, dossier `maquettes/` hors git)
@@ -167,7 +162,10 @@ Côté code :
 
 - Une copie de travail de la branche (`git worktree`, dans `.claude/`, hors
   git) a sa propre interface construite.
-- Django tourne sur **127.0.0.1:8002** avec la **même base `alert`**.
+- Django y tourne sur **127.0.0.1:8002**.
+- **Décision d'Ibrahima (28 décembre 2026)** : le serveur d'essai reste. Les
+  modifications passent d'abord par lui, puis vont sur le serveur de base
+  (8001) quand elles sont validées.
 - Les captures sont dans `maquettes/captures-design-national/` (hors git) :
   - 40 captures pleine page (pages publiques, espace citoyen, espace de
     gestion, téléphone) ;
@@ -176,11 +174,6 @@ Côté code :
   Certifications, Services, Réglages) n'ont pas été capturées : la
   démonstration n'a pas de compte administrateur général. Elles utilisent les
   mêmes styles.
-- **À la fin de la première version**, si ce design est choisi :
-  - mettre la branche à jour avec `main`, et donner le même style aux pages
-    ajoutées entre-temps ;
-  - fusionner dans `main`, puis lancer `npm run build` dans le dossier
-    principal. Le serveur 8001 prend alors le nouveau design.
 
 ## 8. Tests
 
