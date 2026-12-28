@@ -35,7 +35,7 @@ Lots 1 à 10 (faits), lot 11 (à l'essai).
 | 8 | Administration : page Services (créer un service, types proposés ou non), annonces de travaux, journal complet et résumé de la veille, barème des points daté, carte de chaleur et palmarès des quartiers, export Open311 | ✅ Fusionné dans `main` (pull request #17), le 23 décembre 2026. Détail : [administration.md](administration.md) |
 | 9 | Design : illustrations dessinées par type de problème, « Tous les types » pour un agent, périodes rapides et calendrier, file Confort / Compact, mini-carte des dossiers ouverts | ✅ Fusionné dans `main` (pull request #18), le 23 décembre 2026. Détail : [design.md](design.md) |
 | 10 | Design national : accueil de la maquette « plateforme nationale » à l'identique, couleurs du drapeau, en-tête flottant, bandeau nuit sur toutes les pages publiques, barre de gestion nuit, bande du drapeau au fond du pied de page | ✅ Fusionné dans `main` (pull request #19), le 28 décembre 2026. Détail : [design-national.md](design-national.md) |
-| 11 | Les 8 régions de Guinée : carte de l'accueil où chaque région clignote, signaler dans tout le pays, filtres et chiffres par région, agents par région, données de test dans chaque région | À l'essai sur le serveur 8002, le 28 décembre 2026. Détail : [regions.md](regions.md) |
+| 11 | Les 8 régions de Guinée : carte de l'accueil où chaque région clignote, signaler dans tout le pays, filtres et chiffres par région, agents par région, données de test dans chaque région | À l'essai sur le serveur 8002 (pull request #20), le 28 décembre 2026. Détail : [regions.md](regions.md) |
 
 ## Règle générale sur les points (décidée par Ibrahima)
 

@@ -1,6 +1,7 @@
 # Les 8 régions de Guinée (lot 11)
 
-Demandé par Ibrahima le 28 décembre 2026, fait sur la branche `regions`.
+Demandé par Ibrahima le 28 décembre 2026, fait sur la branche `regions`
+(pull request #20).
 Le code passe d'abord par le serveur d'essai (8002) ; il ira sur le serveur
 de base (8001) quand Ibrahima l'aura validé.
 
