@@ -365,7 +365,7 @@ class PublicTests(ApiTestCase):
         self.creer_signalement(statut='resolu', date_resolution=timezone.now())
         donnees = self.client.get('/api/transparence/').json()
         self.assertEqual(len(donnees['services']), 9)
-        self.assertEqual(len(donnees['communes']), 5)
+        self.assertEqual((len(donnees['regions']), len(donnees['communes'])), (8, 38))
         self.assertEqual(donnees['global']['resolus'], 1)
 
     def test_carte_regroupe_les_points_proches(self):

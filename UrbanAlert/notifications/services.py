@@ -10,6 +10,7 @@ import logging
 from django.conf import settings
 from django.core.mail import send_mail
 from django.db import transaction
+from django.db.models import Q
 from django.template.loader import render_to_string
 
 from .models import Notification
@@ -86,12 +87,20 @@ def envoyer_emails(destinataires, titre, message, lien):
 # Destinataires habituels
 # ------------------------------------------
 
-def agents_du_service(categorie_id):
-    """Membres actifs d'un service : son administrateur et ses agents (lot 6)."""
-    from utilisateurs.models import ROLES_SERVICE, Utilisateur
-    return list(Utilisateur.objects.filter(
-        service_id=categorie_id, role__nom__in=ROLES_SERVICE, is_active=True
-    ))
+def agents_du_service(categorie_id, region_id=None):
+    """
+    Membres actifs d'un service : son administrateur et ses agents (lot 6).
+    Lot 11 : avec une région, les agents d'une autre région sont laissés de
+    côté (un agent de Kankan n'est pas prévenu d'un problème à Boké). Un agent
+    sans quartier renseigné et l'administrateur du service reçoivent tout.
+    """
+    from utilisateurs.models import ROLE_AGENT, ROLES_SERVICE, Utilisateur
+    membres = Utilisateur.objects.filter(service_id=categorie_id, role__nom__in=ROLES_SERVICE, is_active=True)
+    if region_id is not None:
+        membres = membres.exclude(
+            Q(role__nom=ROLE_AGENT) & Q(quartier__isnull=False) & ~Q(quartier__commune__region_id=region_id)
+        )
+    return list(membres)
 
 
 def responsables_du_service(categorie_id):

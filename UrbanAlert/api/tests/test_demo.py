@@ -15,6 +15,8 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from notifications.models import Notification
+from signalements.management.commands._textes_demo import COMMUNES_COTIERES
+from signalements.management.commands.generer_demo import CITOYENS_REGIONS, COMPTE_VITRINE, du_quartier
 from signalements.models import CategorieProbleme, HistoriqueStatut, Signalement
 from utilisateurs.models import Utilisateur
 
@@ -59,15 +61,78 @@ class GenererDemoTests(TestCase):
         self.assertTrue(agent.first_name and agent.last_name and agent.telephone)
         self.assertTrue(agent.check_password('123456789'))
         self.assertFalse(agent.mot_de_passe_provisoire)
-        nb_agents = Utilisateur.objects.filter(role__nom='Agent de service').count()
-        self.assertTrue(18 <= nb_agents <= 27, nb_agents)
+        agents = Utilisateur.objects.filter(role__nom='Agent de service')
+        nb_agents = agents.count()
         for categorie in CategorieProbleme.objects.all():
-            self.assertIn(Utilisateur.objects.filter(role__nom='Agent de service', service=categorie).count(), (2, 3))
+            du_service = agents.filter(service=categorie)
+            self.assertIn(du_service.filter(quartier__commune__region__nom='Conakry').count(), (2, 3))
+            # Lot 11 : et un agent dans chacune des 7 autres régions
+            ailleurs = du_service.exclude(quartier__commune__region__nom='Conakry')
+            self.assertEqual(ailleurs.values('quartier__commune__region').distinct().count(), 7)
+            self.assertEqual(ailleurs.count(), 7)
 
         citoyens = Utilisateur.objects.filter(username__in=['ibraa', 'ibraz', 'ibraaa', 'ibraaz'])
         self.assertEqual(citoyens.count(), 4)
         self.assertTrue(citoyens.first().check_password('1234'))
-        self.assertEqual(Utilisateur.objects.filter(email__endswith=DEMO).count(), 9 + nb_agents + 52)
+        interieur = sum(len(noms) for noms in CITOYENS_REGIONS.values())
+        self.assertEqual(Utilisateur.objects.filter(email__endswith=DEMO).count(), 9 + nb_agents + 52 + interieur)
+
+    def test_chaque_region_a_ses_habitants_et_ses_signalements(self):
+        """Lot 11 : au moins 10 citoyens par région, qui n'agissent que dans leur région."""
+        from interactions.models import AlerteQuartier, Commentaire, Suivi, Vote
+        from localisation.models import Region
+        from localisation.zones import dans_guinee, distance_km
+        from travaux.models import AnnonceTravaux
+
+        self.lancer()
+        region_de = {nom: region for region, noms in CITOYENS_REGIONS.items() for nom in noms}
+        self.assertEqual(len(region_de), len(set(region_de)))
+        for region, noms in CITOYENS_REGIONS.items():
+            self.assertGreaterEqual(len(noms), 10)
+            self.assertEqual(Utilisateur.objects.filter(username__in=noms).count(), len(noms), region)
+
+        signalements = Signalement.tous.select_related(
+            'quartier__commune__region', 'utilisateur', 'pris_en_charge_par__quartier__commune__region',
+        )
+        for region in Region.objects.all():
+            du_lieu = [s for s in signalements if s.quartier.commune.region_id == region.pk]
+            # Au moins un par service
+            self.assertGreaterEqual(len(du_lieu), 9, region.nom)
+        for s in signalements:
+            region = s.quartier.commune.region.nom
+            if s.utilisateur:
+                self.assertEqual(region_de.get(s.utilisateur.username, 'Conakry'), region)
+            if s.pris_en_charge_par:
+                self.assertEqual(s.pris_en_charge_par.quartier.commune.region.nom, region)
+            position, centre = (float(s.latitude), float(s.longitude)), s.quartier.commune
+            self.assertTrue(dans_guinee(*position))
+            self.assertLess(distance_km(*position, float(centre.latitude), float(centre.longitude)), 20)
+        for modele in (Vote, Suivi):
+            for ligne in modele.objects.select_related('utilisateur', 'signalement__quartier__commune__region'):
+                self.assertEqual(
+                    region_de.get(ligne.utilisateur.username, 'Conakry'), ligne.signalement.quartier.commune.region.nom,
+                )
+        for c in Commentaire.objects.filter(utilisateur__role=None).select_related(
+            'utilisateur', 'signalement__quartier__commune__region',
+        ):
+            self.assertEqual(region_de.get(c.utilisateur.username, 'Conakry'), c.signalement.quartier.commune.region.nom)
+        for a in AlerteQuartier.objects.select_related('utilisateur', 'quartier__commune__region'):
+            self.assertEqual(region_de.get(a.utilisateur.username, 'Conakry'), a.quartier.commune.region.nom)
+        # Pas d'érosion côtière dans les terres ; une annonce de travaux dans chaque région
+        self.assertFalse(
+            Signalement.tous.filter(sous_categorie__nom='Érosion côtière').exclude(
+                quartier__commune__region__nom='Conakry',
+            ).exclude(quartier__commune__nom__in=COMMUNES_COTIERES).exists()
+        )
+        self.assertEqual(
+            AnnonceTravaux.objects.values('quartiers__commune__region').distinct().count(), 8,
+        )
+
+    def test_noms_de_quartiers_dans_les_phrases(self):
+        self.assertEqual(du_quartier('près du marché de {q}', 'Bordo'), 'près du marché de Bordo')
+        self.assertEqual(du_quartier('près du marché de {q}', 'Abattoir 1'), 'près du marché du quartier Abattoir 1')
+        self.assertEqual(du_quartier('près du marché de {q}', 'Énergie'), 'près du marché du quartier Énergie')
+        self.assertEqual(du_quartier('près du marché de {q}', 'Iraya'), "près du marché d'Iraya")
 
     def test_prises_en_charge_coherentes(self):
         """Lot 6 : chaque dossier pris l'est par un membre du service, après sa création."""
@@ -191,6 +256,10 @@ class GenererDemoTests(TestCase):
         telephones = [u.telephone for u in citoyens.filter(telephone_verifie=True)]
         self.assertTrue(telephones)
         self.assertEqual(len(telephones), len(set(telephones)))
+        # Le compte vitrine est là avant le premier signalement
+        vitrine = citoyens.get(username=COMPTE_VITRINE)
+        self.assertTrue(vitrine.telephone_verifie)
+        self.assertLess(vitrine.date_joined, Signalement.objects.earliest('date_creation').date_creation)
         for u in citoyens:
             self.assertGreaterEqual(points_libres(u), 0, u.username)
             self.assertLessEqual(u.demandes_paiement.filter(etat='en_attente').count(), 1)

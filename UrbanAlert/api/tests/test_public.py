@@ -23,7 +23,7 @@ class ReferentielEtAccueilTests(ApiTestCase):
             [s['code'] for s in donnees['statuts']],
             ['en_attente', 'en_cours', 'resolu', 'rejete'],
         )
-        self.assertEqual(donnees['zone']['sud_ouest'], [9.4, -13.85])
+        self.assertEqual(donnees['zone']['sud_ouest'], [7.15, -15.15])
 
     def test_accueil_ne_compte_pas_les_rejetes(self):
         self.creer_signalement()
@@ -179,12 +179,12 @@ class SoumissionTests(ApiTestCase):
         self.assertEqual(reponse.status_code, 429)
         self.assertEqual(Signalement.objects.count(), 5)
 
-    def test_position_hors_de_conakry_refusee(self):
+    def test_position_en_mer_refusee(self):
         reponse = self.client.post(
             '/api/signalements/', self.donnees_soumission(latitude='9.313485', longitude='-13.822174')
         )
         self.assertEqual(reponse.status_code, 400)
-        self.assertIn('en dehors de Conakry', reponse.json()['erreur'])
+        self.assertIn('en dehors de la Guinée', reponse.json()['erreur'])
 
     def test_une_seule_coordonnee_refusee(self):
         reponse = self.client.post('/api/signalements/', self.donnees_soumission(longitude=''))

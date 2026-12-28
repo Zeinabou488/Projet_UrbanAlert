@@ -5,6 +5,8 @@
 // Lot 5 : « Signaler pour cette mission » (?mission=CODE), proposition
 // automatique quand le repère tombe dans la zone d'une mission où le
 // citoyen a une place, ou code tapé à la main.
+// Lot 11 : tout le pays. La carte se rapproche de la commune choisie ; le
+// repère posé d'abord propose la commune la plus proche.
 // ==========================================
 
 import { HttpEventType } from '@angular/common/http';
@@ -23,6 +25,7 @@ import { DepotPhotos } from '../../partage/depot-photos';
 import { DepotVideo } from '../../partage/depot-video';
 import { Pointeur } from '../../partage/animations';
 import { BadgeStatut } from '../../partage/badges';
+import { enGuinee } from '../../partage/guinee';
 import { Icone, iconeCategorie } from '../../partage/icone';
 import { DateLonguePipe, NomServicePipe } from '../../partage/outils';
 
@@ -170,7 +173,13 @@ export class PageSignaler {
   protected readonly quartiers = computed(() => this.referentiel.quartiers(this.f().commune));
   protected readonly sousCategorie = computed(() => this.sousCategories().find((s) => s.id === this.f().sousCategorie) ?? null);
   protected readonly nomSousCategorie = computed(() => this.sousCategorie()?.nom ?? '');
-  protected readonly nomCommune = computed(() => this.referentiel.communes().find((c) => c.id === this.f().commune)?.nom ?? '');
+  protected readonly nomCommune = computed(() => this.referentiel.commune(this.f().commune)?.nom ?? '');
+  /** Lot 11 : commune remplie toute seule d'après le repère */
+  protected readonly communeAuto = signal(false);
+  /** La carte montre la mission choisie, sinon la commune choisie, sinon tout le pays */
+  protected readonly zoneAMontrer = computed(() =>
+    this.f().position ? null : (this.missionChoisie()?.zone ?? this.referentiel.zoneCommune(this.f().commune)),
+  );
   protected readonly nomQuartier = computed(() => this.quartiers().find((q) => q.id === this.f().quartier)?.nom ?? '');
   /** Conduite dangereuse : le véhicule est le sujet du signalement, la cause est obligatoire */
   protected readonly conduite = computed(() => !!this.sousCategorie()?.sans_reparation);
@@ -276,7 +285,19 @@ export class PageSignaler {
   }
 
   protected choisirCommune(id: string) {
+    this.communeAuto.set(false);
     this.f.update((f) => ({ ...f, commune: id ? Number(id) : null, quartier: null }));
+    this.erreurs.update((e) => ({ ...e, commune: '', quartier: '' }));
+  }
+
+  /** Sans commune choisie à la main, le repère propose la plus proche */
+  private proposerCommune(position: Position) {
+    if (this.f().commune && !this.communeAuto()) return;
+    const proche = this.referentiel.communeLaPlusProche(position);
+    if (!proche || proche.id === this.f().commune) return;
+    this.f.update((f) => ({ ...f, commune: proche.id, quartier: null }));
+    this.erreurs.update((e) => ({ ...e, commune: '' }));
+    this.communeAuto.set(true);
   }
 
   // --- Localisation ---
@@ -285,10 +306,11 @@ export class PageSignaler {
     this.positionAuto.set(false);
     this.maj('position', position);
     this.erreurs.update((e) => ({ ...e, position: '' }));
+    this.proposerCommune(position);
   }
 
   protected horsZone() {
-    this.erreurs.update((e) => ({ ...e, position: 'Ce point est en dehors de Conakry. Placez le repère sur le lieu du problème.' }));
+    this.erreurs.update((e) => ({ ...e, position: 'Ce point est en dehors de la Guinée. Placez le repère sur le lieu du problème.' }));
   }
 
   protected maPosition(auto = false) {
@@ -300,12 +322,11 @@ export class PageSignaler {
     navigator.geolocation.getCurrentPosition(
       (p) => {
         this.localisation.set('inactif');
-        const zone = this.referentiel.donnees()?.zone;
         const { latitude: lat, longitude: lng } = p.coords;
-        if (zone && (lat < zone.sud_ouest[0] || lat > zone.nord_est[0] || lng < zone.sud_ouest[1] || lng > zone.nord_est[1])) {
+        if (!enGuinee({ lat, lng })) {
           this.erreurs.update((e) => ({
             ...e,
-            position: 'Votre position actuelle est en dehors de Conakry. Placez le repère à la main sur la carte.',
+            position: 'Votre position actuelle est en dehors de la Guinée. Placez le repère à la main sur la carte.',
           }));
           return;
         }

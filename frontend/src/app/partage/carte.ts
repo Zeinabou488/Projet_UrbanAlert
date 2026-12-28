@@ -1,8 +1,8 @@
 // ==========================================
-// CARTE LEAFLET DE CONAKRY
+// CARTE LEAFLET DE LA GUINÉE
 // - mode « affichage » : repères des signalements (couleur de catégorie,
 //   onde rouge pour les urgences ouvertes), survol et sélection
-// - mode « choix » : l'utilisateur place un repère (limité à Conakry)
+// - mode « choix » : l'utilisateur place un repère (limité au pays)
 // - cercles : zones des missions (lot 5) et des travaux annoncés (lot 8) ;
 //   rayonChoix trace le cercle autour du repère placé
 // - chaleur : carte de chaleur des signalements (lot 8)
@@ -26,14 +26,18 @@ import { ParamMap, Router } from '@angular/router';
 import * as L from 'leaflet';
 
 import { GroupeCarte, PointCarte, Position, ZoneCarte } from '../core/modeles';
-import { ReferentielStore } from '../core/referentiel';
 import { CoucheChaleur, PointChaleur } from './chaleur';
+import { enGuinee } from './guinee';
 
-export const CENTRE_CONAKRY: L.LatLngTuple = [9.6, -13.62];
-// Lot 7 : on se déplace sur toute la Guinée, sans en sortir (les
-// signalements restent limités à la zone de Conakry couverte par le site).
+// Lot 11 : les 8 régions sont ouvertes, la carte s'ouvre sur tout le pays
+export const CENTRE_GUINEE: L.LatLngTuple = [9.95, -11.3];
+// Lot 7 : on se déplace sur toute la Guinée, sans en sortir.
 export const GUINEE = L.latLngBounds([7.0, -15.3], [12.9, -7.4]);
 export const ZOOM_MIN_GUINEE = 7;
+/** Sur un téléphone, le pays entier ne tient qu'un cran plus loin */
+export const ZOOM_LE_PLUS_LOIN = 6;
+/** En dessous, un clic place le repère à des centaines de mètres près : la carte se rapproche d'abord */
+const ZOOM_PRECIS = 14;
 // Tuiles OpenStreetMap : sans clé, mais l'en-tête Referer est obligatoire
 // (d'où SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin' côté Django).
 export const FOND = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
@@ -140,7 +144,7 @@ function icone(classes: string, couleur: string, delai = 0): L.DivIcon {
 }
 
 /**
- * Vue de départ passée dans l'adresse, si elle est plausible (Conakry, zoom 10 à 18) :
+ * Vue de départ passée dans l'adresse, si elle est plausible (en Guinée, zoom 7 à 18) :
  * ?lat=&lng=&zoom=, posé par une pastille de l'accueil ou du tableau de bord.
  */
 export function lireVue(p: ParamMap): { centre: Position; zoom: number } | null {
@@ -148,8 +152,16 @@ export function lireVue(p: ParamMap): { centre: Position; zoom: number } | null 
   const lng = Number(p.get('lng'));
   const zoom = Math.round(Number(p.get('zoom') ?? 15));
   if (!p.has('lat') || !p.has('lng') || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-  if (lat < 9 || lat > 10.5 || lng < -14.5 || lng > -13) return null;
-  return { centre: { lat, lng }, zoom: Number.isFinite(zoom) ? Math.min(18, Math.max(10, zoom)) : 15 };
+  if (!GUINEE.contains([lat, lng])) return null;
+  return { centre: { lat, lng }, zoom: Number.isFinite(zoom) ? Math.min(18, Math.max(ZOOM_MIN_GUINEE, zoom)) : 15 };
+}
+
+/** Cercle, ou rectangle [sud-ouest, nord-est] quand il est connu */
+export interface ZoneACadrer {
+  lat: number;
+  lng: number;
+  rayon_m: number;
+  limites?: [[number, number], [number, number]];
 }
 
 @Component({
@@ -177,14 +189,14 @@ export class Carte {
   readonly animer = input(false);
   /** Recadrer sur les repères à chaque changement de la liste. */
   readonly ajuster = input(true);
-  readonly zoom = input(12);
-  /** Centre de départ (sinon Conakry) : ouverture de la carte sur un quartier. */
+  readonly zoom = input(ZOOM_MIN_GUINEE);
+  /** Centre de départ (sinon toute la Guinée) : ouverture de la carte sur un quartier. */
   readonly centre = input<Position | null>(null);
   /** Coin des boutons + et − (à droite quand un panneau occupe la gauche) */
   readonly coinZoom = input<L.ControlPosition>('topleft');
   /** Marges (haut, droite, bas, gauche) laissées libres au recadrage. */
   readonly marges = input<[number, number, number, number]>([24, 24, 24, 24]);
-  readonly libelle = input('Carte de Conakry');
+  readonly libelle = input('Carte de la Guinée');
   /**
    * 'gestion' : la bulle ouvre la fiche de traitement et montre le type,
    * le retard et l'échéance ; les repères en retard sont cerclés de rouge.
@@ -194,8 +206,8 @@ export class Carte {
   readonly cercles = input<CercleCarte[]>([]);
   /** Rayon en mètres du cercle tracé autour du repère choisi (null : aucun). */
   readonly rayonChoix = input<number | null>(null);
-  /** Zone à montrer en entier (mission choisie dans « Signaler ») */
-  readonly cadrer = input<{ lat: number; lng: number; rayon_m: number } | null>(null);
+  /** Zone à montrer en entier (mission, région ou commune choisie) */
+  readonly cadrer = input<ZoneACadrer | null>(null);
   /** Lot 8 : carte de chaleur (null : aucune). */
   readonly chaleur = input<PointChaleur[] | null>(null);
   /** Lot 9 : sans bulle, un clic sur un repère émet pointChoisi (mini-carte du tableau de bord) */
@@ -215,7 +227,6 @@ export class Carte {
 
   private readonly zone = viewChild.required<ElementRef<HTMLDivElement>>('zone');
   private readonly router = inject(Router);
-  private readonly referentiel = inject(ReferentielStore);
   private readonly detruire = inject(DestroyRef);
 
   private carte?: L.Map;
@@ -227,7 +238,7 @@ export class Carte {
   private repereChoix?: L.Marker;
   private premierAffichage = true;
   private recadrageEnAttente = false;
-  private zoneEnAttente: { lat: number; lng: number; rayon_m: number } | null = null;
+  private zoneEnAttente: ZoneACadrer | null = null;
 
   constructor() {
     afterNextRender(() => this.creer());
@@ -287,7 +298,7 @@ export class Carte {
     }
   }
 
-  private cadrerZone(zone: { lat: number; lng: number; rayon_m: number } | null, animer: boolean) {
+  private cadrerZone(zone: ZoneACadrer | null, animer: boolean) {
     this.zoneEnAttente = null;
     if (!this.carte || !zone) return;
     // Carte masquée (étape pas encore affichée) : à faire quand elle apparaît
@@ -295,23 +306,23 @@ export class Carte {
       this.zoneEnAttente = zone;
       return;
     }
-    const cadre = L.latLng(zone.lat, zone.lng).toBounds(zone.rayon_m * 2).pad(0.15);
-    this.carte.fitBounds(cadre, { animate: animer, maxZoom: 16 });
-  }
-
-  private limites(): L.LatLngBounds | undefined {
-    const zone = this.referentiel.donnees()?.zone;
-    return zone ? L.latLngBounds(zone.sud_ouest, zone.nord_est) : undefined;
+    const cadre = zone.limites ? L.latLngBounds(zone.limites) : L.latLng(zone.lat, zone.lng).toBounds(zone.rayon_m * 2).pad(0.15);
+    const [haut, droite, bas, gauche] = this.marges();
+    this.carte.fitBounds(cadre, {
+      animate: animer, maxZoom: 16, paddingTopLeft: [gauche, haut], paddingBottomRight: [droite, bas],
+    });
   }
 
   private creer() {
     const interactive = this.interactive();
     this.carte = L.map(this.zone().nativeElement, {
-      center: this.centre() ? [this.centre()!.lat, this.centre()!.lng] : CENTRE_CONAKRY,
+      center: this.centre() ? [this.centre()!.lat, this.centre()!.lng] : CENTRE_GUINEE,
       zoom: this.zoom(),
-      minZoom: interactive ? ZOOM_MIN_GUINEE : 10,
+      // Petites cartes fixes : le pays entier doit y tenir
+      minZoom: interactive ? ZOOM_LE_PLUS_LOIN : 5,
       // Carte fixe (accueil) : pas de limite, pour pouvoir décaler la ville à droite du panneau
-      maxBounds: interactive ? GUINEE : undefined,
+      // Grande carte avec un panneau à gauche : de quoi décaler le pays à côté
+      maxBounds: interactive ? GUINEE.pad(this.marges()[3] > 100 ? 1.5 : 0.4) : undefined,
       maxBoundsViscosity: 0.8,
       zoomControl: interactive,
       scrollWheelZoom: false,
@@ -424,8 +435,7 @@ export class Carte {
   }
 
   private choisir(latlng: L.LatLng) {
-    const limites = this.limites();
-    if (limites && !limites.contains(latlng)) {
+    if (!enGuinee(latlng)) {
       this.horsZone.emit();
       return;
     }
@@ -466,7 +476,7 @@ export class Carte {
       else if (nouveau || !this.carte.getBounds().contains(cadre)) this.carte.flyToBounds(cadre, { duration: 0.6, maxZoom: 16 });
     } else if (initial || this.mode() === 'affichage') {
       this.carte.setView(latlng, Math.max(this.carte.getZoom(), 15), { animate: !initial });
-    } else if (!this.carte.getBounds().pad(-0.15).contains(latlng)) {
+    } else if (this.carte.getZoom() < ZOOM_PRECIS || !this.carte.getBounds().pad(-0.15).contains(latlng)) {
       this.carte.flyTo(latlng, Math.max(this.carte.getZoom(), 15), { duration: 0.6 });
     }
   }

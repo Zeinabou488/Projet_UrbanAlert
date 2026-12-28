@@ -22,7 +22,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import formats, timezone
 
 from interactions.models import Commentaire
-from localisation.models import Commune
+from localisation.models import Commune, Region
 from moderation.models import ActionModeration
 from moderation.services import (
     ActionInterdite,
@@ -265,6 +265,10 @@ def tableau_de_bord(request):
     par_commune = dict(
         base.values_list('quartier__commune').annotate(nb=Count('id')).order_by()
     )
+    # Lot 11 : le total de chaque région, et la région de chaque commune
+    par_region = dict(
+        base.values_list('quartier__commune__region').annotate(nb=Count('id')).order_by()
+    )
     service = service_de(utilisateur)
 
     reponse = {
@@ -304,8 +308,14 @@ def tableau_de_bord(request):
             resume(s, utilisateur)
             for s in avec_details(base).order_by('-date_creation')[:8]
         ],
+        'par_region': [
+            {**ser.region(r), 'nb': par_region.get(r.pk, 0)} for r in Region.objects.all()
+        ],
         'par_commune': sorted(
-            [{'id': c.pk, 'nom': c.nom, 'nb': par_commune.get(c.pk, 0)} for c in Commune.objects.all()],
+            [
+                {'id': c.pk, 'nom': c.nom, 'region': c.region_id, 'nb': par_commune.get(c.pk, 0)}
+                for c in Commune.objects.all()
+            ],
             key=lambda c: (-c['nb'], c['nom']),
         ),
         'journal': [action(a) for a in journal_visible(utilisateur)[:6]],
@@ -408,13 +418,14 @@ def agents_du_service_actifs(categorie_id):
     return membres_du_service(categorie_id).filter(role__nom=ROLE_AGENT)
 
 
-def agents_avec_charge(categorie_id):
+def agents_avec_charge(categorie_id, region_id=None):
     """
     Lot 7 : agents actifs avec leur charge (dossiers ouverts tenus, dont en
     retard, et dossiers proposés en attente de réponse), le moins chargé
     d'abord, pour que l'administrateur confie au bon agent.
+    Lot 11 : pour un dossier (region_id), les agents de sa région d'abord.
     """
-    agents = list(agents_du_service_actifs(categorie_id))
+    agents = list(agents_du_service_actifs(categorie_id).select_related('role', 'quartier__commune__region'))
     ouverts = Signalement.objects.ouverts()
 
     def par_agent(qs, champ):
@@ -430,10 +441,13 @@ def agents_avec_charge(categorie_id):
             'en_retard': retards.get(a.pk, 0),
             'proposes': proposes.get(a.pk, 0),
             'moins_charge': False,
+            'region': a.quartier.commune.region.nom if a.quartier_id else None,
+            'meme_region': region_id is not None and a.quartier_id is not None
+            and a.quartier.commune.region_id == region_id,
         }
         for a in agents
     ]
-    liste.sort(key=lambda m: (m['dossiers_ouverts'] + m['proposes'], m['en_retard'], m['nom']))
+    liste.sort(key=lambda m: (not m['meme_region'], m['dossiers_ouverts'] + m['proposes'], m['en_retard'], m['nom']))
     if liste:
         liste[0]['moins_charge'] = True
     return liste
@@ -605,7 +619,11 @@ def detail_gestion(request, signalement, **extra):
         'peut_proposer': responsable and ouvert,
         'peut_repondre': ouvert and signalement.propose_a_id == utilisateur.pk,
         # Lot 7 : avec leur charge, le moins chargé d'abord
-        'membres': agents_avec_charge(signalement.sous_categorie.categorie_id) if responsable and ouvert else [],
+        # Lot 11 : ceux de la région du dossier en tête
+        'membres': (
+            agents_avec_charge(signalement.sous_categorie.categorie_id, signalement.quartier.commune.region_id)
+            if responsable and ouvert else []
+        ),
         # Lot 6 bis : notes de l'équipe, réponses types du service
         'notes': (
             [ser.note_interne(n, utilisateur) for n in signalement.notes_internes.select_related('auteur', 'signalement__sous_categorie')]
@@ -985,11 +1003,20 @@ def statistiques(request):
             ).order_by('-nb', 'ordre')
         ]
 
+    # Lot 11 : par région, puis le détail de chaque commune
+    par_region = indicateurs('quartier__commune__region', tous)
+    regions = [
+        {
+            **ser.region(r), 'nb': ligne['total'], 'resolus': ligne['resolus'],
+            'taux_resolution': ligne['taux_resolution'], 'en_retard': ligne['en_retard'],
+        }
+        for r in Region.objects.all() for ligne in [par_region.get(r.pk, VIDE)]
+    ]
     par_commune = indicateurs('quartier__commune', tous)
     communes = sorted(
         [
             {
-                'id': c.pk, 'nom': c.nom, 'nb': par_commune.get(c.pk, VIDE)['total'],
+                'id': c.pk, 'nom': c.nom, 'region': c.region_id, 'nb': par_commune.get(c.pk, VIDE)['total'],
                 'resolus': par_commune.get(c.pk, VIDE)['resolus'],
                 'taux_resolution': par_commune.get(c.pk, VIDE)['taux_resolution'],
                 'en_retard': par_commune.get(c.pk, VIDE)['en_retard'],
@@ -1031,6 +1058,7 @@ def statistiques(request):
         },
         'repartition_par': 'sous_categorie' if service else 'categorie',
         'par_categorie': repartition,
+        'par_region': regions,
         'par_commune': communes,
         'par_priorite': [
             {**ser.priorite(code), 'nb': tous.filter(priorite=code).count()}
@@ -1268,7 +1296,10 @@ def fiche_membre(m, avec_charge=False):
         'telephone': m.telephone or '',
         'email': m.email or '',
         'quartier': (
-            {'id': m.quartier_id, 'nom': m.quartier.nom, 'commune': m.quartier.commune.nom}
+            {
+                'id': m.quartier_id, 'nom': m.quartier.nom, 'commune': m.quartier.commune.nom,
+                'region': m.quartier.commune.region.nom,
+            }
             if m.quartier_id else None
         ),
         'est_actif': m.is_active,
@@ -1303,7 +1334,7 @@ def service_de_l_equipe(request, valeur=None):
 def membres_equipe(service):
     return (
         Utilisateur.objects.filter(service=service, role__nom__in=ROLES_SERVICE)
-        .select_related('role', 'quartier__commune')
+        .select_related('role', 'quartier__commune__region')
         .order_by('-is_active', 'role__nom', 'first_name', 'last_name', 'username')
     )
 
@@ -1352,7 +1383,7 @@ def membre_gere(request, pk):
     de son service ; l'administrateur général, tous les membres des services.
     """
     cible = get_object_or_404(
-        Utilisateur.objects.select_related('role', 'quartier__commune'),
+        Utilisateur.objects.select_related('role', 'quartier__commune__region'),
         pk=pk, role__nom__in=ROLES_SERVICE, service__isnull=False,
     )
     if request.user.est_administrateur:

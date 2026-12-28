@@ -158,6 +158,11 @@ def priorite(code):
     return {'code': code, 'libelle': LIBELLES_PRIORITE.get(code, code)}
 
 
+def region(r):
+    """Lot 11 : une région et la position de son chef-lieu."""
+    return {'id': r.pk, 'nom': r.nom, 'lat': float(r.latitude), 'lng': float(r.longitude)}
+
+
 def categorie(c):
     return {
         'id': c.pk, 'nom': c.nom, 'couleur': c.couleur, 'icone': c.icone,
@@ -220,6 +225,7 @@ def resume_signalement(s, identite=False):
             'id': sous_cat.pk, 'nom': sous_cat.nom, 'sensible': sous_cat.sensible,
             'sans_reparation': sous_cat.sans_reparation,
         },
+        'region': {'id': s.quartier.commune.region_id, 'nom': s.quartier.commune.region.nom},
         'commune': {'id': s.quartier.commune_id, 'nom': s.quartier.commune.nom},
         'quartier': {'id': s.quartier_id, 'nom': s.quartier.nom},
         'adresse': s.adresse_manuelle or '',
@@ -328,6 +334,7 @@ def point_carte(s):
         'urgence': s.urgence_active,
         'categorie_id': s.sous_categorie.categorie_id,
         'couleur': s.sous_categorie.categorie.couleur,
+        'region': s.quartier.commune.region.nom,
         'commune': s.quartier.commune.nom,
         'quartier': s.quartier.nom,
         'nb_votes': getattr(s, 'nb_votes', 0),

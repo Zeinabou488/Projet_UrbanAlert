@@ -2,7 +2,7 @@
 # ANNONCES DE TRAVAUX : RÈGLES (lot 8)
 # - publiées par l'administrateur du service (pour son service) ou par
 #   l'administrateur général (pour le service choisi) ; jamais par un agent ;
-# - zone dans Conakry, rayon de 50 m à 3 km, 90 jours au plus, fin après
+# - zone en Guinée, rayon de 50 m à 3 km, 90 jours au plus, fin après
 #   le début, début pas plus d'un jour dans le passé ;
 # - les habitants abonnés aux quartiers concernés (alertes de quartier)
 #   sont prévenus à la publication ;
@@ -19,11 +19,12 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from localisation.models import Quartier
+from localisation.zones import dans_guinee
 from missions.services import distance_m, lire_decimal, lire_entier
 from moderation.services import ActionInterdite, ActionRefusee, journaliser_admin
 from notifications.models import Notification
 from notifications.services import notifier
-from signalements.models import CategorieProbleme, SousCategorie, dans_conakry
+from signalements.models import CategorieProbleme, SousCategorie
 
 from .models import (
     DESCRIPTION_MAX, DESCRIPTION_MIN, DUREE_MAX_JOURS, RAYON_MAX_M, RAYON_MIN_M, TITRE_MAX, TITRE_MIN,
@@ -90,8 +91,8 @@ def lire_valeurs(valeurs, utilisateur, annonce=None):
 
     latitude = lire_decimal(valeurs.get('latitude'), 'latitude')
     longitude = lire_decimal(valeurs.get('longitude'), 'longitude')
-    if not dans_conakry(latitude, longitude):
-        raise ActionRefusee("Placez le centre de la zone dans Conakry.")
+    if not dans_guinee(latitude, longitude):
+        raise ActionRefusee("Placez le centre de la zone en Guinée.")
     rayon = lire_entier(valeurs.get('rayon_m'), 'rayon', RAYON_MIN_M, RAYON_MAX_M)
 
     debut = lire_moment(valeurs.get('debut'), 'de début')

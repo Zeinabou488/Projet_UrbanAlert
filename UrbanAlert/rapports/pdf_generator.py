@@ -21,7 +21,7 @@ from signalements.models import (
     STATUT_EN_ATTENTE, STATUT_EN_COURS, STATUT_REJETE, STATUT_RESOLU,
     CategorieProbleme, Signalement, SousCategorie, compter_signalements, taux_resolution,
 )
-from localisation.models import Commune
+from localisation.models import Commune, Region
 
 
 # Palette de couleurs UrbanAlert
@@ -113,7 +113,7 @@ def generer_pdf_rapport(type_rapport: str, debut: date, fin: date, categorie=Non
     ))
     elements.append(Paragraph(
         f"Généré le {date.today().strftime('%d/%m/%Y')} | "
-        "Système de Signalement des Problèmes Urbains de Conakry",
+        "Système de Signalement des Problèmes Urbains de Guinée",
         style_sous_titre
     ))
     elements.append(HRFlowable(width="100%", thickness=2, color=VERT_URBANALERT))
@@ -238,10 +238,12 @@ def generer_pdf_rapport(type_rapport: str, debut: date, fin: date, categorie=Non
     elements.append(Spacer(1, 0.4 * cm))
 
     # ======================
-    # SECTION 3 : PAR COMMUNE
+    # SECTION 3 : PAR RÉGION ET PAR COMMUNE
+    # Une ligne par région (en gras), puis ses communes qui ont reçu des
+    # signalements pendant la période
     # ======================
 
-    elements.append(Paragraph("3. Signalements par commune", style_section))
+    elements.append(Paragraph("3. Signalements par région et par commune", style_section))
 
     par_com = (
         Commune.objects
@@ -251,18 +253,27 @@ def generer_pdf_rapport(type_rapport: str, debut: date, fin: date, categorie=Non
             date_creation__date__lte=fin,
             **filtre_service,
         ))
-        .order_by('-nb')
+        .order_by('-nb', 'nom')
+    )
+    resolus_par_commune = dict(
+        signalements_periode.filter(statut__code=STATUT_RESOLU)
+        .values_list('quartier__commune').annotate(nb=Count('id')).order_by()
     )
 
-    com_data = [['Commune', 'Signalements', 'Résolus']]
-    for com in par_com:
-        nb_resolus_com = signalements_periode.filter(
-            quartier__commune=com,
-            statut__code=STATUT_RESOLU
-        ).count()
-        com_data.append([com.nom, str(com.nb), str(nb_resolus_com)])
+    com_data = [['Région, commune', 'Signalements', 'Résolus']]
+    lignes_region = []
+    for region in Region.objects.all():
+        communes = [c for c in par_com if c.region_id == region.pk]
+        lignes_region.append(len(com_data))
+        com_data.append([
+            region.nom, str(sum(c.nb for c in communes)),
+            str(sum(resolus_par_commune.get(c.pk, 0) for c in communes)),
+        ])
+        com_data += [
+            [f"    {c.nom}", str(c.nb), str(resolus_par_commune.get(c.pk, 0))] for c in communes if c.nb
+        ]
 
-    table_com = Table(com_data, colWidths=[9 * cm, 4 * cm, 3 * cm])
+    table_com = Table(com_data, colWidths=[9 * cm, 4 * cm, 3 * cm], repeatRows=1)
     table_com.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, 0), VERT_FONCE),
         ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
@@ -275,6 +286,7 @@ def generer_pdf_rapport(type_rapport: str, debut: date, fin: date, categorie=Non
         ('TOPPADDING', (0, 0), (-1, -1), 6),
         ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
         ('LEFTPADDING', (0, 0), (-1, -1), 8),
+        *[('FONTNAME', (0, n), (-1, n), 'Helvetica-Bold') for n in lignes_region],
     ]))
 
     elements.append(table_com)

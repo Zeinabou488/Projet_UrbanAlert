@@ -115,7 +115,7 @@ export class PageTableauDeBord {
     };
   });
 
-  protected readonly maxCommune = computed(() => Math.max(1, ...(this.d()?.par_commune ?? []).map((c) => c.nb)));
+  protected readonly maxRegion = computed(() => Math.max(1, ...(this.d()?.par_region ?? []).map((r) => r.nb)));
 
   /** Lot 9 : mini-carte des dossiers ouverts, en couleur de statut (comme la carte de gestion) */
   protected readonly carte = signal<CarteGestion | null>(null);
@@ -132,10 +132,10 @@ export class PageTableauDeBord {
     this.router.navigate(['/gestion/signalements', id]);
   }
 
-  /** Une pastille de la mini-carte : la carte de gestion, au niveau du quartier */
+  /** Une pastille de la mini-carte : la carte de gestion, rapprochée de cet endroit */
   protected ouvrirCarte(vue: { lat: number; lng: number; zoom: number }) {
     this.router.navigate(['/gestion/carte'], {
-      queryParams: { lat: vue.lat.toFixed(5), lng: vue.lng.toFixed(5), zoom: Math.max(vue.zoom, 14) },
+      queryParams: { lat: vue.lat.toFixed(5), lng: vue.lng.toFixed(5), zoom: vue.zoom },
     });
   }
 

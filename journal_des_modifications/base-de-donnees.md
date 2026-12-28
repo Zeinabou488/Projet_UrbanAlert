@@ -92,6 +92,16 @@ python manage.py nettoyer_donnees        # simulation : affiche ce qui serait co
   `sauvegardes/alert-avant-lot8-2026-12-23.dump` puis
   `sauvegardes/alert-avant-demo-lot8-2026-12-23.dump` avant la nouvelle
   démonstration). Détail dans [administration.md](administration.md).
+- **Les 8 régions** (lot 11) ajoutent 4 migrations : `localisation/0003`
+  (table `Region`, région et centre de chaque commune, facultatifs),
+  `localisation/0004` (les 8 régions, 33 nouvelles communes urbaines, leurs
+  quartiers), `localisation/0005` (région et centre obligatoires),
+  `signalements/0017` (la contrainte GPS passe de Conakry à la Guinée). Une
+  région est protégée par ses communes (`PROTECT`). La base d'essai
+  `alert_essai` est migrée ; la base `alert` d'Ibrahima le sera après sa
+  validation (sauvegarde déjà faite :
+  `sauvegardes/alert-avant-regions-2026-12-28.dump`). Détail dans
+  [regions.md](regions.md).
 
 ---
 
@@ -115,15 +125,17 @@ Les changements autorisés sont définis à un seul endroit,
 - L'API envoie, pour chaque signalement, la liste des actions possibles ;
   le menu « Traiter » de l'interface n'affiche que celles-là.
 
-## 2. Position GPS limitée à Conakry
+## 2. Position GPS limitée à la Guinée
 
-- Zone : latitude 9,40 à 9,80, longitude −13,85 à −13,40 (les 5 communes et
-  les îles de Loos). Constantes `CONAKRY_*` dans `signalements/models.py`,
-  envoyées à Angular par `/api/referentiel/`.
-- Contrainte en base `signalement_gps_dans_conakry` : soit les deux
-  coordonnées vides, soit les deux renseignées et dans la zone.
-- Dans le formulaire, la carte ne sort pas de Conakry et la géolocalisation
-  du téléphone est refusée si elle tombe hors zone.
+- Jusqu'au lot 10, la zone était un rectangle autour de Conakry. Depuis le
+  lot 11, c'est tout le pays.
+- Contrainte en base `signalement_gps_en_guinee` : soit les deux coordonnées
+  vides, soit les deux renseignées et dans le rectangle qui contient le pays
+  (latitude 7,15 à 12,75, longitude −15,15 à −7,60).
+- Le serveur contrôle en plus le **vrai contour** (`localisation/zones.py`),
+  avec 5 km de marge, et refuse un repère à plus de 100 km de la commune
+  choisie. La page fait le même contrôle avant l'envoi, y compris pour la
+  position du téléphone.
 
 ## 3. Pas de vote pour son propre signalement
 
@@ -238,7 +250,8 @@ Règles associées :
   code de changement de statut.
 - Une contrainte d'unicité de l'email en base pourra être ajoutée une fois
   qu'aucun email n'est partagé par deux comptes.
-- Le quartier choisi n'est pas comparé à la position GPS, et la zone acceptée
-  reste un rectangle autour de Conakry.
+- La commune est comparée à la position GPS (100 km au plus), le quartier ne
+  l'est pas.
+- Seules les communes urbaines sont en base, pas encore les communes rurales.
 - Le redécoupage de Conakry annoncé en 2024 n'est pas appliqué : il n'est
   connu que par la presse, pas par un texte officiel publié.

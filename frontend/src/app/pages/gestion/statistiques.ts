@@ -34,7 +34,7 @@ const COULEUR_AUTRES = '#aab4bc';
           @if (d()?.service; as service) {
             Volume, rapidité et respect des délais du {{ service | service }}.
           } @else {
-            Volume, rapidité de traitement et répartition des signalements de toute la ville.
+            Volume, rapidité de traitement et répartition des signalements de tout le pays.
           }
         </p>
       </div>
@@ -101,14 +101,20 @@ const COULEUR_AUTRES = '#aab4bc';
         </section>
 
         <section class="panneau large">
-          <div class="panneau-titre"><h2>Par commune</h2></div>
+          <div class="panneau-titre">
+            <h2>{{ region() ? 'Communes de la région de ' + nomRegion() : 'Par région' }}</h2>
+            <select class="controle controle-sm choix-region" aria-label="Région à détailler" (change)="region.set(+$any($event.target).value || null)">
+              <option value="">Les 8 régions</option>
+              @for (r of d.par_region; track r.id) { <option [value]="r.id" [selected]="r.id === region()">{{ r.nom }}</option> }
+            </select>
+          </div>
           <div class="defilement">
             <table class="tableau-stats">
               <thead>
-                <tr><th scope="col">Commune</th><th scope="col" class="num">Signalements</th><th scope="col" class="num">Résolus</th><th scope="col" class="num">En retard</th><th scope="col">Taux de résolution</th></tr>
+                <tr><th scope="col">{{ region() ? 'Commune' : 'Région' }}</th><th scope="col" class="num">Signalements</th><th scope="col" class="num">Résolus</th><th scope="col" class="num">En retard</th><th scope="col">Taux de résolution</th></tr>
               </thead>
               <tbody>
-                @for (c of d.par_commune; track c.id) {
+                @for (c of lieux(); track c.id) {
                   <tr>
                     <th scope="row">{{ c.nom }}</th>
                     <td class="num chiffres">{{ c.nb }}</td>
@@ -157,6 +163,7 @@ const COULEUR_AUTRES = '#aab4bc';
     .indicateur small { font-size: 1rem; font-weight: 700; color: var(--texte-3); }
     .grille-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
     .large { grid-column: 1 / -1; }
+    .choix-region { width: auto; min-width: 12rem; flex: none; }
     .defilement { overflow-x: auto; }
     .tableau-stats { width: 100%; border-collapse: collapse; font-size: var(--t-sm); }
     .tableau-stats th, .tableau-stats td { padding: 0.65rem 1.1rem; text-align: left; border-top: 1px solid var(--trait); }
@@ -181,6 +188,16 @@ export class PageStatistiques {
   protected readonly erreur = signal('');
   protected readonly iconeCat = iconeCategorie;
   protected readonly couleursPriorite: Record<string, string> = { faible: '#6a7a86', moyen: '#e0a800', eleve: '#ce1126' };
+
+  /** Lot 11 : les 8 régions, ou les communes de celle choisie */
+  protected readonly region = signal<number | null>(null);
+  protected readonly nomRegion = computed(() => this.d()?.par_region.find((r) => r.id === this.region())?.nom ?? '');
+  protected readonly lieux = computed(() => {
+    const d = this.d();
+    const region = this.region();
+    if (!d) return [];
+    return region ? d.par_commune.filter((c) => c.region === region) : d.par_region;
+  });
 
   protected readonly maxPriorite = computed(() => Math.max(1, ...(this.d()?.par_priorite ?? []).map((p) => p.nb)));
 

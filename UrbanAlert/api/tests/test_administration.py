@@ -293,7 +293,7 @@ class TravauxTests(BaseEquipe):
     def test_champs_controles(self):
         maintenant = timezone.localtime()
         for champs in (
-            {'latitude': '10.5'}, {'rayon_m': 10}, {'rayon_m': 5000}, {'titre': 'Court'},
+            {'latitude': '14.7'}, {'rayon_m': 10}, {'rayon_m': 5000}, {'titre': 'Court'},
             {'fin': (maintenant - timedelta(days=1)).strftime('%Y-%m-%d')},
             {'fin': (maintenant + timedelta(days=120)).strftime('%Y-%m-%d')},
             {'debut': (maintenant - timedelta(days=3)).strftime('%Y-%m-%dT%H:%M')},

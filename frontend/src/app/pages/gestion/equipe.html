@@ -79,7 +79,7 @@
 
           <ul class="coordonnees">
             <li><ua-icone nom="telephone" [taille]="15" /><a [href]="'tel:' + m.telephone">{{ m.telephone }}</a></li>
-            @if (m.quartier; as q) { <li><ua-icone nom="repere" [taille]="15" />{{ q.nom }}, {{ q.commune }}</li> }
+            @if (m.quartier; as q) { <li><ua-icone nom="repere" [taille]="15" />{{ q.nom }}, {{ q.commune }}@if (q.region !== q.commune) { ({{ q.region }}) }</li> }
             @if (m.email) { <li><ua-icone nom="mail" [taille]="15" /><a [href]="'mailto:' + m.email">{{ m.email }}</a></li> }
             <li class="texte-3"><ua-icone nom="horloge" [taille]="15" />
               {{ m.derniere_connexion ? 'Connecté ' + (m.derniere_connexion | relatif) : 'Jamais connecté' }}</li>
@@ -158,8 +158,12 @@
       <div class="champ">
         <label class="etiquette" for="a-commune">Secteur : commune <span class="facultatif">(facultatif)</span></label>
         <select id="a-commune" class="controle" (change)="changerCommune($any($event.target).value)">
-          <option value="">Toute la ville</option>
-          @for (c of referentiel.communes(); track c.id) { <option [value]="c.id" [selected]="c.id === commune()">{{ c.nom }}</option> }
+          <option value="">Tout le pays</option>
+          @for (r of referentiel.communesParRegion(); track r.id) {
+            <optgroup [label]="r.nom">
+              @for (c of r.communes; track c.id) { <option [value]="c.id" [selected]="c.id === commune()">{{ c.nom }}</option> }
+            </optgroup>
+          }
         </select>
       </div>
       <div class="champ">

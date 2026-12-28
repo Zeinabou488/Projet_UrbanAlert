@@ -21,8 +21,8 @@
   </div>
 
   <div class="hero-carte">
-    <ua-carte-guinee />
-    <p class="legende"><span class="point-jaune" aria-hidden="true"></span>En service à Conakry. Ouverture prévue dans les autres régions.</p>
+    <ua-carte-guinee [regions]="d?.par_region ?? []" />
+    <p class="legende"><span class="point-jaune" aria-hidden="true"></span>En service dans les 8 régions de Guinée. Touchez une ville pour ouvrir la carte de sa région.</p>
     <ol class="flux" aria-hidden="true">
       @for (e of flux(); track e.cle) {
         <li class="carte-flux" [class.entre]="e.phase === 'entre'" [class.sort]="e.phase === 'sort'" [style.--rang]="rang(e)">
@@ -56,7 +56,7 @@
     <div class="grille-chiffres" uaApparition="groupe">
       <div class="chiffre" style="--i: 0">
         <span class="n">@if (d) { <ua-compteur [valeur]="d.chiffres.total" [duree]="1500" /> } @else { – }</span>
-        <span class="l">signalements à Conakry</span>
+        <span class="l">signalements dans tout le pays</span>
       </div>
       <div class="chiffre" style="--i: 1">
         <span class="n vert">@if (d) { <ua-compteur [valeur]="d.chiffres.resolus" [duree]="1500" /> } @else { – }</span>

@@ -47,7 +47,7 @@ export const routes: Routes = [
       },
       {
         path: 'missions',
-        title: 'Missions de la ville',
+        title: 'Missions citoyennes',
         loadComponent: () => import('./pages/missions/missions').then((m) => m.PageMissions),
       },
       {

@@ -27,7 +27,7 @@ import { Icone } from '../../partage/icone';
       </div>
       <div class="vitrine" aria-hidden="true">
         <ua-carte-guinee />
-        <p class="legende"><span class="point-jaune"></span>En service à Conakry. Ouverture prévue dans les autres régions.</p>
+        <p class="legende"><span class="point-jaune"></span>En service dans les 8 régions de Guinée.</p>
       </div>
     </div>
   `,

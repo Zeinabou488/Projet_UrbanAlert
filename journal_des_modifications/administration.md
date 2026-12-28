@@ -59,7 +59,7 @@ ou nettoyage, autre.
 | **Formulaire « Signaler »** | Repère placé dans une zone de travaux (en cours ou commençant dans les 3 jours, du même service et du même type) : encadré « **Des travaux sont annoncés ici** » ; le service est déjà au courant, on peut signaler quand même |
 | **Notifications** | Les habitants abonnés aux **alertes de quartier** (lot 7) des quartiers choisis sont prévenus à la publication et à l'annulation (pas d'email) |
 
-Règles : centre dans Conakry, **90 jours au plus**, début passé d'un jour
+Règles : centre en Guinée, **90 jours au plus**, début passé d'un jour
 au plus, fin jamais passée, 15 quartiers au plus.
 
 ## 4. Journal complet

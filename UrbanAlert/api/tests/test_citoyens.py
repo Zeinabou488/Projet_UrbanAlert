@@ -270,7 +270,7 @@ class ChargeDesAgentsTests(BaseEquipe):
 PAGE_ANGULAR = """<!doctype html>
 <html lang="fr">
 <head>
-  <title>UrbanAlert — Signalez les problèmes urbains à Conakry</title>
+  <title>UrbanAlert — Signalez les problèmes urbains en Guinée</title>
   <meta name="description" content="Signalez un problème dans votre quartier.">
 </head>
 <body><ua-racine></ua-racine></body>

@@ -181,7 +181,11 @@ const ICONES_MOYENS: Record<MoyenPaiement, string> = {
                         <span class="etiquette">Commune</span>
                         <select class="controle" name="commune" [ngModel]="commune()" (ngModelChange)="commune.set(+$event); quartier.set(null)">
                           <option [ngValue]="null" disabled>Choisir</option>
-                          @for (c of referentiel.communes(); track c.id) { <option [ngValue]="c.id">{{ c.nom }}</option> }
+                          @for (r of referentiel.communesParRegion(); track r.id) {
+                            <optgroup [label]="r.nom">
+                              @for (c of r.communes; track c.id) { <option [ngValue]="c.id">{{ c.nom }}</option> }
+                            </optgroup>
+                          }
                         </select>
                       </label>
                       <label class="champ">

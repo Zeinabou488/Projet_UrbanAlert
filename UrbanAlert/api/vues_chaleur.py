@@ -22,7 +22,7 @@ from signalements.forms import FiltreSignalementForm
 from signalements.models import STATUT_REJETE, STATUT_RESOLU, Signalement
 
 from .outils import api, erreurs_formulaire
-from .vues_publiques import filtrer_categories, filtrer_publics
+from .vues_publiques import filtrer_categories, filtrer_publics, identifiant
 
 POINTS_MAX = 5000
 PALMARES_TAILLE = 5
@@ -79,7 +79,7 @@ def quartier(q_id, quartiers):
 
 @api('GET')
 def palmares(request):
-    """Trois palmarès des quartiers sur la période (?periode=30|90|365, toute la période sinon)."""
+    """Trois palmarès des quartiers sur la période (?periode=30|90|365, ?region=)."""
     from localisation.models import Quartier
 
     periode = request.GET.get('periode', '')
@@ -93,6 +93,11 @@ def palmares(request):
         verifications = verifications.filter(date__gte=depuis)
     else:
         periode = 'tout'
+    region = identifiant(request, 'region')
+    if region:      # lot 11 : les quartiers d'une seule région
+        valides = valides.filter(quartier__commune__region=region)
+        votes = votes.filter(signalement__quartier__commune__region=region)
+        verifications = verifications.filter(signalement__quartier__commune__region=region)
 
     # Les plus mobilisés : signalements, confirmations et vérifications des habitants
     mobilisation = {}

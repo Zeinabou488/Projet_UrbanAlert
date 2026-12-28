@@ -171,7 +171,7 @@ def reponse_mission(request, mission, **extra):
         Signalement.objects.publics()
         .filter(contribution_mission__mission=m, contribution_mission__etat=ContributionMission.VALIDEE)
         .exclude(latitude=None)
-        .select_related('statut', 'sous_categorie__categorie', 'quartier__commune')
+        .select_related('statut', 'sous_categorie__categorie', 'quartier__commune__region')
     )
     mes_envois = []
     if m.pk in places:
@@ -366,7 +366,7 @@ def reponse_gestion_mission(request, pk, **extra):
     contributions = (
         m.contributions.select_related(
             'decidee_par', 'signalement__statut', 'signalement__sous_categorie__categorie',
-            'signalement__quartier__commune', 'signalement__utilisateur',
+            'signalement__quartier__commune__region', 'signalement__utilisateur',
         ).prefetch_related('signalement__photos')
     )
     # Signalements non anonymes par participant (un envoi anonyme ne dit pas qui l'a fait)

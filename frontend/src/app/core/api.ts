@@ -141,7 +141,9 @@ export class Api {
   proches(lat: number, lng: number, categorie?: number | null) {
     return this.get<{ resultats: SignalementProche[] }>('signalements/proches/', parametres({ lat, lng, categorie }));
   }
-  transparence(periode = '') { return this.get<Transparence>('transparence/', parametres({ periode })); }
+  transparence(periode = '', region: number | null = null) {
+    return this.get<Transparence>('transparence/', parametres({ periode, region }));
+  }
   /** Citoyens qui ont fait résoudre le plus de problèmes. */
   classement(periode: PeriodeClassement = 'tout', filtres: Partial<FiltresClassement> = {}) {
     return this.get<Classement>('classement/', parametres({ periode, ...filtres }));
@@ -417,7 +419,9 @@ export class Api {
   journal(filtres: Record<string, unknown>) { return this.get<Journal>('gestion/journal/', parametres(filtres)); }
   urlExportJournal(filtres: Record<string, unknown>) { return `/api/gestion/journal/export/?${parametres(filtres)}`; }
   resumeDuJour(filtres: Record<string, unknown>) { return this.get<ResumeJour>('gestion/journal/resume/', parametres(filtres)); }
-  palmares(periode = '') { return this.get<Palmares>('transparence/quartiers/', parametres({ periode })); }
+  palmares(periode = '', region: number | null = null) {
+    return this.get<Palmares>('transparence/quartiers/', parametres({ periode, region }));
+  }
   chaleur(filtres: Record<string, unknown>) { return this.get<Chaleur>('carte/chaleur/', parametres(filtres)); }
   chaleurGestion(filtres: Record<string, unknown>) { return this.get<Chaleur>('gestion/carte/chaleur/', parametres(filtres)); }
 }

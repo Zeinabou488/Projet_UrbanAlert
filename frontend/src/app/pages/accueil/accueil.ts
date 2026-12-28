@@ -1,8 +1,8 @@
 // ==========================================
 // ACCUEIL (lot 10 : maquette « plateforme nationale »)
 // Héros nuit : le titre change de mot, la Guinée s'allume en points
-// depuis Conakry et les derniers signalements défilent en cartes
-// empilées. Puis le ruban jaune des catégories, les chiffres publics
+// depuis Conakry, les 8 régions pulsent, et leurs derniers signalements
+// défilent en cartes empilées (lot 11). Puis le ruban jaune des catégories, les chiffres publics
 // (compteurs et jauge), le trajet d'un signalement qui se remplit au
 // défilement, et ce qui mobilise les habitants.
 // ==========================================
@@ -127,12 +127,9 @@ export class PageAccueil {
   protected async charger() {
     this.erreur.set('');
     try {
-      const [accueil, recents] = await Promise.all([
-        firstValueFrom(this.api.accueil()),
-        firstValueFrom(this.api.signalements({ tri: 'recents' })),
-      ]);
+      const accueil = await firstValueFrom(this.api.accueil());
       this.donnees.set(accueil);
-      this.preparerFlux(recents.resultats);
+      this.preparerFlux(accueil.en_direct);
     } catch (e) {
       this.erreur.set((e as { erreur?: string }).erreur ?? 'Chargement impossible.');
     }
@@ -161,10 +158,10 @@ export class PageAccueil {
       .finished.then(() => ancien.remove(), () => ancien.remove());
   }
 
-  // --- Flux des derniers signalements de Conakry ---
+  // --- Flux : le dernier signalement de chaque région, puis l'avant-dernier (lot 11) ---
 
   private preparerFlux(liste: ResumeSignalement[]) {
-    const retenus = liste.filter((s) => s.statut.code !== 'rejete').slice(0, 10);
+    const retenus = liste.filter((s) => s.statut.code !== 'rejete');
     this.derniers = retenus.map(versFlux);
     this.positions = retenus.map((s) => [s.position?.lat ?? null, s.position?.lng ?? null]);
     if (!this.derniers.length) return;

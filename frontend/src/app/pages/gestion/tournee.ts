@@ -18,7 +18,7 @@ import { firstValueFrom } from 'rxjs';
 import { Api } from '../../core/api';
 import { ErreurApi, Tournee } from '../../core/modeles';
 import { BadgeStatut, PuceCategorie } from '../../partage/badges';
-import { CENTRE_CONAKRY, GUINEE, ZOOM_MIN_GUINEE, poserFond } from '../../partage/carte';
+import { CENTRE_GUINEE, GUINEE, ZOOM_LE_PLUS_LOIN, ZOOM_MIN_GUINEE, poserFond } from '../../partage/carte';
 import { EtatVide, MessageErreur } from '../../partage/elements';
 import { Icone } from '../../partage/icone';
 import { DateLonguePipe } from '../../partage/outils';
@@ -204,7 +204,7 @@ export class PageTournee {
 
   private dessiner(zone: HTMLDivElement, t: Tournee) {
     this.carte = L.map(zone, {
-      center: CENTRE_CONAKRY, zoom: 12, minZoom: ZOOM_MIN_GUINEE, maxBounds: GUINEE, maxBoundsViscosity: 0.8,
+      center: CENTRE_GUINEE, zoom: ZOOM_MIN_GUINEE, minZoom: ZOOM_LE_PLUS_LOIN, maxBounds: GUINEE.pad(0.4), maxBoundsViscosity: 0.8,
     });
     poserFond(this.carte, true);
     this.carte.attributionControl.setPrefix(false);

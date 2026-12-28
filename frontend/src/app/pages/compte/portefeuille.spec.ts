@@ -70,7 +70,7 @@ function monter(telephone: boolean) {
         },
       },
       { provide: Notifications, useValue: { succes: vi.fn(), erreur: vi.fn(), info: vi.fn() } },
-      { provide: ReferentielStore, useValue: { charger: vi.fn(), communes: () => [], quartiers: () => [] } },
+      { provide: ReferentielStore, useValue: { charger: vi.fn(), communes: () => [], communesParRegion: () => [], quartiers: () => [] } },
     ],
   });
   const fixture = TestBed.createComponent(PagePortefeuille);

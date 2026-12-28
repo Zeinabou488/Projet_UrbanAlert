@@ -294,7 +294,7 @@ def nom_membre(u):
 
 COLONNES_CSV = [
     'N°', 'Titre', 'Service', 'Catégorie', 'Type de problème', 'Statut', 'Priorité', 'Urgence',
-    'Commune', 'Quartier', 'Adresse', 'Latitude', 'Longitude', 'Signalé le', 'À traiter avant le',
+    'Région', 'Commune', 'Quartier', 'Adresse', 'Latitude', 'Longitude', 'Signalé le', 'À traiter avant le',
     'En retard', 'Pris en charge par', 'Proposé à', 'Équipe sur place le', 'Résolu le',
     'Confirmations', 'Commentaires', 'Résolution contestée', 'Fiche',
 ]
@@ -334,7 +334,8 @@ def export_csv(request):
         ecrivain.writerow([
             s.pk, cellule(s.titre), cellule(categorie.service), cellule(categorie.nom), cellule(s.sous_categorie.nom),
             s.statut.nom_statut, s.get_priorite_display(), 'oui' if s.urgence_active else 'non',
-            cellule(s.quartier.commune.nom), cellule(s.quartier.nom), cellule(s.adresse_manuelle),
+            cellule(s.quartier.commune.region.nom), cellule(s.quartier.commune.nom), cellule(s.quartier.nom),
+            cellule(s.adresse_manuelle),
             s.latitude if s.latitude is not None else '', s.longitude if s.longitude is not None else '',
             date_csv(s.date_creation), date_csv(s.date_echeance), 'oui' if s.en_retard else 'non',
             cellule(nom_membre(s.pris_en_charge_par)), cellule(nom_membre(s.propose_a)),

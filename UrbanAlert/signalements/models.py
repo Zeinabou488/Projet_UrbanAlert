@@ -7,7 +7,6 @@
 
 import os
 from datetime import timedelta
-from decimal import Decimal
 
 from django.core.files.storage import FileSystemStorage
 from django.core.validators import MaxLengthValidator, MaxValueValidator, MinValueValidator
@@ -15,6 +14,12 @@ from django.db import models
 from django.conf import settings
 from django.utils import timezone
 from localisation.models import Quartier
+from localisation.zones import (
+    GUINEE_LATITUDE_MAX,
+    GUINEE_LATITUDE_MIN,
+    GUINEE_LONGITUDE_MAX,
+    GUINEE_LONGITUDE_MIN,
+)
 
 
 # ==========================================
@@ -59,25 +64,6 @@ PRIORITES = [
 
 # Description d'un signalement : au-delà, le texte est refusé
 DESCRIPTION_LONGUEUR_MAX = 3000
-
-# ==========================================
-# ZONE COUVERTE : CONAKRY
-# ==========================================
-# Rectangle englobant les 5 communes et les îles de Loos.
-# Un point en dehors (en mer, à Paris...) est refusé.
-CONAKRY_LATITUDE_MIN = Decimal('9.40')
-CONAKRY_LATITUDE_MAX = Decimal('9.80')
-CONAKRY_LONGITUDE_MIN = Decimal('-13.85')
-CONAKRY_LONGITUDE_MAX = Decimal('-13.40')
-
-
-def dans_conakry(latitude, longitude):
-    """True si le point GPS se trouve dans la zone couverte."""
-    return (
-        CONAKRY_LATITUDE_MIN <= Decimal(str(latitude)) <= CONAKRY_LATITUDE_MAX
-        and CONAKRY_LONGITUDE_MIN <= Decimal(str(longitude)) <= CONAKRY_LONGITUDE_MAX
-    )
-
 
 def compter_signalements(chemin, **filtres):
     """
@@ -512,21 +498,22 @@ class Signalement(models.Model):
         ]
         constraints = [
             # Coordonnées GPS : toutes les deux vides, ou toutes les deux
-            # renseignées et situées à Conakry
+            # renseignées et situées dans le rectangle qui contient la Guinée
+            # (les formulaires contrôlent en plus le vrai contour du pays)
             models.CheckConstraint(
                 condition=(
                     models.Q(latitude__isnull=True, longitude__isnull=True)
                     | models.Q(
                         latitude__isnull=False,
                         longitude__isnull=False,
-                        latitude__gte=CONAKRY_LATITUDE_MIN,
-                        latitude__lte=CONAKRY_LATITUDE_MAX,
-                        longitude__gte=CONAKRY_LONGITUDE_MIN,
-                        longitude__lte=CONAKRY_LONGITUDE_MAX,
+                        latitude__gte=GUINEE_LATITUDE_MIN,
+                        latitude__lte=GUINEE_LATITUDE_MAX,
+                        longitude__gte=GUINEE_LONGITUDE_MIN,
+                        longitude__lte=GUINEE_LONGITUDE_MAX,
                     )
                 ),
-                name='signalement_gps_dans_conakry',
-                violation_error_message="La position GPS doit se trouver à Conakry.",
+                name='signalement_gps_en_guinee',
+                violation_error_message="La position GPS doit se trouver en Guinée.",
             ),
         ]
 

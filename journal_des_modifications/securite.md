@@ -370,7 +370,7 @@ Détail dans [administration.md](administration.md).
 - **Services** : suppression refusée dès qu'un service a servi ; un type
   qui n'est plus proposé est refusé par le serveur au moment de l'envoi
   (pas seulement caché dans le formulaire).
-- **Annonces** : zone dans Conakry, 90 jours au plus, textes bornés ;
+- **Annonces** : zone en Guinée, 90 jours au plus, textes bornés ;
   notifications sans email.
 - **Carte de chaleur et palmarès** : seulement les signalements publics
   (jamais un sensible ou un rejeté) ; côté gestion, le périmètre du compte.

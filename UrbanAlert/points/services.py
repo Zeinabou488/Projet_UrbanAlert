@@ -99,12 +99,12 @@ RANG_VERIFICATEUR = 3       # Sentinelle et au-delà : vérifie toute réparatio
 # --- Classement ---
 PERIODES = ('tout', 'mois')
 
-# --- Badges : (code, nom, description, mesure, seuil) ; seuil None = toutes les communes ---
+# --- Badges : (code, nom, description, mesure, seuil) ; seuil None = toutes les communes d'une région ---
 BADGES = [
     ('premier_resolu', 'Premier problème résolu', 'Votre premier signalement résolu par un service', 'resolus', 1),
     ('dix_resolus', '10 problèmes résolus', 'Dix de vos signalements résolus', 'resolus', 10),
     ('oeil_de_lynx', 'Œil de lynx', 'Dix signalements jugés exemplaires par les services', 'exemplaires', 10),
-    ('toutes_communes', 'Toutes les communes', 'Un problème résolu dans chacune des communes', 'communes', None),
+    ('toutes_communes', 'Toutes les communes', "Un problème résolu dans chacune des communes d'une même région", 'communes', None),
     ('leve_tot', 'Lève-tôt', 'Un problème signalé avant 7 h, puis résolu', 'leve_tot', 1),
     ('pompier', 'Pompier', 'Cinq urgences résolues', 'urgences', 5),
     ('fidele', 'Fidèle', 'Douze semaines de suite avec un problème résolu', 'serie', 12),
@@ -204,17 +204,21 @@ def bareme(signalement):
 def quartier_peu_couvert(quartier_id, date):
     """
     Le quartier a-t-il reçu moins de signalements que la moyenne des
-    quartiers de la ville pendant les 30 jours précédant `date` ?
+    quartiers de sa région pendant les 30 jours précédant `date` ?
+    (Lot 11 : chaque région se compare à elle-même, pas à Conakry.)
     """
     from localisation.models import Quartier
     from signalements.models import Signalement
 
     debut = date - timedelta(days=QUARTIER_PEU_COUVERT_JOURS)
-    recents = Signalement.tous.filter(date_creation__gte=debut, date_creation__lt=date)
+    region = Quartier.objects.values_list('commune__region', flat=True).get(pk=quartier_id)
+    recents = Signalement.tous.filter(
+        date_creation__gte=debut, date_creation__lt=date, quartier__commune__region=region,
+    )
     total = recents.count()
     if not total:
         return False
-    moyenne = total / (Quartier.objects.count() or 1)
+    moyenne = total / (Quartier.objects.filter(commune__region=region).count() or 1)
     return recents.filter(quartier_id=quartier_id).count() < moyenne
 
 
@@ -239,10 +243,27 @@ def series(numeros):
     return longueurs
 
 
+def communes_d_une_region(resolus):
+    """
+    Lot 11 : (communes couvertes, communes de la région) pour la région où il
+    en manque le moins. Sans problème résolu : la première région.
+    """
+    from localisation.models import Commune
+
+    totaux = dict(Commune.objects.values_list('region').annotate(nb=Count('id')).order_by('region__ordre'))
+    couvertes = dict(
+        resolus.values_list('quartier__commune__region')
+        .annotate(nb=Count('quartier__commune', distinct=True)).order_by()
+    )
+    if not couvertes:
+        return 0, next(iter(totaux.values()), 1)
+    region = min(couvertes, key=lambda r: (totaux[r] - couvertes[r], -couvertes[r]))
+    return couvertes[region], totaux[region]
+
+
 def mesures(utilisateur):
     """Ce qui sert aux badges et à la page « Mes points »."""
     from interactions.models import Verification
-    from localisation.models import Commune
     from signalements.models import STATUT_RESOLU, Signalement
 
     resolus = Signalement.objects.filter(utilisateur=utilisateur, statut__code=STATUT_RESOLU)
@@ -251,11 +272,12 @@ def mesures(utilisateur):
     # Série en cours : la dernière suite, si elle touche cette semaine ou la précédente
     cette_semaine = semaines([timezone.now()])[0]
     en_cours = longueurs[-1] if numeros and numeros[-1] >= cette_semaine - 1 else 0
+    communes, communes_total = communes_d_une_region(resolus)
     return {
         'resolus': resolus.count(),
         'exemplaires': resolus.filter(est_exemplaire=True).count(),
-        'communes': resolus.values('quartier__commune').distinct().count(),
-        'communes_total': Commune.objects.count(),
+        'communes': communes,
+        'communes_total': communes_total,
         'leve_tot': int(resolus.annotate(heure=ExtractHour('date_creation')).filter(heure__lt=7).exists()),
         'urgences': resolus.filter(est_urgence=True).count(),
         'serie': max(longueurs, default=0),
@@ -316,12 +338,12 @@ def citoyens():
     )
 
 
-def classement(periode='tout', commune=None, quartier=None, service=None):
+def classement(periode='tout', region=None, commune=None, quartier=None, service=None):
     """
     Citoyens classés par points gagnés sur la période et dans la zone ou le
     service choisis : [{'utilisateur', 'points', 'resolus', 'rang'}], rang
     partagé en cas d'égalité. Les bonus de niveau et de série n'ont pas de
-    lieu : ils ne comptent que dans le classement de toute la ville.
+    lieu : ils ne comptent que dans le classement de tout le pays.
     """
     mouvements = MouvementPoints.objects.filter(utilisateur__in=citoyens())
     if periode == 'mois':
@@ -331,6 +353,8 @@ def classement(periode='tout', commune=None, quartier=None, service=None):
         mouvements = mouvements.filter(signalement__quartier_id=quartier)
     elif commune:
         mouvements = mouvements.filter(signalement__quartier__commune_id=commune)
+    elif region:
+        mouvements = mouvements.filter(signalement__quartier__commune__region_id=region)
     if service:
         mouvements = mouvements.filter(signalement__sous_categorie__categorie_id=service)
     lignes = list(

@@ -11,7 +11,8 @@ from datetime import timedelta
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Avg, Count, F, Prefetch, Q
+from django.db.models import Avg, Count, F, Prefetch, Q, Window
+from django.db.models.functions import RowNumber
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -19,7 +20,13 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 
 from interactions.models import Commentaire, Vote
 from interactions.verifications import ReponseRefusee, repondre
-from localisation.models import Commune
+from localisation.models import Commune, Region
+from localisation.zones import (
+    GUINEE_LATITUDE_MAX,
+    GUINEE_LATITUDE_MIN,
+    GUINEE_LONGITUDE_MAX,
+    GUINEE_LONGITUDE_MIN,
+)
 from moderation.models import ActionModeration
 from notifications.models import Notification
 from notifications.services import notifier
@@ -28,10 +35,6 @@ from points.services import PERIODES, classement as classer, gagne_des_points, n
 from signalements.forms import DIMENSION_MAX_PHOTO, TAILLE_MAX_PHOTO_MO, FiltreSignalementForm, SignalementForm, PHOTOS_MAX
 from remuneration.services import bilan_public as bilan_remuneration
 from signalements.models import (
-    CONAKRY_LATITUDE_MAX,
-    CONAKRY_LATITUDE_MIN,
-    CONAKRY_LONGITUDE_MAX,
-    CONAKRY_LONGITUDE_MIN,
     DESCRIPTION_LONGUEUR_MAX,
     STATUT_EN_ATTENTE,
     STATUT_EN_COURS,
@@ -69,7 +72,7 @@ VOTES_MAX_PAR_MINUTE = 30
 def avec_details(signalements):
     """Jointures et compteurs nécessaires à resume_signalement()."""
     return signalements.select_related(
-        'sous_categorie__categorie', 'quartier__commune', 'statut', 'utilisateur', 'pris_en_charge_par',
+        'sous_categorie__categorie', 'quartier__commune__region', 'statut', 'utilisateur', 'pris_en_charge_par',
         'propose_a', 'propose_par', 'refuse_par',
     ).prefetch_related('photos').annotate(
         nb_votes=Count('votes', distinct=True),
@@ -106,10 +109,15 @@ def referentiel(request):
         Prefetch('sous_categories', queryset=SousCategorie.objects.order_by('ordre', 'nom'))
     )
     return JsonResponse({
+        # Lot 11 : les 8 régions, puis les communes rangées par région
+        'regions': [ser.region(r) for r in Region.objects.all()],
         'communes': [
             {
                 'id': c.pk,
                 'nom': c.nom,
+                'region': c.region_id,
+                'lat': float(c.latitude),
+                'lng': float(c.longitude),
                 'quartiers': [{'id': q.pk, 'nom': q.nom} for q in c.quartiers.all()],
             }
             for c in communes
@@ -127,8 +135,8 @@ def referentiel(request):
         'transitions': {code: list(suivants) for code, suivants in TRANSITIONS_STATUT.items()},
         'roles': [{'id': r.pk, 'nom': r.nom} for r in Role.objects.order_by('nom')],
         'zone': {
-            'sud_ouest': [float(CONAKRY_LATITUDE_MIN), float(CONAKRY_LONGITUDE_MIN)],
-            'nord_est': [float(CONAKRY_LATITUDE_MAX), float(CONAKRY_LONGITUDE_MAX)],
+            'sud_ouest': [float(GUINEE_LATITUDE_MIN), float(GUINEE_LONGITUDE_MIN)],
+            'nord_est': [float(GUINEE_LATITUDE_MAX), float(GUINEE_LONGITUDE_MAX)],
         },
         'photos_max': PHOTOS_MAX,
         'description_max': DESCRIPTION_LONGUEUR_MAX,
@@ -165,6 +173,24 @@ def accueil(request):
             & ~Q(sous_categories__signalements__statut__code=STATUT_REJETE),
         )
     ).order_by('-nb', 'ordre')
+    # Lot 11 : ce qui se passe dans chaque région (carte qui clignote)
+    par_region = {
+        ligne['quartier__commune__region']: ligne
+        for ligne in publics.values('quartier__commune__region').annotate(
+            nb=Count('id'), ouverts=Count('id', filter=~Signalement.filtre_statut(STATUT_RESOLU)),
+        ).order_by()
+    }
+    # Lot 11 : le flux de l'accueil fait le tour du pays, avec les deux
+    # derniers signalements de chaque région (le plus récent de chacune d'abord)
+    rangs = dict(
+        publics.annotate(rang=Window(
+            RowNumber(), partition_by=F('quartier__commune__region'),
+            order_by=[F('date_creation').desc(), F('pk').desc()],
+        )).filter(rang__lte=2).values_list('pk', 'rang')
+    )
+    en_direct = sorted(
+        avec_details(publics.filter(pk__in=rangs)), key=lambda s: (rangs[s.pk], -s.date_creation.timestamp()),
+    )
 
     return JsonResponse({
         'chiffres': {
@@ -179,6 +205,15 @@ def accueil(request):
         'a_la_une': [ser.resume_signalement(s) for s in a_la_une],
         'derniers_resolus': [ser.resume_signalement(s) for s in resolus],
         'par_categorie': [{**ser.categorie(c), 'nb': c.nb} for c in par_categorie],
+        'par_region': [
+            {
+                **ser.region(r),
+                'nb': par_region.get(r.pk, {}).get('nb', 0),
+                'ouverts': par_region.get(r.pk, {}).get('ouverts', 0),
+            }
+            for r in Region.objects.all()
+        ],
+        'en_direct': [ser.resume_signalement(s) for s in en_direct],
     })
 
 
@@ -267,13 +302,13 @@ def lire_nombre(request, nom, defaut, minimum, maximum):
 
 
 def zone_demandee(request):
-    """Zone affichée (?sud=&ouest=&nord=&est=&zoom=), Conakry par défaut."""
+    """Zone affichée (?sud=&ouest=&nord=&est=&zoom=), toute la Guinée par défaut."""
     return {
-        'sud': lire_nombre(request, 'sud', float(CONAKRY_LATITUDE_MIN), -90, 90),
-        'nord': lire_nombre(request, 'nord', float(CONAKRY_LATITUDE_MAX), -90, 90),
-        'ouest': lire_nombre(request, 'ouest', float(CONAKRY_LONGITUDE_MIN), -180, 180),
-        'est': lire_nombre(request, 'est', float(CONAKRY_LONGITUDE_MAX), -180, 180),
-        'zoom': int(lire_nombre(request, 'zoom', 12, 1, 20)),
+        'sud': lire_nombre(request, 'sud', float(GUINEE_LATITUDE_MIN), -90, 90),
+        'nord': lire_nombre(request, 'nord', float(GUINEE_LATITUDE_MAX), -90, 90),
+        'ouest': lire_nombre(request, 'ouest', float(GUINEE_LONGITUDE_MIN), -180, 180),
+        'est': lire_nombre(request, 'est', float(GUINEE_LONGITUDE_MAX), -180, 180),
+        'zoom': int(lire_nombre(request, 'zoom', 7, 1, 20)),
     }
 
 
@@ -335,7 +370,7 @@ def regrouper(signalements, zoom):
 
 def points_de_carte(ids):
     return Signalement.objects.filter(pk__in=ids).select_related(
-        'sous_categorie__categorie', 'quartier__commune', 'statut'
+        'sous_categorie__categorie', 'quartier__commune__region', 'statut'
     ).annotate(nb_votes=Count('votes'))
 
 
@@ -742,7 +777,8 @@ def degats_causes_par_des_tiers(valides):
 def transparence(request):
     """
     Page publique « Transparence » : ce que fait chaque service et ce qui
-    se passe dans chaque commune. Les signalements rejetés ne comptent pas.
+    se passe dans chaque région et chaque commune (?region= pour n'en
+    regarder qu'une). Les signalements rejetés ne comptent pas.
     Les signalements sensibles comptent dans les totaux (jamais détaillés).
     """
     periode = request.GET.get('periode', '')
@@ -751,6 +787,15 @@ def transparence(request):
         valides = valides.filter(
             date_creation__gte=timezone.now() - timedelta(days=PERIODES_TRANSPARENCE[periode])
         )
+
+    # Lot 11 : les régions se comparent toujours toutes ; le reste de la page
+    # suit la région choisie
+    par_region = indicateurs('quartier__commune__region', valides)
+    region = Region.objects.filter(pk=identifiant(request, 'region') or 0).first()
+    communes = Commune.objects.all()
+    if region:
+        valides = valides.filter(quartier__commune__region=region)
+        communes = communes.filter(region=region)
 
     global_ = mise_en_forme(valides.aggregate(**mesures()))
     par_commune = indicateurs('quartier__commune', valides)
@@ -765,10 +810,12 @@ def transparence(request):
         'remuneration': bilan_remuneration(),
         # Lot 4 bis : dégâts causés par un véhicule, suivi « casseur-payeur »
         'degats': degats,
+        'region': ser.region(region) if region else None,
+        'regions': [{**ser.region(r), **par_region.get(r.pk, VIDE)} for r in Region.objects.all()],
         'communes': sorted(
             [
-                {'id': c.pk, 'nom': c.nom, **par_commune.get(c.pk, VIDE)}
-                for c in Commune.objects.all()
+                {'id': c.pk, 'nom': c.nom, 'region': c.region_id, **par_commune.get(c.pk, VIDE)}
+                for c in communes
             ],
             key=lambda c: (-c['total'], c['nom']),
         ),
@@ -796,15 +843,15 @@ def identifiant(request, nom):
 def classement(request):
     """
     Les citoyens qui ont fait régler le plus de problèmes, sur toute la
-    période ou le mois en cours, dans toute la ville ou une commune, un
-    quartier, un service. Le classement montre le nom d'utilisateur, le
+    période ou le mois en cours, dans tout le pays ou une région, une
+    commune, un quartier, un service. Le classement montre le nom d'utilisateur, le
     niveau et les points, jamais quels signalements (un signalement
     anonyme compte sans être révélé).
     """
     periode = request.GET.get('periode', 'tout')
     if periode not in PERIODES:
         periode = 'tout'
-    filtres = {nom: identifiant(request, nom) for nom in ('commune', 'quartier', 'service')}
+    filtres = {nom: identifiant(request, nom) for nom in ('region', 'commune', 'quartier', 'service')}
     lignes = classer(periode, **filtres)
 
     tete = lignes[:CLASSEMENT_TAILLE]

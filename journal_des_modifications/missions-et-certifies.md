@@ -29,7 +29,7 @@ la mission à son auteur.
 | Élément | Règle |
 |---|---|
 | Qui publie | Un agent, pour **son service** ; l'administrateur général, pour **n'importe quel service** (il le choisit dans le formulaire) |
-| Contenu | Titre (5 à 120 caractères), description (20 à 1 500), types de problèmes recherchés (aucun coché : tous ceux du service), **zone** (centre dans Conakry, rayon de 100 m à 5 km), **bonus** par signalement validé (1 à 50 points), **places** (1 à 500), **objectif** (1 à 1 000 signalements validés), **date limite** (6 mois au plus) |
+| Contenu | Titre (5 à 120 caractères), description (20 à 1 500), types de problèmes recherchés (aucun coché : tous ceux du service), **zone** (centre en Guinée, rayon de 100 m à 5 km), **bonus** par signalement validé (1 à 50 points), **places** (1 à 500), **objectif** (1 à 1 000 signalements validés), **date limite** (6 mois au plus) |
 | Qui participe | **Citoyens fiables** : fiabilité d'au moins **80 %**, ou pas encore mesurée. Ou **signaleurs certifiés seulement** (zone sensible, recensement exigeant). Les comptes des services ne participent pas |
 | Code de mission | 5 caractères, **sans 0, O, 1, I ni L** pour se dicter sans erreur (ex. `SHZA6`). Il se tape en minuscules, avec un espace ou un tiret : il est corrigé tout seul |
 | Prendre une place | Sur la fiche de la mission. On peut la libérer tant qu'on n'a rien envoyé ; après un premier envoi, la place est gardée |

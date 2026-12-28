@@ -52,7 +52,7 @@ def apercu_du_signalement(request, pk):
 
     s = (
         Signalement.objects.publics()
-        .select_related('statut', 'quartier__commune', 'sous_categorie')
+        .select_related('statut', 'quartier__commune__region', 'sous_categorie')
         .prefetch_related('photos').filter(pk=pk).first()
     )
     if s is None:

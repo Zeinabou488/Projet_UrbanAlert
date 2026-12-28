@@ -26,7 +26,8 @@ export function libelleAgent(a: AgentCharge): string {
   const parties = [`${a.dossiers_ouverts} dossier${a.dossiers_ouverts > 1 ? 's' : ''}`];
   if (a.en_retard) parties[0] += ` dont ${a.en_retard} en retard`;
   if (a.proposes) parties.push(`${a.proposes} proposé${a.proposes > 1 ? 's' : ''}`);
-  return `${a.nom} · ${parties.join(', ')}${a.moins_charge ? ' · le moins chargé' : ''}`;
+  const lieu = a.region ? ` (${a.region})` : '';
+  return `${a.nom}${lieu} · ${parties.join(', ')}${a.moins_charge ? (a.meme_region ? ' · sur place, le moins chargé' : ' · le moins chargé') : ''}`;
 }
 
 const OUVERTS = ['en_attente', 'en_cours'];
