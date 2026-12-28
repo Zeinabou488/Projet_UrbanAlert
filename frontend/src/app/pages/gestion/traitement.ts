@@ -234,7 +234,7 @@ export class Traitement {
   protected readonly placeholder = computed(() => {
     const d = this.demande();
     if (!d) return '';
-    if (d.type !== 'statut') return 'Ex. : doublon du signalement N° 42, hors du périmètre de la ville…';
+    if (d.type !== 'statut') return 'Ex. : doublon du signalement N° 42, hors du périmètre du service…';
     if (d.statut.code === 'resolu' && this.actions().sans_reparation) return 'Ex. : conducteur identifié par la police et verbalisé le 12 mars.';
     if (d.statut.code === 'resolu') return 'Ex. : conduite réparée et chaussée refaite le 12 mars.';
     if (this.actions().note_obligatoire) return 'Expliquez pourquoi ce signalement est rouvert.';

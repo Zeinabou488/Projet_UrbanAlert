@@ -72,8 +72,8 @@ contestations faites de chez soi ou par habitude.
   navigateur. Google n'a pas été retenu : ses fonds demandent un compte
   Google Cloud avec carte bancaire et une clé.
 - **Limitée à la Guinée** : on se déplace sur tout le pays (zoom 7 au plus
-  loin), sans pouvoir en sortir. Les signalements, eux, restent placés dans
-  la zone de Conakry couverte par le site.
+  loin, 6 depuis le lot 11). Depuis le lot 11, on signale aussi partout dans
+  le pays.
 - Accueil : l'encadré jaune est collé à gauche, la ville se voit en entier
   à sa droite (vérifié à 1 024 et 1 440 pixels).
 

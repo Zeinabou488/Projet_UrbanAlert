@@ -61,7 +61,8 @@ Le reste suit la maquette :
    animation :
    - une vague part de Conakry, puis un balayage repasse toutes les
      7 secondes ;
-   - Conakry pulse, et les grandes villes sont nommées ;
+   - Conakry pulse, et les grandes villes sont nommées (depuis le lot 11,
+     les 8 régions pulsent, voir [regions.md](regions.md)) ;
    - un « ping » coloré marque chaque nouveau signalement ;
    - la carte s'arrête quand elle sort de l'écran.
 3. **Les derniers signalements qui défilent**, avec de vraies données :
@@ -162,7 +163,9 @@ Côté code :
 
 - Une copie de travail de la branche (`git worktree`, dans `.claude/`, hors
   git) a sa propre interface construite.
-- Django y tourne sur **127.0.0.1:8002**.
+- Django y tourne sur **127.0.0.1:8002**, avec **sa propre base**
+  (`alert_essai`, copie de `alert`) et ses propres photos : ce qu'on y fait
+  ne touche pas le serveur de base.
 - **Décision d'Ibrahima (28 décembre 2026)** : le serveur d'essai reste. Les
   modifications passent d'abord par lui, puis vont sur le serveur de base
   (8001) quand elles sont validées.
@@ -177,7 +180,7 @@ Côté code :
 
 ## 8. Tests
 
-- Angular : **56 tests**, OK. Les 4 nouveaux vérifient l'état affiché dans le
+- Angular : **56 tests** à la fin de ce lot, OK. Les 4 nouveaux vérifient l'état affiché dans le
   défilement de l'accueil.
 - Django : rien n'a changé (325 tests).
 - Toutes les animations sont coupées si le système demande moins

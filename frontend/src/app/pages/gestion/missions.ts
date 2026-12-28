@@ -329,7 +329,7 @@ export class PageNouvelleMission {
   }
 
   protected horsZone() {
-    this.notifications.erreur('Placez le centre de la zone dans Conakry.');
+    this.notifications.erreur('Placez le centre de la zone en Guinée.');
   }
 
   protected async publier() {

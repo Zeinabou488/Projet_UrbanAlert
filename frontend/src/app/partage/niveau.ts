@@ -20,7 +20,7 @@ import { Icone } from './icone';
       <ua-icone nom="medaille" [taille]="compact() ? 12 : 14" [epaisseur]="2.2" />{{ niveau().nom }}
     </span>
     @if (niveau().certifie) {
-      <span class="certifie" title="Signaleur certifié : charte signée, validé par l'administration de la ville">
+      <span class="certifie" title="Signaleur certifié : charte signée, validé par l'administration">
         <ua-icone nom="bouclier-ok" [taille]="compact() ? 12 : 14" [epaisseur]="2.2" />@if (!compact()) { Certifié } @else { <span class="lecteur">Signaleur certifié</span> }
       </span>
     } @else if (niveau().verifie) {

@@ -49,7 +49,7 @@ const NOUVEAU_TYPE = (): BrouillonType => ({
       <div>
         <h1>Services</h1>
         <p class="texte-2">
-          Les services de la ville, leur couleur sur la carte et les types de problèmes que les habitants peuvent signaler.
+          Les services, leur couleur sur la carte et les types de problèmes que les habitants peuvent signaler.
         </p>
       </div>
       <div class="actions-tete">

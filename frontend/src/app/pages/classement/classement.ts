@@ -1,7 +1,7 @@
 // ==========================================
 // CLASSEMENT DES CITOYENS : ceux dont les signalements ont permis de
-// régler le plus de problèmes, depuis le début ou ce mois-ci, dans toute
-// la ville, une commune, un quartier ou pour un service. On ne montre
+// régler le plus de problèmes, depuis le début ou ce mois-ci, dans tout
+// le pays, une région, une commune, un quartier ou pour un service. On ne montre
 // jamais quels signalements (un signalement anonyme compte sans être révélé).
 // ==========================================
 
@@ -15,6 +15,7 @@ import { Classement, FiltresClassement, PeriodeClassement } from '../../core/mod
 import { ReferentielStore } from '../../core/referentiel';
 import { Session } from '../../core/session';
 import { EtatVide, MessageErreur } from '../../partage/elements';
+import { lireLieu, valeurLieu } from '../../partage/filtres';
 import { Icone } from '../../partage/icone';
 import { BadgeNiveau } from '../../partage/niveau';
 import { Avatar } from '../../partage/outils';
@@ -27,7 +28,7 @@ import { Avatar } from '../../partage/outils';
       <div class="conteneur tete">
         <h1>Classement des citoyens</h1>
         <p class="chapo">
-          Les habitants dont les signalements ont permis de régler le plus de problèmes à Conakry.
+          Les habitants dont les signalements ont permis de régler le plus de problèmes en Guinée.
           Un signalement rapporte des points quand le service le résout, selon sa gravité.
         </p>
       </div>
@@ -40,10 +41,15 @@ import { Avatar } from '../../partage/outils';
           <button type="button" [attr.aria-pressed]="periode() === 'mois'" (click)="changerPeriode('mois')">{{ moisEnCours }}</button>
         </div>
         <label class="filtre">
-          <span>Commune</span>
-          <select class="controle controle-sm" [value]="filtres().commune ?? ''" (change)="changerCommune($any($event.target).value)">
-            <option value="">Toute la ville</option>
-            @for (c of referentiel.communes(); track c.id) { <option [value]="c.id">{{ c.nom }}</option> }
+          <span>Lieu</span>
+          <select class="controle controle-sm" (change)="changerLieu($any($event.target).value)">
+            <option value="" [selected]="!lieu()">Toute la Guinée</option>
+            @for (r of referentiel.communesParRegion(); track r.id) {
+              <optgroup [label]="r.nom">
+                <option [value]="'r' + r.id" [selected]="lieu() === 'r' + r.id">Région de {{ r.nom }}</option>
+                @for (c of r.communes; track c.id) { <option [value]="'c' + c.id" [selected]="lieu() === 'c' + c.id">{{ c.nom }}</option> }
+              </optgroup>
+            }
           </select>
         </label>
         <label class="filtre">
@@ -124,7 +130,7 @@ import { Avatar } from '../../partage/outils';
               @if (filtre()) {
                 <ua-etat-vide icone="trophee" titre="Personne n'a encore de points ici"
                   texte="Aucun problème signalé par un habitant n'a encore été résolu pour cette sélection.">
-                  <button type="button" class="btn btn-contour" (click)="toutAfficher()">Voir toute la ville, depuis le début</button>
+                  <button type="button" class="btn btn-contour" (click)="toutAfficher()">Voir tout le pays, depuis le début</button>
                 </ua-etat-vide>
               } @else {
                 <ua-etat-vide icone="trophee" titre="Personne n'a encore de points"
@@ -274,24 +280,26 @@ export class PageClassement {
   protected readonly erreur = signal('');
   protected readonly chargement = signal(false);
   protected readonly periode = signal<PeriodeClassement>('tout');
-  protected readonly filtres = signal<FiltresClassement>({ commune: null, quartier: null, service: null });
+  protected readonly filtres = signal<FiltresClassement>({ region: null, commune: null, quartier: null, service: null });
 
   /** « Décembre 2026 » */
   protected readonly moisEnCours = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' })
     .format(new Date()).replace(/^./, (c) => c.toUpperCase());
   protected readonly quartiers = computed(() => this.referentiel.quartiers(this.filtres().commune));
+  protected readonly lieu = computed(() => valeurLieu(this.filtres()));
   protected readonly filtre = computed(() => {
     const f = this.filtres();
-    return this.periode() !== 'tout' || !!(f.commune || f.quartier || f.service);
+    return this.periode() !== 'tout' || !!(f.region || f.commune || f.quartier || f.service);
   });
   /** « à Kaloum, pour Routes et voirie, en décembre 2026 » */
   protected readonly portee = computed(() => {
     const f = this.filtres();
     const morceaux: string[] = [];
-    const commune = this.referentiel.communes().find((c) => c.id === f.commune);
+    const commune = this.referentiel.commune(f.commune);
     const quartier = this.quartiers().find((q) => q.id === f.quartier);
     if (quartier) morceaux.push(`à ${quartier.nom} (${commune?.nom})`);
     else if (commune) morceaux.push(`à ${commune.nom}`);
+    else if (f.region) morceaux.push(`dans la région de ${this.referentiel.region(f.region)?.nom ?? ''}`);
     const service = this.referentiel.categorie(f.service);
     if (service) morceaux.push(`pour ${service.nom}`);
     if (this.periode() === 'mois') morceaux.push(`en ${this.moisEnCours.toLowerCase()}`);
@@ -309,8 +317,8 @@ export class PageClassement {
     this.charger();
   }
 
-  protected changerCommune(valeur: string) {
-    this.filtres.update((f) => ({ ...f, commune: valeur ? Number(valeur) : null, quartier: null }));
+  protected changerLieu(valeur: string) {
+    this.filtres.update((f) => ({ ...f, ...lireLieu(valeur), quartier: null }));
     this.charger();
   }
 
@@ -321,7 +329,7 @@ export class PageClassement {
 
   protected toutAfficher() {
     this.periode.set('tout');
-    this.filtres.set({ commune: null, quartier: null, service: null });
+    this.filtres.set({ region: null, commune: null, quartier: null, service: null });
     this.charger();
   }
 

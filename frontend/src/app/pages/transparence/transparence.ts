@@ -1,6 +1,6 @@
 // ==========================================
 // TRANSPARENCE : ce que fait chaque service, ce qui se passe dans
-// chaque commune. Chiffres calculés en direct (signalements rejetés exclus).
+// chaque région et chaque commune (lot 11). Chiffres calculés en direct (signalements rejetés exclus).
 // ==========================================
 
 import { DecimalPipe } from '@angular/common';
@@ -10,6 +10,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { Api } from '../../core/api';
 import { Palmares, Transparence } from '../../core/modeles';
+import { ReferentielStore } from '../../core/referentiel';
 import { MessageErreur } from '../../partage/elements';
 import { Icone, iconeCategorie } from '../../partage/icone';
 
@@ -23,7 +24,7 @@ type Periode = '30' | '90' | '365' | '';
       <div class="conteneur tete">
         <h1>Transparence</h1>
         <p class="chapo">
-          Ce que fait chaque service de la ville, et ce qui se passe dans chaque commune de Conakry.
+          Ce que fait chaque service, et ce qui se passe dans chaque région et chaque commune de Guinée.
           Les chiffres sont calculés en direct à partir des signalements des habitants.
         </p>
         <div class="periodes" role="group" aria-label="Période">
@@ -31,12 +32,18 @@ type Periode = '30' | '90' | '365' | '';
             <button type="button" class="puce" [attr.aria-pressed]="periode() === p.code" (click)="periode.set(p.code)">{{ p.libelle }}</button>
           }
         </div>
+        <div class="periodes" role="group" aria-label="Région">
+          <button type="button" class="puce" [attr.aria-pressed]="region() === null" (click)="region.set(null)">Toute la Guinée</button>
+          @for (r of referentiel.regions(); track r.id) {
+            <button type="button" class="puce" [attr.aria-pressed]="region() === r.id" (click)="region.set(r.id)">{{ r.nom }}</button>
+          }
+        </div>
       </div>
     </header>
     <div class="conteneur page">
 
       @if (erreur()) {
-        <ua-erreur [message]="erreur()" (reessayer)="charger(periode())" />
+        <ua-erreur [message]="erreur()" (reessayer)="charger(periode(), region())" />
       } @else if (d(); as d) {
         <section class="global" aria-label="Vue d'ensemble" [attr.aria-busy]="chargement()">
           <div class="chiffre">
@@ -133,13 +140,19 @@ type Periode = '30' | '90' | '365' | '';
           </div>
         </section>
 
-        <section class="bloc" aria-labelledby="titre-communes">
-          <h2 id="titre-communes">Par commune</h2>
+        <section class="bloc" aria-labelledby="titre-regions">
+          @if (d.region; as r) {
+            <h2 id="titre-regions">Communes de la région de {{ r.nom }}</h2>
+            <p class="texte-2 intro"><button type="button" class="btn btn-contour btn-sm" (click)="region.set(null)">Comparer les 8 régions</button></p>
+          } @else {
+            <h2 id="titre-regions">Par région</h2>
+            <p class="texte-2 intro">Choisissez une région pour voir ses communes et le travail des services sur place.</p>
+          }
           <div class="defilement">
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Commune</th>
+                  <th scope="col">{{ d.region ? 'Commune' : 'Région' }}</th>
                   <th scope="col" class="num">Signalés</th>
                   <th scope="col" class="num">En attente</th>
                   <th scope="col" class="num">En cours</th>
@@ -148,9 +161,15 @@ type Periode = '30' | '90' | '365' | '';
                 </tr>
               </thead>
               <tbody>
-                @for (c of d.communes; track c.id) {
+                @for (c of d.region ? d.communes : d.regions; track c.id) {
                   <tr>
-                    <th scope="row"><a [routerLink]="['/signalements']" [queryParams]="{ commune: c.id }">{{ c.nom }}</a></th>
+                    <th scope="row">
+                      @if (d.region) {
+                        <a [routerLink]="['/signalements']" [queryParams]="{ commune: c.id }">{{ c.nom }}</a>
+                      } @else {
+                        <button type="button" class="lien-region" (click)="region.set(c.id)">{{ c.nom }}</button>
+                      }
+                    </th>
                     <td class="num chiffres" data-libelle="Signalés">{{ c.total }}</td>
                     <td class="num chiffres" data-libelle="En attente">{{ c.en_attente }}</td>
                     <td class="num chiffres" data-libelle="En cours">{{ c.en_cours }}</td>
@@ -326,6 +345,7 @@ type Periode = '30' | '90' | '365' | '';
     .page { padding-block: 2rem 1rem; }
     .tete > * { max-width: 760px; }
     .chapo { margin-top: 0.5rem; font-size: var(--t-md); color: var(--texte-2); }
+    .lien-region { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
     .periodes { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 1.1rem; }
     .global { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-bottom: 2.5rem;
       border: 1px solid var(--trait); border-radius: var(--r-l); background: var(--surface); overflow: hidden; }
@@ -471,6 +491,10 @@ export class PageTransparence {
   protected readonly erreur = signal('');
   protected readonly chargement = signal(false);
   protected readonly periode = signal<Periode>('');
+  /** Lot 11 : région regardée (null : tout le pays) */
+  protected readonly region = signal<number | null>(null);
+  protected readonly referentiel = inject(ReferentielStore);
+  private demande = 0;
   protected readonly periodes: { code: Periode; libelle: string }[] = [
     { code: '30', libelle: '30 derniers jours' },
     { code: '90', libelle: '3 derniers mois' },
@@ -479,20 +503,24 @@ export class PageTransparence {
   ];
 
   constructor() {
+    this.referentiel.charger().catch(() => undefined);
     effect(() => {
       const periode = this.periode();
-      untracked(() => this.charger(periode));
+      const region = this.region();
+      untracked(() => this.charger(periode, region));
     });
   }
 
-  protected async charger(periode: Periode) {
+  protected async charger(periode: Periode, region: number | null) {
+    const numero = ++this.demande;
     this.erreur.set('');
     this.chargement.set(true);
     try {
       const [d, palmares] = await Promise.all([
-        firstValueFrom(this.api.transparence(periode)),
-        firstValueFrom(this.api.palmares(periode)).catch(() => null),
+        firstValueFrom(this.api.transparence(periode, region)),
+        firstValueFrom(this.api.palmares(periode, region)).catch(() => null),
       ]);
+      if (numero !== this.demande) return;     // une autre région a été choisie entre-temps
       this.d.set(d);
       this.palmares.set(palmares);
     } catch (e) {

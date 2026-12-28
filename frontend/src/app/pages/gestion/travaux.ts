@@ -147,7 +147,11 @@ interface Brouillon {
             <legend class="etiquette">Quartiers à prévenir <span class="texte-3">(habitants abonnés aux alertes)</span></legend>
             <select class="controle" name="commune" [(ngModel)]="b.commune" aria-label="Commune">
               <option [ngValue]="null">Choisir une commune…</option>
-              @for (c of referentiel.communes(); track c.id) { <option [ngValue]="c.id">{{ c.nom }}</option> }
+              @for (r of referentiel.communesParRegion(); track r.id) {
+                <optgroup [label]="r.nom">
+                  @for (c of r.communes; track c.id) { <option [ngValue]="c.id">{{ c.nom }}</option> }
+                </optgroup>
+              }
             </select>
             <div class="puces">
               @for (q of referentiel.quartiers(b.commune); track q.id) {
@@ -310,7 +314,7 @@ export class PageTravauxGestion {
   }
 
   protected horsZone() {
-    this.notifications.erreur('Placez le centre de la zone dans Conakry.');
+    this.notifications.erreur('Placez le centre de la zone en Guinée.');
   }
 
   protected nouvelle() {

@@ -50,7 +50,7 @@ class Command(BaseCommand):
                 if signalement.pris_en_charge_par.is_active:
                     destinataires.append(signalement.pris_en_charge_par)
             else:
-                destinataires = agents_du_service(categorie_id)
+                destinataires = agents_du_service(categorie_id, signalement.quartier.commune.region_id)
             notifier(
                 destinataires, Notification.RETARD,
                 titre,

@@ -25,7 +25,7 @@ import { DateLonguePipe } from '../../partage/outils';
       <div class="conteneur tete">
         <h1>Travaux annoncés</h1>
         <p class="texte-2">
-          Ce que les services ont prévu dans Conakry : chantiers, coupures, routes fermées. Avant de signaler,
+          Ce que les services ont prévu dans les 8 régions : chantiers, coupures, routes fermées. Avant de signaler,
           regardez si le problème est déjà connu. Pour être prévenu chez vous, activez les
           <a routerLink="/profil" fragment="alertes">alertes de votre quartier</a>.
         </p>

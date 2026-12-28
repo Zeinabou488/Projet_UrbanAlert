@@ -11,7 +11,8 @@ from django import forms
 from django.db.models import Case, IntegerField, Q, Value, When
 from django.utils import timezone
 
-from localisation.models import Commune, Quartier
+from localisation.models import Commune, Quartier, Region
+from localisation.zones import COMMUNE_RAYON_KM, commune_la_plus_proche, dans_guinee, distance_km
 from UrbanAlert.images import valider_et_optimiser_image
 from UrbanAlert.videos import valider_video
 from .models import (
@@ -22,7 +23,6 @@ from .models import (
     StatutSignalement,
     STATUT_REJETE,
     DESCRIPTION_LONGUEUR_MAX,
-    dans_conakry,
 )
 
 
@@ -131,17 +131,39 @@ class SignalementForm(forms.ModelForm):
             raise forms.ValidationError(
                 "Position GPS incomplète. Placez à nouveau le repère sur la carte."
             )
-        # Le service ne couvre que Conakry
-        if latitude is not None and not dans_conakry(latitude, longitude):
+        # Lot 11 : le service couvre les 8 régions de Guinée
+        if latitude is not None and not dans_guinee(latitude, longitude):
             self.gps_refuse = True
             raise forms.ValidationError(
-                "La position indiquée est en dehors de Conakry. Placez le repère "
+                "La position indiquée est en dehors de la Guinée. Placez le repère "
                 "sur le lieu exact du problème, ou laissez la carte vide et "
                 "indiquez une adresse."
             )
+        self.verifier_commune(donnees)
         self.verifier_cause(donnees)
         self.verifier_mission(donnees)
         return donnees
+
+    def verifier_commune(self, donnees):
+        """
+        Lot 11 : le repère et la commune choisie vont ensemble. Avec tout le
+        pays, une commune mal choisie enverrait l'équipe à 500 km.
+        """
+        latitude, longitude, quartier = (
+            donnees.get('latitude'), donnees.get('longitude'), donnees.get('quartier')
+        )
+        if latitude is None or quartier is None:
+            return
+        commune = quartier.commune
+        ecart = distance_km(latitude, longitude, commune.latitude, commune.longitude)
+        if ecart <= COMMUNE_RAYON_KM:
+            return
+        self.gps_refuse = True
+        proche = commune_la_plus_proche(latitude, longitude)
+        raise forms.ValidationError(
+            f"Le repère est à {round(ecart)} km de {commune.nom}. Choisissez la commune "
+            f"du repère (la plus proche est {proche.nom}), ou replacez-le sur la carte."
+        )
 
     def verifier_mission(self, donnees):
         """
@@ -252,6 +274,8 @@ class FiltreSignalementForm(forms.Form):
         ('echeance', 'Échéance la plus proche'),
     ]
 
+    # Lot 11 : une des 8 régions
+    region = forms.ModelChoiceField(queryset=Region.objects.all(), required=False)
     commune = forms.ModelChoiceField(queryset=Commune.objects.all(), required=False)
     # Lot 7 : un quartier précis et « près de moi » (Q10)
     quartier = forms.ModelChoiceField(queryset=Quartier.objects.all(), required=False)
@@ -318,6 +342,8 @@ class FiltreSignalementForm(forms.Form):
     def filtrer(self, signalements):
         """Applique les filtres saisis à une liste de signalements."""
         donnees = self.cleaned_data
+        if donnees.get('region'):
+            signalements = signalements.filter(quartier__commune__region=donnees['region'])
         if donnees.get('commune'):
             signalements = signalements.filter(quartier__commune=donnees['commune'])
         if donnees.get('quartier'):

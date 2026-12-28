@@ -62,7 +62,7 @@ l'auteur : il ne peut pas gonfler ses points.
 | Problème résolu, priorité moyenne | +25 | idem |
 | Problème résolu, priorité élevée | +50 | idem |
 | Classé « urgence » par le service | +25 | idem |
-| **Quartier peu couvert** : le quartier a reçu moins de signalements que la moyenne des quartiers de la ville pendant les 30 jours avant l'envoi | × 1,5 sur les points de résolution (25 → 38) | Calculé une fois, à l'envoi |
+| **Quartier peu couvert** : le quartier a reçu moins de signalements que la moyenne des quartiers de sa région pendant les 30 jours avant l'envoi | × 1,5 sur les points de résolution (25 → 38) | Calculé une fois, à l'envoi |
 | **Signalement exemplaire** (bouton de l'agent : photo nette, position exacte, description utile) | +5 | À la résolution, ou tout de suite s'il est déjà résolu |
 | **Confirmer un problème** (« Moi aussi ») : seuls les **5 premiers** citoyens qui l'ont confirmé avant sa résolution | +1 chacun | Quand le problème est résolu |
 | **Série** : un problème résolu chaque semaine pendant 4 semaines de suite | +20 | Une fois par bloc de 4 semaines |
@@ -122,7 +122,7 @@ Gagnés une fois pour toutes, jamais retirés.
 | Premier problème résolu | 1 signalement résolu |
 | 10 problèmes résolus | 10 signalements résolus |
 | Œil de lynx | 10 signalements résolus jugés exemplaires |
-| Toutes les communes | un problème résolu dans chacune des communes |
+| Toutes les communes | un problème résolu dans chacune des communes d'une même région (lot 11) |
 | Lève-tôt | un problème signalé avant 7 h, puis résolu |
 | Pompier | 5 urgences résolues |
 | Fidèle | 12 semaines de suite avec un problème résolu |
@@ -134,7 +134,7 @@ Page `/classement`, publique :
 
 - **Période** : depuis le début, ou le mois en cours (remis à zéro chaque
   mois, puisqu'il ne compte que les points gagnés depuis le 1er) ;
-- **Zone** : toute la ville, une commune, un quartier de cette commune ;
+- **Zone** : tout le pays, une région (lot 11), une commune, un quartier de cette commune ;
 - **Service** : tous, ou un seul (points gagnés sur ses signalements).
 
 Les filtres se combinent. Les bonus de niveau et de série n'ont pas de lieu
@@ -166,7 +166,7 @@ problèmes résolus et les points, **jamais quels signalements**.
     du compte, verse les bonus de niveau et de série, attribue les badges.
     L'appeler deux fois ne compte rien deux fois. Les comptes concernés sont
     verrouillés pendant le calcul ;
-  - `classement(periode, commune, quartier, service)` ;
+  - `classement(periode, region, commune, quartier, service)` ;
   - `recalculer_tout()` (commande `recalculer_points`), avec l'option
     `depuis_zero` réservée aux données de démonstration.
 - `MouvementPoints` reçoit une **nature** (le gain concerné : résolution,

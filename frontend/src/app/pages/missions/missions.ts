@@ -85,7 +85,7 @@ export class JaugeMission {
     <header class="entete-page bandeau-nuit">
       <div class="conteneur tete">
         <div>
-          <h1>Missions de la ville</h1>
+          <h1>Missions citoyennes</h1>
           <p class="texte-2">Un service a besoin de vos yeux sur une zone précise. Signalez-y les problèmes qu'il recherche :
             chaque signalement validé par l'agent vous rapporte un bonus de points.</p>
         </div>

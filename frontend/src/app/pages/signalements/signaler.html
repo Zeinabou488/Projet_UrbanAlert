@@ -149,9 +149,34 @@
       <section class="etape" [hidden]="etape() !== 1" aria-labelledby="titre-etape-2">
         <h2 id="titre-etape-2">Où se trouve le problème ?</h2>
 
+        <!-- Lot 11 : la commune d'abord, la carte s'en rapproche -->
+        <div class="deux">
+          <div class="champ">
+            <label class="etiquette" for="commune">Commune *</label>
+            <select id="commune" class="controle" (change)="choisirCommune($any($event.target).value)" [attr.aria-invalid]="!!err['commune']">
+              <option value="" [selected]="!v.commune">Choisir…</option>
+              @for (r of referentiel.communesParRegion(); track r.id) {
+                <optgroup [label]="'Région de ' + r.nom">
+                  @for (c of r.communes; track c.id) { <option [value]="c.id" [selected]="c.id === v.commune">{{ c.nom }}</option> }
+                </optgroup>
+              }
+            </select>
+            @if (err['commune']) { <p class="erreur-champ" role="alert">{{ err['commune'] }}</p> }
+            @else if (communeAuto() && v.commune) { <p class="aide">Trouvée d'après le repère. Changez-la si ce n'est pas la bonne.</p> }
+          </div>
+          <div class="champ">
+            <label class="etiquette" for="quartier">Quartier *</label>
+            <select id="quartier" class="controle" [disabled]="!v.commune" (change)="maj('quartier', +$any($event.target).value || null)" [attr.aria-invalid]="!!err['quartier']">
+              <option value="" [selected]="!v.quartier">{{ v.commune ? 'Choisir…' : 'Choisissez d’abord la commune' }}</option>
+              @for (q of quartiers(); track q.id) { <option [value]="q.id" [selected]="q.id === v.quartier">{{ q.nom }}</option> }
+            </select>
+            @if (err['quartier']) { <p class="erreur-champ" role="alert">{{ err['quartier'] }}</p> }
+          </div>
+        </div>
+
         <div class="carte-choix">
-          <ua-carte class="carte" mode="choix" [position]="v.position" [ajuster]="false" [zoom]="12" [cercles]="cerclesMissions()"
-            [cadrer]="v.position ? null : (missionChoisie()?.zone ?? null)"
+          <ua-carte class="carte" mode="choix" [position]="v.position" [ajuster]="false" [cercles]="cerclesMissions()"
+            [cadrer]="zoneAMontrer()"
             (choix)="placer($event)" (horsZone)="horsZone()" libelle="Carte : cliquez pour placer le repère" />
           <div class="carte-barre">
             <button type="button" class="btn btn-sm btn-encre" (click)="maPosition()" [disabled]="localisation() === 'recherche'">
@@ -162,7 +187,7 @@
             }
           </div>
           @if (!v.position) {
-            <p class="consigne"><ua-icone nom="repere" [taille]="16" />Touchez la carte pour placer le repère</p>
+            <p class="consigne"><ua-icone nom="repere" [taille]="16" />{{ v.commune ? 'Touchez la carte pour placer le repère' : 'Choisissez la commune, ou touchez la carte' }}</p>
           }
         </div>
         @if (err['position']) { <p class="erreur-champ" role="alert">{{ err['position'] }}</p> }
@@ -267,28 +292,9 @@
           </section>
         }
 
-        <div class="deux">
-          <div class="champ">
-            <label class="etiquette" for="commune">Commune *</label>
-            <select id="commune" class="controle" (change)="choisirCommune($any($event.target).value)" [attr.aria-invalid]="!!err['commune']">
-              <option value="" [selected]="!v.commune">Choisir…</option>
-              @for (c of referentiel.communes(); track c.id) { <option [value]="c.id" [selected]="c.id === v.commune">{{ c.nom }}</option> }
-            </select>
-            @if (err['commune']) { <p class="erreur-champ" role="alert">{{ err['commune'] }}</p> }
-          </div>
-          <div class="champ">
-            <label class="etiquette" for="quartier">Quartier *</label>
-            <select id="quartier" class="controle" [disabled]="!v.commune" (change)="maj('quartier', +$any($event.target).value || null)" [attr.aria-invalid]="!!err['quartier']">
-              <option value="" [selected]="!v.quartier">{{ v.commune ? 'Choisir…' : 'Choisissez d’abord la commune' }}</option>
-              @for (q of quartiers(); track q.id) { <option [value]="q.id" [selected]="q.id === v.quartier">{{ q.nom }}</option> }
-            </select>
-            @if (err['quartier']) { <p class="erreur-champ" role="alert">{{ err['quartier'] }}</p> }
-          </div>
-        </div>
-
         <div class="champ">
           <label class="etiquette" for="adresse">Adresse ou point de repère <span class="facultatif">(facultatif)</span></label>
-          <input id="adresse" class="controle" maxlength="255" placeholder="Ex. : en face de la pharmacie, carrefour Bambeto"
+          <input id="adresse" class="controle" maxlength="255" placeholder="Ex. : en face de la pharmacie, près du grand carrefour"
             [ngModel]="v.adresse" (ngModelChange)="maj('adresse', $event)" name="adresse" [attr.aria-invalid]="!!err['adresse']" />
           @if (err['adresse']) { <p class="erreur-champ" role="alert">{{ err['adresse'] }}</p> }
         </div>

@@ -45,7 +45,7 @@ def decouverte(request):
     base = request.build_absolute_uri('/api/open311/v2/')
     return json_open311({
         'changeset': MISE_A_JOUR,
-        'contact': "UrbanAlert, plateforme citoyenne de Conakry",
+        'contact': "UrbanAlert, plateforme citoyenne de Guinée",
         'key_service': "Aucune clé : export public en lecture seule.",
         'endpoints': [{
             'specification': 'http://wiki.open311.org/GeoReport_v2',
@@ -76,7 +76,9 @@ def services(request):
 
 def demande(s, request):
     photo = next(iter(s.photos.all()), None)
-    adresse = ', '.join(filter(None, [s.adresse_manuelle, s.quartier.nom, s.quartier.commune.nom, 'Conakry']))
+    commune = s.quartier.commune
+    region = commune.region.nom if commune.region.nom != commune.nom else ''
+    adresse = ', '.join(filter(None, [s.adresse_manuelle, s.quartier.nom, commune.nom, region, 'Guinée']))
     clos = s.statut.code in STATUTS_CLOS
     return {
         'service_request_id': str(s.pk),
@@ -101,7 +103,7 @@ def demande(s, request):
 
 def publics():
     return Signalement.objects.publics().select_related(
-        'statut', 'sous_categorie__categorie', 'quartier__commune',
+        'statut', 'sous_categorie__categorie', 'quartier__commune__region',
     ).prefetch_related('photos')
 
 

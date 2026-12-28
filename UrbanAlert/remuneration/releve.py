@@ -82,7 +82,7 @@ def generer_releve(utilisateur, annee, mois):
     elements = [
         Paragraph(f"Relevé de points : {periode}", titre),
         Paragraph(
-            f"UrbanAlert, Conakry. Compte <b>{escape(utilisateur.username)}</b>"
+            f"UrbanAlert, République de Guinée. Compte <b>{escape(utilisateur.username)}</b>"
             + (f", téléphone vérifié {telephone_masque(utilisateur.telephone)}" if utilisateur.telephone_verifie else '')
             + f". Édité le {date_courte(timezone.now())}.",
             sous_titre,

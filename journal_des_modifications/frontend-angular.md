@@ -121,8 +121,8 @@ enlevé de l'en-tête et de la barre de gestion).
 | `/signalements/:id` | Détail : photos avec agrandissement, **avant / après** une fois résolu, service chargé et échéance (badge « En retard »), bandeau « doublon de… », « Moi aussi, je l'ai vu » (pas pour l'auteur), partage, suivi des étapes, mini-carte (le lien « Ouvrir dans OpenStreetMap » a été retiré), discussion ; une fois résolu, **bloc « Est-ce vraiment réparé ? »** (trois étapes, oui / non, photo, étoiles pour l'auteur, ancre `#verification`, voir [reparation-confirmee.md](reparation-confirmee.md)) ; **lot 4 bis** : vidéo (publique, ou « Visible de vous et du service seulement » pour l'auteur), **« Réponse du service »** (ancre `#reponses`), **« Ce qui a causé ce dégât »** / « Le véhicule en cause » avec les étapes casseur-payeur (plaque et récit pour l'auteur seulement), pas de « vraiment réparé ? » pour une conduite dangereuse (voir [degats-et-conduites.md](degats-et-conduites.md)) |
 | `/signaler` | **Visiteurs et citoyens seulement** (un agent de service est renvoyé vers la gestion). Formulaire en 4 étapes (le problème, le lieu, les détails, vérification) : 9 catégories puis le type précis, **service destinataire et délai affichés**, **signalements semblables à moins de 100 m proposés** (bouton « Moi aussi »), avertissement pour les sujets sensibles non publiés ; plus de choix de priorité ni d'urgence ; description de 15 à 3 000 caractères ; brouillon conservé si on recharge la page, géolocalisation, jusqu'à 4 photos, barre de progression ; **lot 4 bis** : une vidéo (durée et poids vérifiés avant l'envoi, aperçu, « Retirer »), case **« Je sais ce qui a causé ce dégât »** (type de véhicule en boutons, plaque, date et heure, récit ; ouverte d'office et obligatoire pour une conduite dangereuse, qui exige aussi une vidéo ou une photo), lignes « Vidéo » et « Cause » au récapitulatif |
 | `/carte` | Carte plein écran avec filtres (panneau à gauche, boutons + et − en haut à droite pour ne pas le chevaucher) (statuts, urgences, catégories avec leur nombre) ; ne charge que la zone affichée et **regroupe les points** quand ils sont nombreux (pastille chiffrée, un clic zoome dessus) |
-| `/transparence` | Chiffres publics par service et par commune (30 jours, 3 mois, 12 mois, depuis le début), en cartes sur téléphone ; **faux « résolus »** démasqués par les habitants et **note** des auteurs, au global et par service ; bloc **« Argent versé aux citoyens »** (lot 4, simulé) : totaux, colonnes du montant versé chaque mois sur un an (mobile money et crédit en vert, dons en bleu rayé, montant au survol), cagnottes de quartier les plus soutenues ; bloc **« Dégâts causés par un véhicule »** (lot 4 bis) : « N dégâts réparés aux frais du responsable », dégâts dont la cause est connue, responsables identifiés, véhicules immobilisés, conduites dangereuses, barres par type de véhicule |
-| `/classement` | **Classement des citoyens** : filtres période (depuis le début, mois en cours), commune, quartier, service ; les 20 premiers (rang, podium, niveau avec la coche « signaleur vérifié », problèmes résolus, points), nombre de citoyens classés et portée, « Votre place », barème, niveaux avec conditions, bonus et avantages (« bientôt » pour ceux à venir). Voir [points-et-niveaux.md](points-et-niveaux.md) |
+| `/transparence` | Chiffres publics par service et par région, puis par commune dans une région (lot 11) (30 jours, 3 mois, 12 mois, depuis le début), en cartes sur téléphone ; **faux « résolus »** démasqués par les habitants et **note** des auteurs, au global et par service ; bloc **« Argent versé aux citoyens »** (lot 4, simulé) : totaux, colonnes du montant versé chaque mois sur un an (mobile money et crédit en vert, dons en bleu rayé, montant au survol), cagnottes de quartier les plus soutenues ; bloc **« Dégâts causés par un véhicule »** (lot 4 bis) : « N dégâts réparés aux frais du responsable », dégâts dont la cause est connue, responsables identifiés, véhicules immobilisés, conduites dangereuses, barres par type de véhicule |
+| `/classement` | **Classement des citoyens** : filtres période (depuis le début, mois en cours), région ou commune, quartier, service ; les 20 premiers (rang, podium, niveau avec la coche « signaleur vérifié », problèmes résolus, points), nombre de citoyens classés et portée, « Votre place », barème, niveaux avec conditions, bonus et avantages (« bientôt » pour ceux à venir). Voir [points-et-niveaux.md](points-et-niveaux.md) |
 | `/notifications` | Notifications du compte (aussi par la cloche de l'en-tête, rafraîchie chaque minute). **Une notification devient lue quand on l'ouvre**, et seulement ainsi : plus de « Tout marquer comme lu » ni de bouton « Marquer comme lue » ; un badge « N à lire » les compte |
 | `/portefeuille` | **Mon portefeuille** (citoyens, lot 4, simulé) : bandeau « Paiement simulé », montant disponible en GNF, barre des points (disponibles, en attente rayés, demandés, payés), conditions, **vérification du téléphone** (code dans une bulle « SMS simulé »), demande (curseur, quatre moyens en cartes, commune et quartier pour une cagnotte, fenêtre de confirmation), demande en cours avec **Annuler**, **relevés PDF** mensuels, historique. Lien dans le menu du compte, le menu mobile, le pied de page et « Mes points ». Voir [remuneration-simulee.md](remuneration-simulee.md) |
 | `/missions` | **Missions de la ville** (lot 5) : les trois étapes pour participer, onglets « En cours » / « Terminées », une carte par mission (service, jauge d'avancement, bonus, places, jours restants, code), carte des zones en **cercles** (pointillés une fois terminée, clic vers la fiche). Lien dans le menu principal, le menu mobile et le pied de page |
@@ -207,9 +207,9 @@ des travaux pour « résolu ».
   donc `strict-origin-when-cross-origin` (voir [securite.md](securite.md)).
   Mention obligatoire « © les contributeurs d'OpenStreetMap » sur la carte et
   dans le pied de page.
-- Lot 7 : on peut se déplacer sur **toute la Guinée** (zoom 7 au plus
-  loin), sans en sortir ; les signalements restent placés dans la zone de
-  Conakry. La carte fixe de l'accueil n'a pas de limite, pour décaler la
+- On peut se déplacer sur **toute la Guinée** (lot 7) et, depuis le lot 11,
+  signaler partout dans le pays. Zoom 6 au plus loin, pour voir le pays
+  entier sur un téléphone. La carte fixe de l'accueil n'a pas de limite, pour décaler la
   ville à droite du panneau jaune. La molette ne zoome qu'après un clic sur
   la carte, pour ne pas bloquer le défilement de la page.
 - Lot 7 : bouton **Plan / Satellite** en haut à droite des cartes
@@ -540,3 +540,24 @@ Détail dans [design-national.md](design-national.md).
 - **`pages/gestion/tournee.ts`** : sans dossier coché, la feuille de tournée
   affiche « Aucun dossier choisi » au lieu d'une page blanche.
 
+
+## 15. Lot 11 : les 8 régions (récapitulatif)
+
+Détail dans [regions.md](regions.md).
+
+- **`partage/carte-guinee.ts`** : les 8 chefs-lieux pulsent ; entrée
+  `regions` (chiffres de l'accueil) qui pose un lien vers
+  `/carte?region=…` sur chaque ville.
+- **`partage/guinee.ts`** : `enGuinee()`, le même contrôle que le serveur
+  (contour, 5 km de marge, îles de Loos).
+- **`partage/filtres.ts`** : menu unique « Région ou commune »
+  (`valeurLieu`, `lireLieu` : `r7` pour une région, `c12` pour une commune) ;
+  paramètre `region` dans l'adresse.
+- **`partage/carte.ts`** : `cadrer` accepte un rectangle (`limites`), marges
+  du panneau respectées, un clic de loin s'approche avant de poser le repère.
+- **`core/referentiel.ts`** : `regions`, `communesParRegion`,
+  `communeLaPlusProche`, `zoneRegion`, `zoneCommune`.
+- **Pages** : `signaler` (commune et quartier avant la carte, commune
+  proposée d'après le repère), `carte` (« Aller à »), `transparence`,
+  `classement`, `tableau-de-bord`, `statistiques`, `equipe`.
+- **Tests** : `partage/regions.spec.ts`, 7 tests.

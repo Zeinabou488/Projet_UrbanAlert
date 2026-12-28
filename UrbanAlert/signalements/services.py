@@ -116,7 +116,7 @@ def creer_signalement(request, form):
 
         categorie = signalement.sous_categorie.categorie
         notifier(
-            agents_du_service(categorie.pk), Notification.NOUVEAU,
+            agents_du_service(categorie.pk, signalement.quartier.commune.region_id), Notification.NOUVEAU,
             f"Nouveau signalement : « {signalement.titre[:80]} »",
             message=(
                 f"{signalement.sous_categorie.nom} — {signalement.quartier.nom}. "

@@ -14,7 +14,13 @@
 #   service (ibravoir, ibraeaup, ibraelec...), mot de passe 123456789 ;
 # - lot 6 : 2 ou 3 agents de terrain par service, même identifiant suivi
 #   d'un chiffre (ibravoir1, ibravoir2...), même mot de passe ;
-# - 52 citoyens : ibraa à ibraz puis ibraaa à ibraaz, mot de passe 1234.
+# - 52 citoyens à Conakry : ibraa à ibraz puis ibraaa à ibraaz, mot de
+#   passe 1234.
+# - lot 11, dans chacune des 7 autres régions : 12 à 18 citoyens
+#   (ibrakank1, ibrakank2... à Kankan ; codes boke, kind, mamo, labe, fara,
+#   kank, nzer) et un agent de terrain par service (ibravoirkank), mêmes
+#   mots de passe. Les habitants d'une région signalent, confirment et
+#   discutent dans leur région ; ses agents y traitent les dossiers.
 #
 # Les données suivent les règles du site : historique des statuts,
 # notifications, échéances, journal de modération, photo de fin de
@@ -119,12 +125,19 @@ CITOYENS = (
     [f'ibra{lettre}' for lettre in string.ascii_lowercase]
     + [f'ibraa{lettre}' for lettre in string.ascii_lowercase]
 )
+# Lot 11 : citoyens des autres régions, {région: [ibrakank1, ibrakank2...]}
+CAPITALE = 'Conakry'
+CITOYENS_REGIONS = {
+    region: [f'ibra{code}{i}' for i in range(1, nombre + 1)]
+    for region, (code, nombre, _) in textes.REGIONS.items()
+}
 
 # Période couverte : du 1er août à aujourd'hui (au plus tard le 31 décembre)
 DEBUT = datetime(2026, 8, 1)
 FIN_MAX = datetime(2026, 12, 31, 23, 59)
 
 SUPPLEMENT_MAX = 22       # signalements en plus du minimum, par service
+PART_REGION = 8           # lot 11 : Conakry reçoit 8 fois plus de signalements qu'une région moyenne
 PART_ANONYMES = 0.08
 PART_TRANSFERTS = 0.05    # envoyés au mauvais service, puis transférés
 PART_DOUBLONS = 0.03      # problème déjà signalé par quelqu'un d'autre
@@ -175,6 +188,23 @@ def identifiant_service(categorie):
         c for c in unicodedata.normalize('NFKD', nom.lower()) if c in string.ascii_lowercase
     )
     return 'ibra' + lettres[:4]
+
+
+def du_quartier(phrase, quartier):
+    """
+    « près du marché de {q} » avec le bon article : « du quartier Gare »,
+    « d'Aviation »... Les noms propres restent tels quels (« de Bordo »).
+    """
+    commun = any(re.match(rf'{re.escape(n)}(\s\d+|\s.*)?$', quartier) for n in textes.NOMS_COMMUNS)
+    if commun:
+        return phrase.replace('de {q}', 'du quartier {q}').format(q=quartier)
+    if unicodedata.normalize('NFKD', quartier)[0].upper() in 'AEIOU':
+        return phrase.replace('de {q}', "d'{q}").format(q=quartier)
+    return phrase.format(q=quartier)
+
+
+def region_de(quartier):
+    return quartier.commune.region.nom
 
 
 def fabriquer_video():
@@ -393,7 +423,8 @@ def simuler_missions(generateur):
                     mission=mission, utilisateur=u,
                     date_inscription=depart + (s.date_creation - depart) * hasard.uniform(0.1, 0.9),
                 )
-            libres = [u for u in generateur.citoyens if u.pk not in inscrits and u.date_joined < fin_envois]
+            voisins = generateur.habitants[generateur.region_mission(modele)]
+            libres = [u for u in voisins if u.pk not in inscrits and u.date_joined < fin_envois]
             for u in hasard.sample(libres, min(len(libres), hasard.randint(1, 4), mission.places - len(inscrits))):
                 depart = max(creation, u.date_joined)
                 inscrits[u.pk] = Participation(
@@ -612,13 +643,16 @@ def simuler_citoyens(generateur):
     Utilisateur.objects.filter(pk__in=[u.pk for u in masques]).update(profil_public=False)
 
     publics = list(
-        Signalement.objects.publics().select_related('quartier__commune', 'sous_categorie')
+        Signalement.objects.publics().select_related('quartier__commune__region', 'sous_categorie')
         .order_by('date_creation')
     )
     par_quartier = {}
     for s in publics:
         par_quartier.setdefault(s.quartier_id, []).append(s)
-    quartiers = list(Quartier.objects.select_related('commune'))
+    # Lot 11 : chacun s'abonne aux quartiers de sa région et suit ce qui s'y passe
+    quartiers = {}
+    for q in Quartier.objects.select_related('commune__region'):
+        quartiers.setdefault(region_de(q), []).append(q)
     frequents = {}
     for ligne in (
         Signalement.tous.filter(utilisateur__in=citoyens).values('utilisateur', 'quartier')
@@ -634,7 +668,7 @@ def simuler_citoyens(generateur):
         choix = []
         if frequents.get(u.pk):
             choix.append(frequents[u.pk])
-        voisins = [q.pk for q in quartiers if q.pk not in choix]
+        voisins = [q.pk for q in quartiers[generateur.regions[u.pk]] if q.pk not in choix]
         choix += hasard.sample(voisins, hasard.choice((0, 1, 1, 2)) + (1 if not choix else 0))
         for quartier_id in choix[:AlerteQuartier.MAXIMUM]:
             depuis = u.date_joined + timedelta(days=hasard.uniform(1, 20))
@@ -667,6 +701,7 @@ def simuler_citoyens(generateur):
         candidats = [
             s for s in ouverts_ou_recents
             if s.utilisateur_id != u.pk and (u.pk, s.pk) not in soutiens and s.date_creation > u.date_joined
+            and region_de(s.quartier) == generateur.regions[u.pk]
         ]
         for s in hasard.sample(candidats, min(len(candidats), hasard.randint(1, 4))):
             quand = s.date_creation + timedelta(hours=hasard.uniform(1, 96))
@@ -728,7 +763,10 @@ def simuler_administration(generateur):
     """
     hasard, fin = generateur.hasard, generateur.fin
     par_icone = {c.icone: c for c in generateur.categories}
-    publics = list(Signalement.objects.publics().filter(latitude__isnull=False).select_related('quartier'))
+    publics = list(
+        Signalement.objects.publics().filter(latitude__isnull=False)
+        .select_related('quartier__commune__region', 'sous_categorie')
+    )
     abonnes = {}
     for a in AlerteQuartier.objects.select_related('utilisateur'):
         abonnes.setdefault(a.quartier_id, []).append(a)
@@ -779,7 +817,14 @@ def simuler_administration(generateur):
         if categorie is None:
             continue
         chef = generateur.agents[categorie.pk]
-        lieux = [s for s in publics if s.sous_categorie.categorie_id == categorie.pk] or publics
+        region = modele.get('region', CAPITALE)
+        voisins = [s for s in publics if region_de(s.quartier) == region]
+        if not voisins:
+            continue
+        lieux = [s for s in voisins if s.sous_categorie.categorie_id == categorie.pk] or voisins
+        # Hors de Conakry : l'annonce concerne le chef-lieu, dont elle porte le nom
+        if region != CAPITALE:
+            lieux = [s for s in lieux if s.quartier.commune.nom == region] or lieux
         # De préférence là où des habitants suivent le quartier : ils reçoivent l'annonce
         lieux = [s for s in lieux if s.quartier_id in abonnes] or lieux
         repere = hasard.choice(lieux)
@@ -979,9 +1024,14 @@ class Generateur:
             CategorieProbleme.objects.prefetch_related('sous_categories').order_by('ordre', 'nom')
         )
         self.statuts = {s.code: s for s in StatutSignalement.objects.all()}
-        self.quartiers = {}
-        for quartier in Quartier.objects.select_related('commune').order_by('commune__nom', 'nom'):
+        self.quartiers, self.communes = {}, {}
+        for quartier in Quartier.objects.select_related('commune__region').order_by('commune__nom', 'nom'):
             self.quartiers.setdefault(quartier.commune.nom, []).append(quartier)
+            communes = self.communes.setdefault(region_de(quartier), [])
+            if quartier.commune.nom not in communes:
+                communes.append(quartier.commune.nom)
+        # Lot 11 : les régions de l'intérieur présentes dans la base
+        self.interieur = [r for r in textes.REGIONS if r in self.communes]
         if not self.categories or len(self.statuts) < 4 or not self.quartiers:
             raise CommandError(
                 "Catégories, statuts ou quartiers absents : lancez d'abord "
@@ -991,9 +1041,13 @@ class Generateur:
         self.noms_agents = {c.pk: identifiant_service(c) for c in self.categories}
         if len(set(self.noms_agents.values())) != len(self.noms_agents):
             raise CommandError("Deux services donnent le même identifiant d'agent.")
-        terrain = [f'{nom}{i}' for nom in self.noms_agents.values() for i in range(1, 4)]
+        terrain = [
+            f'{nom}{suffixe}' for nom in self.noms_agents.values()
+            for suffixe in (1, 2, 3, *(code for code, _, _ in textes.REGIONS.values()))
+        ]
+        habitants = [*CITOYENS, *(nom for noms in CITOYENS_REGIONS.values() for nom in noms)]
         pris = Utilisateur.objects.filter(
-            username__in=[*self.noms_agents.values(), *terrain, *CITOYENS]
+            username__in=[*self.noms_agents.values(), *terrain, *habitants]
         ).exclude(email__endswith='@' + DOMAINE_EMAIL)
         if pris.exists():
             noms = ', '.join(pris.values_list('username', flat=True)[:10])
@@ -1001,6 +1055,8 @@ class Generateur:
 
         # Part des signalements traités dans les délais, propre à chaque service
         self.profils = {c.pk: self.hasard.uniform(0.55, 0.9) for c in self.categories}
+        # Lot 11 : certaines régions tiennent mieux les délais que d'autres
+        self.rythmes = {CAPITALE: 1, **{r: self.hasard.uniform(0.75, 1.1) for r in textes.REGIONS}}
         # Lot 9 : une scène dessinée par type de problème, avant et réparée
         self.illustrations = Illustrations()
         self.notifications = []
@@ -1039,20 +1095,25 @@ class Generateur:
             for categorie in self.categories
         }
         # Agents de terrain (lot 6) : ibravoir1, ibravoir2...
-        quartiers = [q for liste in self.quartiers.values() for q in liste]
+        # Lot 11 : ceux-là travaillent à Conakry ; un agent de plus par région
+        quartiers = [q for commune in self.communes[CAPITALE] for q in self.quartiers[commune]]
         noms = [(p, n) for p in textes.PRENOMS_AGENTS for n in textes.NOMS_AGENTS]
         self.hasard.shuffle(noms)
         self.equipes = {}
         for categorie in self.categories:
             equipe = []
-            for i in range(1, self.hasard.choice((2, 3, 3)) + 1):
-                identifiant = f'{self.noms_agents[categorie.pk]}{i}'
+            postes = [(i, self.hasard.choice(quartiers)) for i in range(1, self.hasard.choice((2, 3, 3)) + 1)]
+            postes += [
+                (textes.REGIONS[region][0], self.hasard.choice(self.quartiers[region])) for region in self.interieur
+            ]
+            for suffixe, quartier in postes:
+                identifiant = f'{self.noms_agents[categorie.pk]}{suffixe}'
                 prenom, nom = noms.pop()
                 equipe.append(Utilisateur(
                     username=identifiant, email=f'{identifiant}@{DOMAINE_EMAIL}',
                     first_name=prenom, last_name=nom,
                     role=role_agent, service=categorie, password=mdp_agents,
-                    telephone=f'629{len(noms) % 1_000_000:06d}', quartier=self.hasard.choice(quartiers),
+                    telephone=f'629{len(noms) % 1_000_000:06d}', quartier=quartier,
                     email_verifie=True, recevoir_emails=False,
                     date_joined=arrivee_agents, date_creation=arrivee_agents,
                 ))
@@ -1060,9 +1121,16 @@ class Generateur:
 
         # Inscriptions étalées : une douzaine avant le 1er août, puis au fil des mois
         duree = (self.fin - self.debut).days
-        citoyens = []
-        for rang, nom in enumerate(CITOYENS):
-            if rang < 12:
+        citoyens, regions = [], {}
+        inscrits = [(rang, nom, CAPITALE, 12) for rang, nom in enumerate(CITOYENS)]
+        # Lot 11 : dans chaque région, la moitié des habitants inscrits dès le début
+        for region in self.interieur:
+            noms_region = CITOYENS_REGIONS[region]
+            inscrits += [(rang, nom, region, len(noms_region) // 2) for rang, nom in enumerate(noms_region)]
+        for rang, nom, region, premiers in inscrits:
+            regions[nom] = region
+            # Le compte vitrine est là dès le début : le temps de gagner des points
+            if rang < premiers or nom == COMPTE_VITRINE:
                 arrivee = self.debut - timedelta(days=self.hasard.uniform(1, 12))
             else:
                 arrivee = self.debut + timedelta(days=self.hasard.uniform(0, duree * 0.8))
@@ -1077,23 +1145,38 @@ class Generateur:
         self.citoyens = sorted(citoyens, key=lambda u: u.date_joined)
         # Quelques citoyens très actifs, beaucoup d'occasionnels ; lot 7 : le
         # compte vitrine parmi les plus actifs (portefeuille, badges, niveau)
-        melange = self.hasard.sample(citoyens, len(citoyens))
+        self.regions = {u.pk: regions[u.username] for u in citoyens}
+        self.habitants = {}
+        for u in self.citoyens:
+            self.habitants.setdefault(self.regions[u.pk], []).append(u)
+        capitale = [u for u in citoyens if self.regions[u.pk] == CAPITALE]
+        melange = self.hasard.sample(capitale, len(capitale))
         vitrine = next((u for u in melange if u.username == COMPTE_VITRINE), None)
         if vitrine:
             melange.remove(vitrine)
             melange.insert(1, vitrine)
         self.activite = {u.pk: 1 / (rang + 1) ** 0.8 for rang, u in enumerate(melange)}
+        for region in self.interieur:
+            voisins = self.hasard.sample(self.habitants[region], len(self.habitants[region]))
+            self.activite.update({u.pk: 1 / (rang + 1) ** 0.8 for rang, u in enumerate(voisins)})
         # Lot 7 : trois habitants qui contestent souvent (et se voient parfois
         # refuser leurs contestations) : de quoi montrer le « simple avis »
         self.contestataires = {u.pk for u in melange[6:9]}
 
-    def citoyen(self, avant, sauf=()):
-        """Un citoyen inscrit avant cette date (les plus actifs plus souvent)."""
+    def citoyen(self, avant, quartier, sauf=()):
+        """Un habitant de la région, inscrit avant cette date (les plus actifs plus souvent)."""
         exclus = {u.pk for u in sauf if u is not None}
-        inscrits = [u for u in self.citoyens if u.date_joined < avant and u.pk not in exclus]
+        inscrits = [
+            u for u in self.habitants[region_de(quartier)] if u.date_joined < avant and u.pk not in exclus
+        ]
         if not inscrits:
             return None
         return self.hasard.choices(inscrits, weights=[self.activite[u.pk] for u in inscrits])[0]
+
+    def equipe(self, plan, categorie=None):
+        """Les agents du service (celui du dossier par défaut) dans la région du dossier."""
+        region = region_de(plan.quartier)
+        return [a for a in self.equipes[(categorie or plan.categorie).pk] if region_de(a.quartier) == region]
 
     # ------------------------------------------
     # Signalements : contenu
@@ -1115,8 +1198,16 @@ class Generateur:
             if moment < self.fin:
                 return moment
 
-    def choisir_sous_categorie(self, categorie):
-        liste = list(categorie.sous_categories.all())
+    def choisir_sous_categorie(self, categorie, quartier):
+        # Pas d'érosion côtière à Kankan, pas de feux tricolores à Koubia
+        commune = quartier.commune.nom
+        capitale = region_de(quartier) == CAPITALE
+        exclus = set()
+        if not capitale and commune not in textes.COMMUNES_COTIERES:
+            exclus.update(textes.TYPES_COTIERS)
+        if not capitale and commune not in textes.REGIONS:
+            exclus.update(textes.TYPES_GRANDES_VILLES)
+        liste = [sc for sc in categorie.sous_categories.all() if sc.nom not in exclus]
         poids = [
             0.3 if sc.nom.startswith('Autre') else 0.4 if sc.sensible else 2.5 if sc.sans_reparation
             else 2 if rang < 3 or sc.nom in textes.DEGATS_TIERS else 1
@@ -1124,7 +1215,9 @@ class Generateur:
         ]
         return self.hasard.choices(liste, weights=poids)[0]
 
-    def position(self):
+    def position(self, region=CAPITALE):
+        if region != CAPITALE:
+            return self.position_region(region)
         communes = [c for c in textes.POIDS_COMMUNES if c in self.quartiers] or list(self.quartiers)
         commune = self.hasard.choices(
             communes, weights=[textes.POIDS_COMMUNES.get(c, 10) for c in communes]
@@ -1138,15 +1231,45 @@ class Generateur:
             self.coordonnee(longitude, 0.003),
         )
 
+    def position_region(self, region):
+        """Lot 11 : le chef-lieu une fois sur deux, sinon une autre commune de la région."""
+        autres = [c for c in self.communes[region] if c != region]
+        commune = region if not autres or self.hasard.random() < textes.PART_CHEF_LIEU else self.hasard.choice(autres)
+        quartier = self.hasard.choice(self.quartiers[commune])
+        latitude, longitude = self.centre_quartier(quartier)
+        return quartier, self.coordonnee(latitude, 0.0012), self.coordonnee(longitude, 0.0012)
+
+    def centre_quartier(self, quartier):
+        """
+        Position connue du quartier (OpenStreetMap), sinon un point autour du
+        centre de la commune, toujours le même pour un quartier donné (les
+        quartiers se répartissent en spirale régulière sur la ville).
+        """
+        commune = quartier.commune
+        connue = textes.POSITIONS_QUARTIERS.get(commune.nom, {}).get(quartier.nom)
+        if connue:
+            return connue
+        liste = self.quartiers[commune.nom]
+        rang = liste.index(quartier)
+        rayon = textes.RAYONS_VILLES.get(commune.nom, 1) * math.sqrt((rang + 0.5) / len(liste))
+        angle = rang * math.pi * (3 - math.sqrt(5))
+        latitude = float(commune.latitude) + rayon * math.cos(angle) / 111.32
+        longitude = float(commune.longitude) + rayon * math.sin(angle) / (
+            111.32 * math.cos(math.radians(float(commune.latitude)))
+        )
+        return latitude, longitude
+
     def coordonnee(self, valeur, ecart):
         return Decimal(f'{float(valeur) + self.hasard.uniform(-ecart, ecart):.6f}')
 
     def rediger(self, sous_categorie, categorie, quartier):
         if sous_categorie.nom.startswith('Autre'):
             probleme = self.hasard.choice(textes.AUTRES.get(categorie.nom, textes.AUTRES_PAR_DEFAUT))
+            if region_de(quartier) != CAPITALE and quartier.commune.nom not in textes.COMMUNES_COTIERES:
+                probleme = textes.AUTRES_INTERIEUR.get(probleme, probleme)
         else:
             probleme = re.sub(r'\s*\(.*\)\s*$', '', sous_categorie.nom)
-        lieu = self.hasard.choice(textes.LIEUX).format(q=quartier.nom)
+        lieu = du_quartier(self.hasard.choice(textes.LIEUX), quartier.nom)
         if self.hasard.random() < 0.2:
             titre = f"{quartier.nom} : {probleme[0].lower()}{probleme[1:]}"
         else:
@@ -1157,6 +1280,10 @@ class Generateur:
             self.hasard.choice(textes.IMPACTS.get(categorie.nom, textes.IMPACTS_PAR_DEFAUT)),
             self.hasard.choice(textes.DEMANDES),
         ]))
+        if region_de(quartier) != CAPITALE:
+            description = description.replace(
+                textes.HOPITAL_DE_CONAKRY, f"l'hôpital régional de {region_de(quartier)}"
+            )
         adresse = lieu[0].upper() + lieu[1:] if self.hasard.random() < 0.6 else None
         return titre[:200], description, adresse
 
@@ -1171,6 +1298,11 @@ class Generateur:
                 self.planifier(categorie)
                 for _ in range(self.par_service + self.hasard.randint(0, SUPPLEMENT_MAX))
             ]
+            # Lot 11 : puis chaque région, selon son poids
+            for region in self.interieur:
+                poids = textes.REGIONS[region][2]
+                nombre = max(1, round(self.par_service / PART_REGION * poids + self.hasard.uniform(-1, 1.5)))
+                du_service += [self.planifier(categorie, region=region) for _ in range(nombre)]
             du_service += self.planifier_missions(categorie)
             for plan in du_service:
                 self.planifier_interactions(plan)
@@ -1194,28 +1326,28 @@ class Generateur:
         """
         libres = sorted(
             (p for p in plans if p.statut == STATUT_EN_ATTENTE and not p.rejet and not p.pris_par
-             and not p.propose_a and not p.refuse_par and self.equipes[p.categorie.pk]),
+             and not p.propose_a and not p.refuse_par and self.equipe(p)),
             key=lambda p: p.depart,
         )
         if not any(p.propose_a for p in plans) and libres:
             plan = libres.pop()
-            plan.propose_a = self.equipes[plan.categorie.pk][0]
+            plan.propose_a = self.equipe(plan)[0]
             plan.propose_le = plan.depart + (self.fin - plan.depart) * 0.5
         if not any(p.refuse_par for p in plans) and libres:
             plan = libres.pop()
-            plan.refuse_par = self.equipes[plan.categorie.pk][-1]
+            plan.refuse_par = self.equipe(plan)[-1]
             plan.propose_le = plan.depart + (self.fin - plan.depart) * 0.3
             plan.refuse_le = plan.depart + (self.fin - plan.depart) * 0.6
             plan.motif_refus = textes.MOTIFS_REFUS[0]
 
-    def planifier(self, categorie, envoi=None):
+    def planifier(self, categorie, envoi=None, region=CAPITALE):
         if envoi:
             sous_categorie, creation, (quartier, latitude, longitude), auteur = envoi
         else:
-            sous_categorie = self.choisir_sous_categorie(categorie)
+            quartier, latitude, longitude = self.position(region)
+            sous_categorie = self.choisir_sous_categorie(categorie, quartier)
             creation = self.date_creation(categorie)
-            quartier, latitude, longitude = self.position()
-            auteur = None if self.hasard.random() < PART_ANONYMES else self.citoyen(creation)
+            auteur = None if self.hasard.random() < PART_ANONYMES else self.citoyen(creation, quartier)
         titre, description, adresse = self.rediger(sous_categorie, categorie, quartier)
         plan = Plan(
             categorie=categorie, sous_categorie=sous_categorie, auteur=auteur,
@@ -1241,6 +1373,10 @@ class Generateur:
             return timezone.make_aware(datetime(2027 if mois < 8 else 2026, mois, j, heure, minute, seconde))
         return jour(modele['debut'], 9), jour(modele['limite'], 23, 59, 59)
 
+    def region_mission(self, modele):
+        """Région d'une mission, d'après sa commune (Conakry si elle est inconnue)."""
+        return next((r for r, communes in self.communes.items() if modele['commune'] in communes), CAPITALE)
+
     def planifier_missions(self, categorie):
         """
         Pour chaque mission du service (_textes_demo.MISSIONS) : quelques
@@ -1257,7 +1393,7 @@ class Generateur:
                 continue
             part = (arrivee - depart) / (limite - depart)
             types = [sc for sc in categorie.sous_categories.all() if sc.nom in modele['types']]
-            inscrits = [u for u in self.citoyens if u.date_joined < debut]
+            inscrits = [u for u in self.habitants[self.region_mission(modele)] if u.date_joined < debut]
             equipe = hasard.sample(inscrits, min(len(inscrits), hasard.randint(4, 8)))
             for _ in range(round(modele['envois'] * part)):
                 creation = depart + (arrivee - depart) * hasard.random()
@@ -1271,15 +1407,23 @@ class Generateur:
 
     def position_dans(self, modele):
         """Un point au hasard dans le cercle de la mission (85 % du rayon), dans un quartier de la commune."""
+        if self.region_mission(modele) != CAPITALE:
+            # Lot 11 : le quartier dont le centre est le plus près du point
+            point = self.point_du_cercle(modele)
+            quartier = min(
+                self.quartiers[modele['commune']],
+                key=lambda q: math.dist(self.centre_quartier(q), (float(point[0]), float(point[1]))),
+            )
+            return quartier, *point
+        return self.hasard.choice(self.quartiers[modele['commune']]), *self.point_du_cercle(modele)
+
+    def point_du_cercle(self, modele):
         latitude, longitude = modele['centre']
         distance = modele['rayon_m'] * 0.85 * math.sqrt(self.hasard.random())
         angle = self.hasard.uniform(0, 2 * math.pi)
         dlat = distance * math.cos(angle) / 111320
         dlng = distance * math.sin(angle) / (111320 * math.cos(math.radians(latitude)))
-        return (
-            self.hasard.choice(self.quartiers[modele['commune']]),
-            Decimal(f'{latitude + dlat:.6f}'), Decimal(f'{longitude + dlng:.6f}'),
-        )
+        return Decimal(f'{latitude + dlat:.6f}'), Decimal(f'{longitude + dlng:.6f}')
 
     # ------------------------------------------
     # Lot 4 bis : dégâts causés par un tiers, conduites dangereuses
@@ -1296,7 +1440,7 @@ class Generateur:
         hasard = self.hasard
         if plan.conduite:
             titre, vehicules, description = hasard.choice(textes.CONDUITES)
-            lieu = hasard.choice(textes.LIEUX).format(q=plan.quartier.nom)
+            lieu = du_quartier(hasard.choice(textes.LIEUX), plan.quartier.nom)
             plan.titre = f"{titre} {lieu}"[:200]
             plan.description = description.format(lieu=lieu)
             vehicule, recit = hasard.choice(vehicules), ''
@@ -1391,7 +1535,7 @@ class Generateur:
                 plan.motif_rejet = hasard.choice(textes.MOTIFS_REJET)
                 return
 
-        dans_les_delais = hasard.random() < self.profils[plan.categorie.pk]
+        dans_les_delais = hasard.random() < self.profils[plan.categorie.pk] * self.rythmes[region_de(plan.quartier)]
         facteur = hasard.uniform(0.15, 0.95) if dans_les_delais else hasard.uniform(1.05, 2.2)
         duree = max(delai * facteur, timedelta(hours=4))
         prise = heure_ouvree(plan.depart + duree * hasard.uniform(0.05, 0.35))
@@ -1420,7 +1564,7 @@ class Generateur:
         """
         hasard = self.hasard
         plan.executant = self.agents[plan.categorie.pk]
-        equipe = self.equipes[plan.categorie.pk]
+        equipe = self.equipe(plan)
         if plan.rejet or not equipe:
             return
         premiere = plan.prise_en_charge or plan.faux_resolu or plan.resolution
@@ -1468,7 +1612,7 @@ class Generateur:
             return
         hasard = self.hasard
         debut = max(plan.depart + timedelta(minutes=2), plan.pris_le - timedelta(minutes=hasard.uniform(15, 300)))
-        autres = [a for a in self.equipes[plan.categorie.pk] if a.pk != plan.pris_par.pk]
+        autres = [a for a in self.equipe(plan) if a.pk != plan.pris_par.pk]
         if autres and hasard.random() < textes.PART_REFUS_AVANT_ACCEPTATION:
             ecart = plan.pris_le - debut
             plan.refus_avant = hasard.choice(autres)
@@ -1487,7 +1631,7 @@ class Generateur:
         fin = plan.cloture or self.fin
         if fin - depart < timedelta(hours=1):
             return
-        auteurs = [plan.pris_par] if plan.pris_par else list(self.equipes[plan.categorie.pk])
+        auteurs = [plan.pris_par] if plan.pris_par else self.equipe(plan)
         for texte in hasard.sample(textes.NOTES_INTERNES, hasard.choice((1, 1, 2))):
             auteur = hasard.choice(auteurs) if hasard.random() < 0.8 else self.agents[plan.categorie.pk]
             plan.notes.append((auteur, depart + (fin - depart) * hasard.uniform(0.05, 0.9), texte))
@@ -1539,7 +1683,9 @@ class Generateur:
             marquage = heure_ouvree(creation + timedelta(hours=hasard.uniform(1, 36)))
             if marquage >= self.fin or marquage >= (original.resolution or self.fin):
                 continue
-            auteur = None if hasard.random() < PART_ANONYMES else self.citoyen(creation, sauf=[original.auteur])
+            auteur = None if hasard.random() < PART_ANONYMES else self.citoyen(
+                creation, original.quartier, sauf=[original.auteur],
+            )
             titre, description, adresse = self.rediger(original.sous_categorie, categorie, original.quartier)
             plan = Plan(
                 categorie=categorie, sous_categorie=original.sous_categorie, auteur=auteur,
@@ -1574,7 +1720,7 @@ class Generateur:
         deja = [plan.auteur]
         for _ in range(nombre):
             moment = plan.creation + timedelta(hours=hasard.expovariate(1 / 48))
-            votant = self.citoyen(moment, sauf=deja) if moment < fin else None
+            votant = self.citoyen(moment, plan.quartier, sauf=deja) if moment < fin else None
             if votant:
                 deja.append(votant)
                 plan.votes.append((votant, moment))
@@ -1582,12 +1728,12 @@ class Generateur:
         if hasard.random() < 0.15:
             for _ in range(hasard.randint(1, 2)):
                 moment = plan.creation + timedelta(hours=hasard.uniform(1, 240))
-                auteur = self.citoyen(moment) if moment < fin else None
+                auteur = self.citoyen(moment, plan.quartier) if moment < fin else None
                 if auteur:
                     plan.commentaires.append((auteur, moment, hasard.choice(textes.COMMENTAIRES_SOUTIEN)))
         if plan.resolution and hasard.random() < 0.35:
             moment = plan.resolution + timedelta(hours=hasard.uniform(2, 72))
-            auteur = (plan.auteur or self.citoyen(moment)) if moment < self.fin else None
+            auteur = (plan.auteur or self.citoyen(moment, plan.quartier)) if moment < self.fin else None
             if auteur:
                 plan.commentaires.append((auteur, moment, hasard.choice(textes.COMMENTAIRES_RESOLU)))
         if plan.auteur and plan.alerte_retard and not plan.resolution and hasard.random() < 0.4:
@@ -1624,7 +1770,7 @@ class Generateur:
         for role, texte in messages:
             if role not in roles or roles[role] is None:
                 deja = [u for u in roles.values() if u is not None]
-                roles[role] = self.citoyen(moment, sauf=deja)
+                roles[role] = self.citoyen(moment, plan.quartier, sauf=deja)
             personne = roles[role]
             if personne is not None:
                 plan.commentaires.append((personne, moment, texte.format(quartier=plan.quartier.nom)))
@@ -1943,7 +2089,7 @@ class Generateur:
         categorie_arrivee = plan.categorie_initiale if plan.transfert else plan.categorie
         echeance_arrivee = plan.creation + timedelta(days=arrivee.delai_jours)
         self.notifier(
-            [self.agents[categorie_arrivee.pk], *self.equipes[categorie_arrivee.pk]], Notification.NOUVEAU,
+            [self.agents[categorie_arrivee.pk], *self.equipe(plan, categorie_arrivee)], Notification.NOUVEAU,
             f"Nouveau signalement : « {titre} »",
             f"{arrivee.nom} — {plan.quartier.nom}. "
             f"À traiter avant le {timezone.localtime(echeance_arrivee):%d/%m/%Y}.",
@@ -1959,7 +2105,7 @@ class Generateur:
                 plan.transfert,
             )
             self.notifier(
-                [agent, *self.equipes[plan.categorie.pk]], Notification.TRANSFERT,
+                [agent, *self.equipe(plan)], Notification.TRANSFERT,
                 f"Signalement transféré à votre service : « {titre} »",
                 f"Transféré par {ancien_service}. {plan.motif_transfert}",
                 signalement, plan.transfert, gestion=True,
@@ -2118,7 +2264,7 @@ class Generateur:
         if plan.alerte_retard:
             jours = (plan.alerte_retard - plan.echeance).days
             self.notifier(
-                [agent, plan.pris_par] if plan.pris_par else [agent, *self.equipes[plan.categorie.pk]],
+                [agent, plan.pris_par] if plan.pris_par else [agent, *self.equipe(plan)],
                 Notification.RETARD, f"En retard : « {titre} »",
                 f"Délai cible dépassé depuis {jours} jour{'s' if jours > 1 else ''} "
                 f"({plan.sous_categorie.nom}, {plan.quartier.nom}).",
@@ -2358,3 +2504,14 @@ class Command(BaseCommand):
             f"{sum(len(e) for e in generateur.equipes.values())} agents (mot de passe {MOT_DE_PASSE_AGENTS}), "
             f"{len(CITOYENS)} citoyens ibraa à ibraaz (mot de passe {MOT_DE_PASSE_CITOYENS})."
         ))
+        # Lot 11 : ce qu'il y a dans chaque région
+        for region in [CAPITALE, *generateur.interieur]:
+            de_la_region = [p for p in plans if region_de(p.quartier) == region]
+            resolus = sum(p.statut == STATUT_RESOLU for p in de_la_region)
+            agents = sum(region_de(a.quartier) == region for e in generateur.equipes.values() for a in e)
+            noms = [u.username for u in generateur.habitants[region]]
+            exemple = 'ibraa à ibraaz' if region == CAPITALE else f'{CITOYENS_REGIONS[region][0]} à {CITOYENS_REGIONS[region][-1]}'
+            self.stdout.write(
+                f"Région de {region} : {len(noms)} citoyens ({exemple}), {agents} agents, "
+                f"{len(de_la_region)} signalements dont {resolus} résolus."
+            )

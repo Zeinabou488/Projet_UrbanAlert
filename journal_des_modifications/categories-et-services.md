@@ -350,8 +350,8 @@ Page publique **Transparence** (lien dans le menu), sur 30 jours, 3 mois,
 - **par service** : signalés, résolus, délai moyen, dans les délais, en
   retard, faux « résolus », note des habitants (voir
   [reparation-confirmee.md](reparation-confirmee.md)) ;
-- **par commune** : mêmes chiffres, avec un lien vers les signalements de la
-  commune.
+- **par région** (lot 11) : les 8 régions, puis les communes de celle
+  choisie, avec un lien vers leurs signalements.
 
 Les signalements rejetés n'y sont pas comptés. Les sensibles comptent dans les
 totaux (le service doit en rendre compte) mais ne sont jamais détaillés.

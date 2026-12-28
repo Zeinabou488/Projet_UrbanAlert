@@ -9,6 +9,6 @@ export class TitreUrbanAlert extends TitleStrategy {
 
   override updateTitle(etat: RouterStateSnapshot): void {
     const page = this.buildTitle(etat);
-    this.titre.setTitle(page ? `${page} · UrbanAlert` : 'UrbanAlert — Signalez les problèmes urbains à Conakry');
+    this.titre.setTitle(page ? `${page} · UrbanAlert` : 'UrbanAlert — Signalez les problèmes urbains en Guinée');
   }
 }

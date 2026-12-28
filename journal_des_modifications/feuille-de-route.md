@@ -19,7 +19,7 @@ dossier de présentation, pour personne, tant que l'outil n'est pas sûr.
 
 ## Ordre de travail validé
 
-Lots 1 à 10 (faits).
+Lots 1 à 10 (faits), lot 11 (à l'essai).
 
 | Lot | Contenu | État |
 |---|---|---|
@@ -35,6 +35,7 @@ Lots 1 à 10 (faits).
 | 8 | Administration : page Services (créer un service, types proposés ou non), annonces de travaux, journal complet et résumé de la veille, barème des points daté, carte de chaleur et palmarès des quartiers, export Open311 | ✅ Fusionné dans `main` (pull request #17), le 23 décembre 2026. Détail : [administration.md](administration.md) |
 | 9 | Design : illustrations dessinées par type de problème, « Tous les types » pour un agent, périodes rapides et calendrier, file Confort / Compact, mini-carte des dossiers ouverts | ✅ Fusionné dans `main` (pull request #18), le 23 décembre 2026. Détail : [design.md](design.md) |
 | 10 | Design national : accueil de la maquette « plateforme nationale » à l'identique, couleurs du drapeau, en-tête flottant, bandeau nuit sur toutes les pages publiques, barre de gestion nuit, bande du drapeau au fond du pied de page | ✅ Fusionné dans `main` (pull request #19), le 28 décembre 2026. Détail : [design-national.md](design-national.md) |
+| 11 | Les 8 régions de Guinée : carte de l'accueil où chaque région clignote, signaler dans tout le pays, filtres et chiffres par région, agents par région, données de test dans chaque région | À l'essai sur le serveur 8002, le 28 décembre 2026. Détail : [regions.md](regions.md) |
 
 ## Règle générale sur les points (décidée par Ibrahima)
 
@@ -313,6 +314,22 @@ Ibrahima a préféré le design de la maquette « plateforme nationale » :
 Essayé sur un serveur à part (port 8002), puis validé par Ibrahima le
 28 décembre 2026. **Le serveur d'essai reste** : les modifications y passent
 d'abord, puis vont sur le serveur de base quand elles sont validées.
+
+## Lot 11 : les 8 régions de Guinée
+
+Demandé le 28 décembre 2026 ; détail dans [regions.md](regions.md). À
+l'essai sur le serveur 8002, en attente de la validation d'Ibrahima.
+
+- **la carte de l'accueil** : les 8 régions clignotent, chacune ouvre sa
+  carte ;
+- **signaler partout en Guinée** : 38 communes urbaines, 707 quartiers ;
+- **filtrer et comparer par région** : liste, cartes, transparence,
+  classement, tableau de bord, statistiques, rapport PDF ;
+- **agents prévenus dans leur région**, et proposés en premier ;
+- **données de test** : 12 à 18 citoyens par région de l'intérieur.
+
+À décider ensuite : un agent doit-il voir les dossiers des autres régions ?
+Faut-il ajouter les communes rurales ?
 
 ## Questions répondues (19 décembre 2026)
 

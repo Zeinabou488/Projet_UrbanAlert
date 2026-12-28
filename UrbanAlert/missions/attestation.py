@@ -68,12 +68,12 @@ def generer_attestation(utilisateur, certification):
     largeur = A4[0] - 4.4 * cm
     elements = [
         Paragraph("Attestation d'engagement citoyen", titre),
-        Paragraph(f"UrbanAlert, Conakry. Attestation n° <b>{escape(certification.numero)}</b>", sous_titre),
+        Paragraph(f"UrbanAlert, République de Guinée. Attestation n° <b>{escape(certification.numero)}</b>", sous_titre),
         Spacer(1, 18),
         Paragraph(
             f"UrbanAlert atteste que <b>{escape(nom_affiche(utilisateur))}</b> est <b>signaleur certifié</b> "
-            f"depuis le {date_longue(certification.certifie_le)}. Ses signalements aident les services de la "
-            "ville de Conakry à repérer et à réparer les problèmes du quotidien.",
+            f"depuis le {date_longue(certification.certifie_le)}. Ses signalements aident les services de "
+            "sa ville à repérer et à réparer les problèmes du quotidien.",
             corps,
         ),
         Paragraph("Son engagement en chiffres", section),
@@ -83,7 +83,7 @@ def generer_attestation(utilisateur, certification):
         ['Problèmes résolus grâce à ses signalements', str(c['resolus'])],
         ['Fiabilité (signalements fondés)', f"{fiabilite_actuelle(utilisateur)} %"],
         ['Signalements envoyés', str(c['envoyes'])],
-        ['Communes de Conakry couvertes', str(c['communes'])],
+        ['Communes couvertes', str(c['communes'])],
         ['Services aidés', str(c['services'])],
         ['Missions suivies', str(c['missions'])],
         ['Signalements validés pour une mission', str(c['valides'])],

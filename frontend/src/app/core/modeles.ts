@@ -183,6 +183,7 @@ export interface LigneClassement {
 export type PeriodeClassement = 'tout' | 'mois';
 
 export interface FiltresClassement {
+  region: number | null;
   commune: number | null;
   quartier: number | null;
   service: number | null;
@@ -258,8 +259,30 @@ export interface UtilisateurGestion extends Utilisateur {
 
 // --- Référentiel ---
 
+/** Lot 11 : une des 8 régions, à la position de son chef-lieu */
+export interface Region extends Lieu {
+  lat: number;
+  lng: number;
+}
+
+/** Région avec ses signalements publics (carte de l'accueil) */
+export interface RegionChiffres extends Region {
+  nb: number;
+  ouverts: number;
+}
+
+export interface CommuneReferentiel extends Lieu {
+  /** Numéro de sa région */
+  region: number;
+  lat: number;
+  lng: number;
+  quartiers: Lieu[];
+}
+
 export interface Referentiel {
-  communes: (Lieu & { quartiers: Lieu[] })[];
+  regions: Region[];
+  /** Rangées par région, Conakry d'abord */
+  communes: CommuneReferentiel[];
   categories: (Categorie & { description: string; sous_categories: SousCategorie[] })[];
   statuts: Statut[];
   priorites: Priorite[];
@@ -343,6 +366,7 @@ export interface ResumeSignalement {
   urgence: boolean;
   categorie: Categorie;
   sous_categorie: Lieu & { sensible: boolean; sans_reparation: boolean };
+  region: Lieu;
   commune: Lieu;
   quartier: Lieu;
   adresse: string;
@@ -561,6 +585,10 @@ export interface AgentCharge extends MembreService {
   /** Dossiers proposés, en attente de sa réponse */
   proposes: number;
   moins_charge: boolean;
+  /** Lot 11 : région de son secteur (null : secteur non renseigné) */
+  region: string | null;
+  /** Pour un dossier : l'agent travaille dans la même région */
+  meme_region: boolean;
 }
 
 export interface PriseEnCharge extends MembreService {
@@ -640,7 +668,7 @@ export interface MembreEquipe extends MembreService {
   est_agent: boolean;
   telephone: string;
   email: string;
-  quartier: (Lieu & { commune: string }) | null;
+  quartier: (Lieu & { commune: string; region: string }) | null;
   est_actif: boolean;
   mot_de_passe_provisoire: boolean;
   derniere_connexion: string | null;
@@ -786,6 +814,8 @@ export interface Page<T> {
 }
 
 export interface Filtres {
+  /** Lot 11 : une des 8 régions */
+  region?: string | number | null;
   commune?: string | number | null;
   /** Lot 7 : un quartier, et « près de moi » (position + rayon en mètres) */
   quartier?: string | number | null;
@@ -823,6 +853,9 @@ export interface Accueil {
   a_la_une: ResumeSignalement[];
   derniers_resolus: ResumeSignalement[];
   par_categorie: (Categorie & { nb: number })[];
+  /** Lot 11 : les 8 régions, et les derniers signalements de chacune */
+  par_region: RegionChiffres[];
+  en_direct: ResumeSignalement[];
 }
 
 export interface CompteursStatuts {
@@ -867,7 +900,10 @@ export interface AvisHabitants {
 export interface Transparence {
   periode: '30' | '90' | '365' | 'tout';
   global: Indicateurs & AvisHabitants;
-  communes: (Lieu & Indicateurs)[];
+  /** Lot 11 : région regardée (null : tout le pays), et les 8 à comparer */
+  region: Region | null;
+  regions: (Region & Indicateurs)[];
+  communes: (Lieu & { region: number } & Indicateurs)[];
   services: (Categorie & Indicateurs & AvisHabitants)[];
   /** Paiements (simulés) versés aux citoyens, toutes périodes */
   remuneration: BilanRemuneration;
@@ -913,7 +949,8 @@ export interface TableauDeBord {
   /** Résolutions contestées par un habitant, à trancher */
   contestations: SignalementGestion[];
   derniers: SignalementGestion[];
-  par_commune: (Lieu & { nb: number })[];
+  par_region: (Region & { nb: number })[];
+  par_commune: (Lieu & { region: number; nb: number })[];
   journal: EntreeJournal[];
   /** Administrateur général : les 9 services */
   services?: (Categorie & Indicateurs & { agents: number })[];
@@ -988,7 +1025,8 @@ export interface Statistiques {
   /** Par catégorie (administrateur) ou par sous-catégorie (service) */
   repartition_par: 'categorie' | 'sous_categorie';
   par_categorie: (Categorie & { nb: number })[];
-  par_commune: (Lieu & { nb: number; resolus: number; taux_resolution: number; en_retard: number })[];
+  par_region: (Region & { nb: number; resolus: number; taux_resolution: number; en_retard: number })[];
+  par_commune: (Lieu & { region: number; nb: number; resolus: number; taux_resolution: number; en_retard: number })[];
   par_priorite: (Priorite & { nb: number })[];
   mensuel: { mois: string; libelle: string; nb: number; resolus: number }[];
   plus_confirmes: ResumeSignalement[];

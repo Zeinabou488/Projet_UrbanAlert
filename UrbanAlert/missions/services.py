@@ -31,12 +31,13 @@ from django.db.models import Count, Q, Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
+from localisation.zones import dans_guinee
 from moderation.services import ActionInterdite, ActionRefusee, journaliser
 from notifications.models import Notification
 from notifications.services import administrateurs, notifier
 from points.services import ajuster as ajuster_points
 from points.services import fiabilite, gagne_des_points, niveau_de
-from signalements.models import STATUT_REJETE, CategorieProbleme, SousCategorie, dans_conakry
+from signalements.models import STATUT_REJETE, CategorieProbleme, SousCategorie
 
 from .models import (
     BONUS_MAX,
@@ -419,8 +420,8 @@ def creer_mission(valeurs, auteur):
 
     latitude = lire_decimal(valeurs.get('latitude'), 'latitude')
     longitude = lire_decimal(valeurs.get('longitude'), 'longitude')
-    if not dans_conakry(latitude, longitude):
-        raise ActionRefusee("Placez le centre de la zone dans Conakry.")
+    if not dans_guinee(latitude, longitude):
+        raise ActionRefusee("Placez le centre de la zone en Guinée.")
     rayon = lire_entier(valeurs.get('rayon_m'), 'rayon', RAYON_MIN_M, RAYON_MAX_M)
     bonus = lire_entier(valeurs.get('bonus'), 'bonus', BONUS_MIN, BONUS_MAX)
     places = lire_entier(valeurs.get('places'), 'places', 1, PLACES_MAX)

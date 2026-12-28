@@ -518,7 +518,7 @@ def transferer(signalement, sous_categorie_id, motif, admin):
 
         if change_de_service:
             notifier(
-                agents_du_service(nouvelle.categorie_id), Notification.TRANSFERT,
+                agents_du_service(nouvelle.categorie_id, signalement.quartier.commune.region_id), Notification.TRANSFERT,
                 f"Signalement transféré à votre service : « {signalement.titre[:80]} »",
                 message=f"Transféré par {ancienne.categorie.service or ancienne.categorie.nom}. {motif}",
                 signalement=signalement, lien=lien_signalement(signalement, gestion=True),

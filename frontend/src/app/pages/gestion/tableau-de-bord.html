@@ -5,7 +5,7 @@
       @if (session.service(); as service) {
         Signalements du <strong>{{ service | service }}</strong> ({{ service.nom }}).
       } @else {
-        Vue d'ensemble des services de la ville de Conakry.
+        Vue d'ensemble des services dans les 8 régions du pays.
       }
     </p>
   </div>
@@ -322,13 +322,13 @@
       </section>
 
       <section class="panneau" aria-labelledby="titre-communes">
-        <div class="panneau-titre"><h2 id="titre-communes">Par commune</h2></div>
+        <div class="panneau-titre"><h2 id="titre-communes">Par région</h2></div>
         <ul class="barres panneau-pad">
-          @for (c of d.par_commune; track c.id) {
+          @for (r of d.par_region; track r.id) {
             <li>
-              <span class="nom">{{ c.nom }}</span>
-              <span class="piste"><span [style.width.%]="(c.nb / maxCommune()) * 100"></span></span>
-              <strong class="chiffres">{{ c.nb }}</strong>
+              <a class="nom" routerLink="/gestion/signalements" [queryParams]="{ region: r.id }">{{ r.nom }}</a>
+              <span class="piste"><span [style.width.%]="(r.nb / maxRegion()) * 100"></span></span>
+              <strong class="chiffres">{{ r.nb }}</strong>
             </li>
           }
         </ul>

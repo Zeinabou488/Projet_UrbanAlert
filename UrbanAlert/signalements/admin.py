@@ -81,7 +81,7 @@ class SignalementAdmin(admin.ModelAdmin):
         CorbeilleFilter,
         'statut', 'priorite', 'est_urgence',
         'est_anonyme', 'sous_categorie__categorie',
-        'quartier__commune'
+        'quartier__commune__region'
     ]
     search_fields = ['titre', 'description']
     readonly_fields = ['date_creation', 'date_resolution', 'date_modification', 'date_suppression']

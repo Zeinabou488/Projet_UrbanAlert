@@ -24,7 +24,7 @@ import { DateLonguePipe, TempsRelatifPipe, NomServicePipe } from '../../partage/
           @if (session.service(); as service) {
             Une synthèse imprimable de l'activité du {{ service | service }} : volumes, délais, retards.
           } @else {
-            Une synthèse imprimable de l'activité de toute la ville, tous services confondus.
+            Une synthèse imprimable de l'activité de tout le pays, tous services confondus.
           }
         </p>
       </div>
@@ -104,7 +104,7 @@ export class PageRapports {
 
   protected readonly types = [
     { code: 'hebdomadaire', titre: 'Rapport hebdomadaire', texte: 'Les 7 derniers jours : nouveaux signalements, résolutions, urgences.', icone: 'calendrier' },
-    { code: 'mensuel', titre: 'Rapport mensuel', texte: 'Les 30 derniers jours, avec la répartition par catégorie et par commune.', icone: 'graphique' },
+    { code: 'mensuel', titre: 'Rapport mensuel', texte: 'Les 30 derniers jours, avec la répartition par catégorie, par région et par commune.', icone: 'graphique' },
   ];
 
   constructor() {

@@ -10,11 +10,12 @@ import { ParamMap } from '@angular/router';
 import { Filtres } from '../core/modeles';
 import { ReferentielStore } from '../core/referentiel';
 import { Session } from '../core/session';
+import { enGuinee } from './guinee';
 import { Icone } from './icone';
 import { ChoixPeriode } from './periode';
 
 const CLES = [
-  'commune', 'quartier', 'lat', 'lng', 'rayon', 'categorie', 'sous_categorie', 'statut', 'priorite', 'urgence', 'retard', 'perimetre', 'dossier', 'date_debut', 'date_fin', 'recherche', 'tri', 'page',
+  'region', 'commune', 'quartier', 'lat', 'lng', 'rayon', 'categorie', 'sous_categorie', 'statut', 'priorite', 'urgence', 'retard', 'perimetre', 'dossier', 'date_debut', 'date_fin', 'recherche', 'tri', 'page',
 ] as const;
 
 /** Lot 7 : rayons de « près de moi » (Q10) */
@@ -23,6 +24,19 @@ export const RAYONS_PRES = [
   { valeur: 500, libelle: '500 m' },
   { valeur: 1000, libelle: '1 km' },
 ];
+
+/**
+ * Lot 11 : un seul menu pour le lieu, régions et communes ensemble. Valeur
+ * « r7 » (toute la région) ou « c12 » (une commune), vide pour tout le pays.
+ */
+export function valeurLieu(f: { region?: unknown; commune?: unknown }): string {
+  return f.commune ? `c${f.commune}` : f.region ? `r${f.region}` : '';
+}
+
+export function lireLieu(valeur: string): { region: number | null; commune: number | null } {
+  const id = Number(valeur.slice(1)) || null;
+  return { region: valeur[0] === 'r' ? id : null, commune: valeur[0] === 'c' ? id : null };
+}
 
 /** Lit les filtres depuis les paramètres de l'adresse. */
 export function lireFiltres(p: ParamMap): Filtres {
@@ -119,9 +133,9 @@ export class TriSignalements {
           <button type="button" class="btn btn-fantome btn-sm" (click)="retirerPres()"><ua-icone nom="croix" [taille]="15" />Retirer</button>
         </div>
       } @else if (localisation() === 'refus') {
-        <p class="message-pres" role="alert"><ua-icone nom="info" [taille]="16" />Position indisponible : autorisez la localisation dans le navigateur, ou choisissez une commune et un quartier dans les filtres.</p>
+        <p class="message-pres" role="alert"><ua-icone nom="info" [taille]="16" />Position indisponible : autorisez la localisation dans le navigateur, ou choisissez une région ou une commune dans les filtres.</p>
       } @else if (localisation() === 'hors_zone') {
-        <p class="message-pres" role="alert"><ua-icone nom="info" [taille]="16" />Vous semblez être hors de Conakry : choisissez une commune et un quartier dans les filtres.</p>
+        <p class="message-pres" role="alert"><ua-icone nom="info" [taille]="16" />Vous semblez être hors de Guinée : choisissez une région ou une commune dans les filtres.</p>
       }
 
       <div id="filtres-detail" class="detail" [class.ouvert]="ouvert()">
@@ -146,10 +160,15 @@ export class TriSignalements {
             </label>
           }
           <label class="champ-filtre">
-            <span class="lecteur-seul">Commune</span>
-            <select class="controle controle-sm" [class.actif]="f.commune" (change)="changer.emit({ commune: valeur($event), quartier: null, page: 1 })">
-              <option value="">Toutes les communes</option>
-              @for (c of referentiel.communes(); track c.id) { <option [value]="c.id" [selected]="egal(c.id, f.commune)">{{ c.nom }}</option> }
+            <span class="lecteur-seul">Région ou commune</span>
+            <select class="controle controle-sm" [class.actif]="f.commune || f.region" (change)="changerLieu(valeur($event))">
+              <option value="">Toute la Guinée</option>
+              @for (r of referentiel.communesParRegion(); track r.id) {
+                <optgroup [label]="r.nom">
+                  <option [value]="'r' + r.id" [selected]="!f.commune && egal(r.id, f.region)">Région de {{ r.nom }}</option>
+                  @for (c of r.communes; track c.id) { <option [value]="'c' + c.id" [selected]="egal(c.id, f.commune)">{{ c.nom }}</option> }
+                </optgroup>
+              }
             </select>
           </label>
           <label class="champ-filtre">
@@ -240,7 +259,7 @@ export class BarreFiltres {
 
   protected readonly nbActifs = computed(() => {
     const f = this.filtres();
-    return [f.categorie, f.sous_categorie, f.commune, f.quartier, f.rayon, f.statut, f.priorite, f.urgence, f.retard, f.date_debut, f.date_fin, f.recherche].filter(Boolean).length;
+    return [f.categorie, f.sous_categorie, f.region, f.commune, f.quartier, f.rayon, f.statut, f.priorite, f.urgence, f.retard, f.date_debut, f.date_fin, f.recherche].filter(Boolean).length;
   });
 
   constructor() {
@@ -253,6 +272,10 @@ export class BarreFiltres {
 
   protected valeur(e: Event): string {
     return (e.target as HTMLSelectElement | HTMLInputElement).value;
+  }
+
+  protected changerLieu(valeur: string) {
+    this.changer.emit({ ...lireLieu(valeur), quartier: null, page: 1 });
   }
 
   protected taper(texte: string) {
@@ -269,7 +292,7 @@ export class BarreFiltres {
   protected effacer(champ: HTMLInputElement) {
     champ.value = '';
     this.changer.emit({
-      categorie: null, sous_categorie: null, commune: null, quartier: null, lat: null, lng: null, rayon: null, statut: null, priorite: null,
+      categorie: null, sous_categorie: null, region: null, commune: null, quartier: null, lat: null, lng: null, rayon: null, statut: null, priorite: null,
       urgence: null, retard: null, date_debut: null, date_fin: null, recherche: null, page: 1,
     });
   }
@@ -284,8 +307,7 @@ export class BarreFiltres {
     navigator.geolocation.getCurrentPosition(
       (p) => {
         const { latitude: lat, longitude: lng } = p.coords;
-        const zone = this.referentiel.donnees()?.zone;
-        if (zone && (lat < zone.sud_ouest[0] || lat > zone.nord_est[0] || lng < zone.sud_ouest[1] || lng > zone.nord_est[1])) {
+        if (!enGuinee({ lat, lng })) {
           this.localisation.set('hors_zone');
           return;
         }

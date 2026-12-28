@@ -28,7 +28,7 @@ import { DateLonguePipe } from '../../partage/outils';
     <header class="entete-page bandeau-nuit">
       <div class="conteneur-etroit tete">
         <h1>Signaleur certifié</h1>
-        <p class="texte-2">Les habitants les plus fiables peuvent être certifiés par la ville. Leur engagement est reconnu
+        <p class="texte-2">Les habitants les plus fiables peuvent être certifiés par l'administration. Leur engagement est reconnu
           et les services leur confient des missions réservées.</p>
       </div>
     </header>
@@ -65,7 +65,7 @@ import { DateLonguePipe } from '../../partage/outils';
               <span class="sceau" aria-hidden="true"><ua-icone nom="sablier" [taille]="28" /></span>
               <div>
                 <h2>Demande en cours d'examen</h2>
-                <p>Envoyée le {{ d.demande?.date | dateLongue }}. L'administration de la ville vous répondra par une notification.</p>
+                <p>Envoyée le {{ d.demande?.date | dateLongue }}. L'administration vous répondra par une notification.</p>
               </div>
             </section>
           }

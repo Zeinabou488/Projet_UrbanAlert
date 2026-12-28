@@ -188,7 +188,7 @@ const LISTE_MAX = 80;
       <div class="zone-carte">
         <ua-carte class="carte" espace="gestion" coinZoom="topright" [points]="chaleurActive() ? [] : pointsColores()" [groupes]="chaleurActive() ? [] : groupes()"
           [chaleur]="chaleurActive() ? chaleur() : null"
-          [selection]="selection()" [ajuster]="premierChargement() && !vueDemandee" [centre]="vueDemandee?.centre ?? null" [zoom]="vueDemandee?.zoom ?? 12"
+          [selection]="selection()" [ajuster]="premierChargement() && !vueDemandee" [centre]="vueDemandee?.centre ?? null" [zoom]="vueDemandee?.zoom ?? 7"
           (zoneChange)="zone.set($event)" (survol)="survole.set($event)"
           libelle="Carte des signalements à traiter" />
 

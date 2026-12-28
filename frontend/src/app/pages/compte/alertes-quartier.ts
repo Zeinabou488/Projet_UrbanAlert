@@ -56,7 +56,11 @@ import { Icone } from '../../partage/icone';
             <span class="etiquette">Commune</span>
             <select class="controle" [value]="commune() ?? ''" (change)="choisirCommune($any($event.target).value)">
               <option value="">Choisir…</option>
-              @for (c of referentiel.communes(); track c.id) { <option [value]="c.id">{{ c.nom }}</option> }
+              @for (r of referentiel.communesParRegion(); track r.id) {
+                <optgroup [label]="r.nom">
+                  @for (c of r.communes; track c.id) { <option [value]="c.id">{{ c.nom }}</option> }
+                </optgroup>
+              }
             </select>
           </label>
           <label class="champ">
